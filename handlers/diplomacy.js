@@ -23,7 +23,7 @@ bot.callbackQuery(/^dipmissions$/, async (ctx) => {
   );
   const rows = r.rows.map((x) => [
     {
-      text: "🕊️ اعزام هیئت به " + (country(x.country_id)?.[1] || x.display_name) + " · $5,000",
+      text: "🕊️ اعزام هیئت به " + (country(x.country_id)?.[1] || x.display_name) + " · " + resourceCostDescription(diplomacyResourceCosts.mission),
       callback_data: "dipmission:" + x.telegram_id,
     },
   ]);
@@ -32,7 +32,7 @@ bot.callbackQuery(/^dipmissions$/, async (ctx) => {
   rows.push([{ text: "↩️ دیپلماسی", callback_data: "n:diplomacy" }]);
   return edit(
     ctx,
-    "<b>🚩 مأموریت‌های راهبردی</b>\n\nاعزام هیئت دیپلماتیک به کشور دیگر، هزینه‌ی $5,000 دارد و اعتماد دوطرفه را ۵ واحد افزایش می‌دهد.",
+    "<b>🚩 مأموریت‌های راهبردی</b>\n\nاعزام هیئت دیپلماتیک به کشور دیگر، مواد اولیه‌ی " + resourceCostDescription(diplomacyResourceCosts.mission) + " مصرف می‌کند؛ خزانه تغییر نمی‌کند و اعتماد دوطرفه ۵ واحد افزایش می‌یابد.",
     K(rows),
   );
 });
