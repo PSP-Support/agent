@@ -42,7 +42,7 @@ if (isTest && !process.env.TEST_OWNER_TELEGRAM_ID)
   throw new Error("TEST_OWNER_TELEGRAM_ID is required in test mode");
 const pool = new Pool({
   connectionString: databaseUrl,
-  ssl: /railway|rlwy\\.net/i.test(new URL(databaseUrl).hostname)
+  ssl: /railway|rlwy\.net/i.test(new URL(databaseUrl).hostname)
     ? { rejectUnauthorized: false }
     : undefined,
 });
