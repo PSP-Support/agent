@@ -4,13 +4,23 @@ export const MAX_SETTLEMENT_TICKS = 56;
 export const SETTLEMENT_PERIOD_MS = 3 * 60 * 60 * 1000;
 
 export function calculateSettlementTicks(lastSettlement, now = Date.now(), period = SETTLEMENT_PERIOD_MS) {
-  return Math.min(
-    MAX_SETTLEMENT_TICKS,
-    Math.floor((now - new Date(lastSettlement).getTime()) / period),
+  if (lastSettlement == null) return 1;
+  const timestamp = new Date(lastSettlement).getTime();
+  if (!Number.isFinite(timestamp)) return 1;
+  return Math.max(
+    0,
+    Math.min(MAX_SETTLEMENT_TICKS, Math.floor((now - timestamp) / period)),
   );
 }
 
-export function advanceSettlementTimestamp(lastSettlement, ticks, period = SETTLEMENT_PERIOD_MS) {
+export function advanceSettlementTimestamp(
+  lastSettlement,
+  ticks,
+  period = SETTLEMENT_PERIOD_MS,
+  now = Date.now(),
+) {
+  if (lastSettlement == null || !Number.isFinite(new Date(lastSettlement).getTime()))
+    return new Date(now);
   return new Date(new Date(lastSettlement).getTime() + ticks * period);
 }
 
