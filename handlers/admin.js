@@ -11,7 +11,7 @@ export function registerAdminHandlers({
   get,
   money,
   fmt,
-  economyScale = 1,
+  getEconomyScale = () => 1,
 }) {
 bot.command("admin", async (ctx) => showAdminPanel(ctx));
 bot.callbackQuery(/^intlrequests$/, async (ctx) => {
@@ -170,7 +170,7 @@ bot.callbackQuery(/^intlloan:(\d+):(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   const id = ctx.match[1],
-    amount = Number(ctx.match[2]) * economyScale,
+    amount = Number(ctx.match[2]) * getEconomyScale(),
     client = await pool.connect();
   try {
     await client.query("BEGIN");
