@@ -10,7 +10,7 @@ import { registerMarketHandlers } from "./handlers/market.js";
 import { registerMilitaryHandlers } from "./handlers/military.js";
 import { registerDiplomacyHandlers } from "./handlers/diplomacy.js";
 import { calcEconomy } from "./economy.js";
-import { storeCats, storeDetails, storeIncomeDaily } from "./data/buildings.js";
+import { storeCats, storeDetails, storeIncomeDaily, storeItems } from "./data/buildings.js";
 import {
   developmentResourceCosts,
   diplomacyResourceCosts,
@@ -4343,7 +4343,7 @@ async function settleOne(id) {
         ? -Math.ceil(population * 0.00001 * scale)
         : Math.round(lv("housing") * 5 * scale);
     await client.query(
-      "UPDATE game_players SET treasury=GREATEST(0,$2),oil_stock=$3,oil_reserves=GREATEST(0,oil_reserves-$4),gold_stock=gold_stock+$5,iron=GREATEST(0,iron-$6)+$7,coal=GREATEST(0,coal-$8)+$9,grain=GREATEST(0,grain-$10)+$11,cloth=GREATEST(0,cloth-$12),electricity_stock=GREATEST(0,electricity_stock+$14-$13),fuel_stock=$15,population=GREATEST(1000,population+$16),stability=$17,last_settlement=$19 WHERE telegram_id=$1",
+      "UPDATE game_players SET treasury=GREATEST(0,$2),oil_stock=$3,oil_reserves=GREATEST(0,oil_reserves-$4),gold_stock=gold_stock+$5,iron=GREATEST(0,iron-$6)+$7,coal=GREATEST(0,coal-$8)+$9,grain=GREATEST(0,grain-$10)+$11,cloth=GREATEST(0,cloth-$12),electricity_stock=GREATEST(0,electricity_stock+$14-$13),fuel_stock=$15,population=GREATEST(1000,population+$16),stability=$17,last_settlement=$18 WHERE telegram_id=$1",
       [
         id,
         balance,
@@ -4362,7 +4362,6 @@ async function settleOne(id) {
         fuelStock,
         populationChange,
         stability,
-        ticks,
         advanceSettlementTimestamp(row.last_settlement, ticks),
       ],
     );
