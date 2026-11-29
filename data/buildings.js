@@ -69,7 +69,7 @@ export const storeCats = [
   },
 ];
 
-const storeItems = () => storeCats.flatMap((c) => c.items);
+export const storeItems = () => storeCats.flatMap((c) => c.items);
 export const storeDetails = {
   gold_mine:
     "🪙 استخراج طلا برای ذخیره و تجارت. تولید ۳۵ واحد طلا در روز بازی؛ نگهداری ۲۵۰ دلار در هر نوبت سه‌ساعته. طلا در تجارت بین کشورها قابل عرضه است.",
