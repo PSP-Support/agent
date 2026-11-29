@@ -279,7 +279,7 @@ async function status(p) {
           const label = buildingLabel(x.building_key);
           return label + " × " + fmt(x.level);
         })
-        .join("\\n")
+        .join("\n")
     : "🏗️ هنوز ساختمانی ساخته نشده است.";
   const weaponLines = weapons.length
     ? weapons
@@ -296,7 +296,7 @@ async function status(p) {
             fmt(w.damaged || 0)
           );
         })
-        .join("\\n")
+        .join("\n")
     : "🛡️ انبار تسلیحات خالی است.";
   const statusMark =
     p.stability >= 75
@@ -2085,14 +2085,14 @@ bot.callbackQuery(/^n:status$/, async (ctx) => {
       return;
     }
     const fallback =
-      "📊 گزارش ملی — " + (country(p.country_id)?.[1] || "کشور") + "\\n" +
-      "👑 فرمانروا: " + (p.ruler || p.display_name || "نامشخص") + "\\n" +
-      "💰 خزانه: " + money(p.treasury) + "\\n" +
-      "👥 جمعیت: " + fmt(p.population) + "\\n" +
-      "🪖 نیروی زمینی: " + fmt(p.army) + "\\n" +
-      "⚓ نیروی دریایی: " + fmt(p.navy) + "\\n" +
-      "✈️ نیروی هوایی: " + fmt(p.air_force || 0) + "\\n" +
-      "🛡️ پدافند: " + fmt(p.air_defense || 0) + "\\n\\n" +
+      "📊 گزارش ملی — " + (country(p.country_id)?.[1] || "کشور") + "\n" +
+      "👑 فرمانروا: " + (p.ruler || p.display_name || "نامشخص") + "\n" +
+      "💰 خزانه: " + money(p.treasury) + "\n" +
+      "👥 جمعیت: " + fmt(p.population) + "\n" +
+      "🪖 نیروی زمینی: " + fmt(p.army) + "\n" +
+      "⚓ نیروی دریایی: " + fmt(p.navy) + "\n" +
+      "✈️ نیروی هوایی: " + fmt(p.air_force || 0) + "\n" +
+      "🛡️ پدافند: " + fmt(p.air_defense || 0) + "\n\n" +
       "⚠️ بخشی از گزارش کامل در دسترس نبود؛ اطلاعات پایه نمایش داده شد.";
     await ctx.reply(fallback, { reply_markup: nation() });
   }
@@ -2370,11 +2370,11 @@ bot.callbackQuery(/^commodity:([A-Z]+)$/, async (ctx) => {
     ctx,
     "<b>" +
       x.name +
-      "</b>\\nقیمت هر واحد: " +
+      "</b>\nقیمت هر واحد: " +
       money(x.price) +
-      "\\nتغییر: " +
+      "\nتغییر: " +
       x.change_pct +
-      "٪\\nموجودی شما: " +
+      "٪\nموجودی شما: " +
       fmt(x.units),
     K([
       [{ text: "🟢 خرید از بازار پایه", callback_data: "commoditybuy:" + x.symbol }],
@@ -2524,11 +2524,11 @@ bot.callbackQuery(/^stock:([A-Z]+)$/, async (ctx) => {
       x.name +
       " (" +
       x.symbol +
-      ")</b>\\nقیمت هر سهم: " +
+      ")</b>\nقیمت هر سهم: " +
       money(x.price) +
-      "\\nتغییر: " +
+      "\nتغییر: " +
       x.change_pct +
-      "٪\\nسهام شما: " +
+      "٪\nسهام شما: " +
       fmt(x.shares),
     K([
       [{ text: "🟢 خرید از بازار پایه", callback_data: "stockbuy:" + x.symbol }],
@@ -2870,9 +2870,9 @@ bot.callbackQuery(/^assetportfolio$/, async (ctx) => {
   await edit(
     ctx,
     all.length
-      ? "<b>💼 پشتوانه بورسی من</b>\\nارزش کل: " +
+      ? "<b>💼 پشتوانه بورسی من</b>\nارزش کل: " +
           money(total) +
-          "\\n\\n" +
+          "\n\n" +
           all
             .map(
               (x) =>
@@ -2881,13 +2881,13 @@ bot.callbackQuery(/^assetportfolio$/, async (ctx) => {
                 x.name +
                 " (" +
                 x.symbol +
-                ")\\nمقدار: " +
+                ")\nمقدار: " +
                 fmt(x.qty) +
                 " | ارزش: " +
                 money(x.value),
             )
-            .join("\\n\\n")
-      : "<b>💼 پشتوانه بورسی من</b>\\nهنوز سهام یا کالایی در سبد شما نیست.",
+            .join("\n\n")
+      : "<b>💼 پشتوانه بورسی من</b>\nهنوز سهام یا کالایی در سبد شما نیست.",
     K([
       [{ text: "📈 بازگشت به بورس و کالا", callback_data: "n:stocks" }],
       [{ text: "🏛️ بازگشت به دربار", callback_data: "m:n" }],
