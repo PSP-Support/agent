@@ -33,6 +33,11 @@ async function runMigrations(pool) {
         await client.query("COMMIT");
         continue;
       }
+      if (version === "002" && process.env.APPLY_ECONOMY_SCALE_1000 !== "true") {
+        await client.query("COMMIT");
+        console.warn("Skipping economy ×1000 migration; set APPLY_ECONOMY_SCALE_1000=true only after backup and preflight.");
+        continue;
+      }
       const sql = await readFile(join(migrationsDirectory, filename), "utf8");
       await client.query(sql);
       await client.query(
@@ -71,5 +76,7 @@ export async function initDb({ pool, ownerTelegramId, oilField, oilStartingStock
     "UPDATE game_players SET approved=FALSE,country_id=NULL,ruler=NULL,government=NULL WHERE telegram_id=$1",
     [ownerTelegramId],
   );
+  const scaled = (await pool.query("SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version='002') AS applied")).rows[0]?.applied;
+  return scaled ? 1000 : 1;
 }
 
