@@ -37,7 +37,7 @@ test("economy income calculations return actual scaled dollars", () => {
     army: 0,
     navy: 0,
     air_force: 0,
-  });
+  }, 1000);
   assert.equal(result.tax, 1000000);
   assert.equal(result.income, 1000000);
 });
@@ -56,7 +56,10 @@ test("economy migration is numbered and down migration stays outside auto-run di
   assert.match(sql, /UPDATE game_players/);
   assert.match(sql, /COALESCE\(treasury,100000\)::numeric\*1000/);
   assert.match(sql, /ALTER COLUMN treasury SET DEFAULT 100000000/);
+  const db = await readFile(new URL("../db.js", import.meta.url), "utf8");
+  assert.match(db, /APPLY_ECONOMY_SCALE_1000/);
   assert.match(down, /Cannot reverse economy scale exactly/);
+  assert.match(down, /DELETE FROM schema_migrations WHERE version='002'/);
 });
 
 test("migration preflight script passes Node syntax validation", () => {
