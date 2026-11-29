@@ -5211,7 +5211,7 @@ setInterval(async () => {
   if (settlementLoopRunning) return;
   settlementLoopRunning = true;
   try {
-    const ids = (await pool.query("SELECT telegram_id FROM game_players WHERE approved=TRUE")).rows;
+    const ids = (await pool.query("SELECT telegram_id FROM game_players WHERE approved=TRUE AND (last_settlement IS NULL OR last_settlement <= NOW() - INTERVAL '3 hours')")).rows;
     let cursor = 0;
     const worker = async () => {
       while (cursor < ids.length) {
