@@ -466,7 +466,10 @@ const countryMenu = async (ctx, continent = "all", page = 0, editMode = false) =
   ]);
   const nav = [];
   if (p > 0) nav.push({ text: "⬅️ قبلی", callback_data: "cp:" + continent + ":" + (p - 1) });
-  nav.push({ text: "صفحه " + (p + 1) + "/" + total, callback_data: "pageinfo:" + (p + 1) + ":" + total });
+  nav.push({
+    text: "صفحه " + (p + 1) + "/" + total,
+    callback_data: "pageinfo:" + (p + 1) + ":" + total,
+  });
   if (p < total - 1)
     nav.push({ text: "بعدی ➡️", callback_data: "cp:" + continent + ":" + (p + 1) });
   rows.push(nav);
