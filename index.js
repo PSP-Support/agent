@@ -81,7 +81,7 @@ const country = (id) => countries.find((c) => c[0] === id),
     }).format(Math.round((Number(n) || 0) * moneyDisplayScale)),
   fmt = (n) => Math.round(Number(n) || 0).toLocaleString("fa-IR"),
   fmtAsset = (n) => Math.round((Number(n) || 0) * 1000).toLocaleString("fa-IR");
-const moneyReference = (n) => money((Number(n) || 0) * economyScale / 1000);
+const moneyReference = (n) => money(((Number(n) || 0) * economyScale) / 1000);
 const mainReply = () =>
   new Keyboard().text("🏛️ دربار و کشور").row().text("📜 تسویه‌ی نوبت").text("📚 راهنما").resized();
 const adminReply = () =>
@@ -269,10 +269,10 @@ async function status(p) {
   ).rows;
   const levels = owned.reduce((a, x) => ((a[x.building_key] = Number(x.level)), a), {}),
     lv = (k) => Number(levels[k] || 0);
-  const buildingIncome = Object.entries(storeIncomeDaily).reduce(
-    (sum, [key, amount]) => sum + lv(key) * amount,
-    0,
-  ) * economyScale / 1000;
+  const buildingIncome =
+    (Object.entries(storeIncomeDaily).reduce((sum, [key, amount]) => sum + lv(key) * amount, 0) *
+      economyScale) /
+    1000;
   const weapons = (
     await pool.query(
       "SELECT weapon_key,quantity,damaged FROM game_weapon_stock WHERE telegram_id=$1 AND quantity>0",
@@ -283,18 +283,50 @@ async function status(p) {
     oilNeed = Math.max(1, d.oilConsumption),
     oilDays = oilStock / oilNeed,
     coldFoodCountries = [
-      "russia", "canada", "sweden", "norway", "finland", "iceland",
-      "denmark", "switzerland", "mongolia", "ukraine", "poland", "czech",
-      "hungary", "serbia", "romania",
+      "russia",
+      "canada",
+      "sweden",
+      "norway",
+      "finland",
+      "iceland",
+      "denmark",
+      "switzerland",
+      "mongolia",
+      "ukraine",
+      "poland",
+      "czech",
+      "hungary",
+      "serbia",
+      "romania",
     ],
     aridFoodCountries = [
-      "persia", "afghanistan", "saudi", "oman", "yemen", "egypt", "sudan",
-      "libya", "algeria", "morocco", "iraq",
+      "persia",
+      "afghanistan",
+      "saudi",
+      "oman",
+      "yemen",
+      "egypt",
+      "sudan",
+      "libya",
+      "algeria",
+      "morocco",
+      "iraq",
     ],
     tropicalFoodCountries = [
-      "india", "indonesia", "vietnam", "burma", "malaya", "nigeria",
-      "ghana", "kenya", "uganda", "congo", "brazil", "colombia",
-      "venezuela", "philippines",
+      "india",
+      "indonesia",
+      "vietnam",
+      "burma",
+      "malaya",
+      "nigeria",
+      "ghana",
+      "kenya",
+      "uganda",
+      "congo",
+      "brazil",
+      "colombia",
+      "venezuela",
+      "philippines",
     ],
     foodFactor = aridFoodCountries.includes(p.country_id)
       ? 1.25
@@ -303,10 +335,7 @@ async function status(p) {
         : coldFoodCountries.includes(p.country_id)
           ? 1.15
           : 1,
-    dailyGrainConsumption = Math.max(
-      1,
-      (Number(p.population || 0) / 100000) * foodFactor,
-    ),
+    dailyGrainConsumption = Math.max(1, (Number(p.population || 0) / 100000) * foodFactor),
     foodDays = Number(p.grain || 0) / dailyGrainConsumption,
     oilDaysDisplay = oilDays.toLocaleString("fa-IR", {
       maximumFractionDigits: 1,
@@ -1748,7 +1777,13 @@ bot.on("message:text", async (ctx) => {
       pendingTradeInput.set(ctx.from.id, tradeState);
       await edit(
         ctx,
-        "مرحله ۳: مسیر انتقال را انتخاب کنید.\n\n🚢 دریایی: " + money(economyScale) + " به‌ازای هر واحد حمل\n🚆 زمینی: " + money(economyScale * 2) + " به‌ازای هر واحد حمل\n✈️ هوایی: " + money(economyScale * 4) + " به‌ازای هر واحد حمل",
+        "مرحله ۳: مسیر انتقال را انتخاب کنید.\n\n🚢 دریایی: " +
+          money(economyScale) +
+          " به‌ازای هر واحد حمل\n🚆 زمینی: " +
+          money(economyScale * 2) +
+          " به‌ازای هر واحد حمل\n✈️ هوایی: " +
+          money(economyScale * 4) +
+          " به‌ازای هر واحد حمل",
         K([
           [{ text: "🚢 دریایی", callback_data: "tc:route:sea" }],
           [{ text: "🚆 زمینی", callback_data: "tc:route:land" }],
@@ -2145,14 +2180,30 @@ bot.callbackQuery(/^n:status$/, async (ctx) => {
       return;
     }
     const fallback =
-      "📊 گزارش ملی — " + (country(p.country_id)?.[1] || "کشور") + "\n" +
-      "👑 فرمانروا: " + (p.ruler || p.display_name || "نامشخص") + "\n" +
-      "💰 خزانه: " + money(p.treasury) + "\n" +
-      "👥 جمعیت: " + fmt(p.population) + "\n" +
-      "🪖 نیروی زمینی: " + fmt(p.army) + "\n" +
-      "⚓ نیروی دریایی: " + fmt(p.navy) + "\n" +
-      "✈️ نیروی هوایی: " + fmt(p.air_force || 0) + "\n" +
-      "🛡️ پدافند: " + fmt(p.air_defense || 0) + "\n\n" +
+      "📊 گزارش ملی — " +
+      (country(p.country_id)?.[1] || "کشور") +
+      "\n" +
+      "👑 فرمانروا: " +
+      (p.ruler || p.display_name || "نامشخص") +
+      "\n" +
+      "💰 خزانه: " +
+      money(p.treasury) +
+      "\n" +
+      "👥 جمعیت: " +
+      fmt(p.population) +
+      "\n" +
+      "🪖 نیروی زمینی: " +
+      fmt(p.army) +
+      "\n" +
+      "⚓ نیروی دریایی: " +
+      fmt(p.navy) +
+      "\n" +
+      "✈️ نیروی هوایی: " +
+      fmt(p.air_force || 0) +
+      "\n" +
+      "🛡️ پدافند: " +
+      fmt(p.air_defense || 0) +
+      "\n\n" +
       "⚠️ بخشی از گزارش کامل در دسترس نبود؛ اطلاعات پایه نمایش داده شد.";
     await ctx.reply(fallback, { reply_markup: nation() });
   }
@@ -5173,7 +5224,11 @@ setInterval(async () => {
   if (settlementLoopRunning) return;
   settlementLoopRunning = true;
   try {
-    const ids = (await pool.query("SELECT telegram_id FROM game_players WHERE approved=TRUE AND (last_settlement IS NULL OR last_settlement <= NOW() - INTERVAL '3 hours')")).rows;
+    const ids = (
+      await pool.query(
+        "SELECT telegram_id FROM game_players WHERE approved=TRUE AND (last_settlement IS NULL OR last_settlement <= NOW() - INTERVAL '3 hours')",
+      )
+    ).rows;
     let cursor = 0;
     const worker = async () => {
       while (cursor < ids.length) {
