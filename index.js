@@ -5349,7 +5349,7 @@ registerAdminHandlers({
   get,
   money,
   fmt,
-  economyScale,
+  getEconomyScale: () => economyScale,
 });
 
 await bot.start({ onStart: (info) => console.log("Bot started:", info.username) });
