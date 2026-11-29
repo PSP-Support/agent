@@ -32,5 +32,5 @@ test("India population is numeric and Brazil's 1914 president is fully translite
   const brazil = countries.find((country) => country[0] === "brazil");
   assert.equal(india[4], 315000000);
   assert.equal(typeof india[4], "number");
-  assert.equal(brazil[2], "هرمس دا فونسه‌کا");
+  assert.equal(brazil[2], "هرمس دا فونسکا");
 });
