@@ -466,7 +466,7 @@ const countryMenu = async (ctx, continent = "all", page = 0, editMode = false) =
   ]);
   const nav = [];
   if (p > 0) nav.push({ text: "⬅️ قبلی", callback_data: "cp:" + continent + ":" + (p - 1) });
-  nav.push({ text: "صفحه " + (p + 1) + "/" + total, callback_data: "noop" });
+  nav.push({ text: "صفحه " + (p + 1) + "/" + total, callback_data: "pageinfo:" + (p + 1) + ":" + total });
   if (p < total - 1)
     nav.push({ text: "بعدی ➡️", callback_data: "cp:" + continent + ":" + (p + 1) });
   rows.push(nav);
@@ -5199,6 +5199,16 @@ bot.callbackQuery(
     );
   },
 );
+bot.callbackQuery(/^pageinfo:(\d+):(\d+)$/, async (ctx) => {
+  await ctx.answerCallbackQuery({
+    text: "صفحه " + ctx.match[1] + " از " + ctx.match[2],
+  });
+});
+bot.callbackQuery("noop", async (ctx) => {
+  await ctx.answerCallbackQuery({
+    text: "این فهرست در حال حاضر موردی ندارد.",
+  });
+});
 bot.on("callback_query:data", async (ctx) => {
   try {
     await ctx.answerCallbackQuery({ text: "منوی به‌روز بازی باز شد." });
