@@ -296,8 +296,37 @@ async function status(p) {
   ).rows;
   const oilStock = Number(p.oil_stock || 0),
     oilNeed = Math.max(1, d.oilConsumption),
-    oilDays = Math.floor(oilStock / oilNeed),
-    foodDays = Math.floor(Number(p.grain || 0) / Math.max(1, Number(p.population || 0) / 1000));
+    oilDays = oilStock / oilNeed,
+    coldFoodCountries = [
+      "russia", "canada", "sweden", "norway", "finland", "iceland",
+      "denmark", "switzerland", "mongolia", "ukraine", "poland", "czech",
+      "hungary", "serbia", "romania",
+    ],
+    aridFoodCountries = [
+      "persia", "afghanistan", "saudi", "oman", "yemen", "egypt", "sudan",
+      "libya", "algeria", "morocco", "iraq",
+    ],
+    tropicalFoodCountries = [
+      "india", "indonesia", "vietnam", "burma", "malaya", "nigeria",
+      "ghana", "kenya", "uganda", "congo", "brazil", "colombia",
+      "venezuela", "philippines",
+    ],
+    foodFactor = aridFoodCountries.includes(p.country_id)
+      ? 1.25
+      : tropicalFoodCountries.includes(p.country_id)
+        ? 1.1
+        : coldFoodCountries.includes(p.country_id)
+          ? 1.15
+          : 1,
+    dailyGrainConsumption = Math.max(
+      1,
+      (Number(p.population || 0) / 100000) * foodFactor,
+    ),
+    foodDays = Number(p.grain || 0) / dailyGrainConsumption,
+    oilDaysDisplay = oilDays.toLocaleString("fa-IR", {
+      maximumFractionDigits: 1,
+      minimumFractionDigits: 1,
+    });
   const buildingLines = owned.length
     ? owned
         .map((x) => {
@@ -353,7 +382,7 @@ ${statusMark} <b>ثبات:</b> ${fmt(p.stability)}٪ | 👑 مشروعیت: ${fm
 ⛽ سوخت: ${resourceAmount("fuel_stock", p.fuel_stock || 0)} | 🛢️ نفت خام: ${resourceAmount("oil_stock", oilStock)}
    ├ تولید نفت خام: ${resourceAmount("oil_stock", d.oilProduction)} در روز
    ├ مصرف نفت خام: ${resourceAmount("oil_stock", d.oilConsumption)} در روز
-   └ ذخیره نفت: ${fmt(oilDays)} روز
+   └ ذخیره نفت: ${oilDaysDisplay} روز
 🧠 فناوری: ${fmt(p.technology)} | 🛤️ زیرساخت: ${fmt(p.infrastructure)}
 
 <b>🏗️ دارایی‌ها و ساختمان‌ها</b>
