@@ -2066,6 +2066,13 @@ bot.callbackQuery(/^reject_country:(\d+)$/, async (ctx) => {
   } catch {}
   await edit(ctx, "❌ درخواست رد شد. بازیکن مطلع شد.");
 });
+bot.callbackQuery(/^n:status$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  const p = await ready(ctx);
+  if (!p) return;
+  await edit(ctx, await status(p), nation());
+});
+
 bot.callbackQuery(/^m:(main|n)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   await edit(
