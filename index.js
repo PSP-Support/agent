@@ -70,16 +70,18 @@ bot.use(async (ctx, next) => {
   }
   return next();
 });
-const ECONOMY_DISPLAY_SCALE = 1000;
+let economyScale = 1,
+  moneyDisplayScale = 1000;
 const country = (id) => countries.find((c) => c[0] === id),
   money = (n) =>
     new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: "USD",
       maximumFractionDigits: 0,
-    }).format(Math.round((Number(n) || 0) * ECONOMY_DISPLAY_SCALE)),
+    }).format(Math.round((Number(n) || 0) * moneyDisplayScale)),
   fmt = (n) => Math.round(Number(n) || 0).toLocaleString("fa-IR"),
-  fmtAsset = (n) => Math.round((Number(n) || 0) * ECONOMY_DISPLAY_SCALE).toLocaleString("fa-IR");
+  fmtAsset = (n) => Math.round((Number(n) || 0) * 1000).toLocaleString("fa-IR");
+const moneyReference = (n) => money((Number(n) || 0) * economyScale / 1000);
 const mainReply = () =>
   new Keyboard().text("🏛️ دربار و کشور").row().text("📜 تسویه‌ی نوبت").text("📚 راهنما").resized();
 const adminReply = () =>
@@ -259,7 +261,7 @@ async function ready(ctx) {
 }
 async function status(p) {
   const c = country(p.country_id),
-    d = calcEconomy(p);
+    d = calcEconomy(p, economyScale);
   const owned = (
     await pool.query("SELECT building_key,level FROM game_buildings WHERE telegram_id=$1", [
       p.telegram_id,
@@ -629,7 +631,7 @@ const weaponLabel = (w) =>
 const storeItemDetail = (x) =>
   (storeDetails[x[0]] || "📌 کاربرد و هزینه در توضیحات این کالا آمده است.") +
   "\n💵 درآمد نقدی پایه: " +
-  money(storeIncomeDaily[x[0]] || 0) +
+  moneyReference(storeIncomeDaily[x[0]] || 0) +
   " در هر روز بازی (هر نوبت سه‌ساعته یک‌هشتم این مبلغ؛ متناسب با سطح سازه).";
 const militaryDetails = {
   army: "🪖 زمینی: واحد لشکر/تیپ برای دفاع و عملیات زمینی. هزینه هر واحد ۲۸٬۰۰۰ دلار؛ نگهداری ۹۰۰ دلار در هر نوبت. اعداد مقیاس بازی‌اند، نه شمار سرباز واقعی.",
@@ -667,7 +669,7 @@ async function openStoreCategory(ctx, id) {
   if (!c) return openStore(ctx);
   const rows = c.items.map((x) => [
     {
-      text: "🏷️ " + storeLabel(x) + " · ارزش مرجع " + money(x[2]),
+      text: "🏷️ " + storeLabel(x) + " · ارزش مرجع " + moneyReference(x[2]),
       callback_data: "shopdetail:" + x[0],
     },
   ]);
@@ -794,7 +796,7 @@ bot.callbackQuery(/^weaponcat:(land|air|navy)$/, async (ctx) => {
   const cat = ctx.match[1],
     list = getCountryWeapons(p.country_id).filter((w) => weaponCategory(w) === cat),
     rows = list.map((w) => [
-      { text: weaponLabel(w) + " — " + money(w[2]), callback_data: "weaponinfo:" + w[0] },
+      { text: weaponLabel(w) + " — " + moneyReference(w[2]), callback_data: "weaponinfo:" + w[0] },
     ]);
   if (!rows.length)
     rows.push([
@@ -830,7 +832,7 @@ bot.callbackQuery(/^shopdetail:([a-z_]+)$/, async (ctx) => {
     "<b>🏗️ " +
       storeLabel(item) +
       "</b>\n\n🏷️ <b>ارزش مرجع:</b> " +
-      money(item[2]) +
+      moneyReference(item[2]) +
       "\n📖 <b>کاربرد:</b> " +
       storeItemDetail(item) +
       "\n📈 <b>اثر/تولید:</b> " +
@@ -1179,7 +1181,7 @@ bot.callbackQuery(/^weaponinfo:([a-z0-9_]+)$/, async (ctx) => {
     "<b>🛡️ " +
       weaponLabel(w) +
       "</b>\n\n🏷️ <b>ارزش مرجع بازار:</b> " +
-      money(w[2]) +
+      moneyReference(w[2]) +
       "\n📌 <b>کاربرد:</b> " +
       use +
       "\n🏭 <b>پیش‌نیاز:</b> کارخانه تسلیحات فعال\n📦 <b>محل تحویل:</b> انبار تسلیحات کشور\n🔧 <b>نگهداری:</b> تجهیزات مصرف‌شده در نیروها هزینه نگهداری دارند؛ موجودی انبار به‌تنهایی نیروی فعال محسوب نمی‌شود.\n\nبرای تولید یک واحد، تأیید کنید.",
@@ -1414,7 +1416,7 @@ bot.on("message:text", async (ctx) => {
       return;
     }
     if (k === "money") {
-      const d = calcEconomy(p);
+      const d = calcEconomy(p, economyScale);
       await ctx.reply(
         `<b>💰 خزانه و دفتر حساب</b>\nمانده: ${money(p.treasury)}\nدرآمد روزانه: ${money(d.income)}\nهزینه‌ی روزانه: ${money(d.expense)}`,
         { parse_mode: "HTML", reply_markup: nationReply() },
@@ -2178,7 +2180,7 @@ bot.callbackQuery(
     if (!p) return;
     let s = ctx.match[1];
     if (s === "trade") s = "stocks";
-    const d = calcEconomy(p);
+    const d = calcEconomy(p, economyScale);
     if (s === "strategy") {
       await pool.query(
         "INSERT INTO game_maneuver_stats(owner_id) VALUES($1) ON CONFLICT(owner_id) DO NOTHING",
@@ -4346,7 +4348,7 @@ async function settleOne(id) {
       fuelStock,
       dailyBuildingIncome,
     } = calculateSettlementResources(row, buildings, ticks);
-    const d = calcEconomy(row),
+    const d = calcEconomy(row, economyScale),
       netChange = Math.round((d.net + dailyBuildingIncome) * scale),
       balance = Math.max(0, Number(row.treasury) + netChange),
       net = balance - Number(row.treasury);
@@ -4431,7 +4433,7 @@ async function settleOne(id) {
   }
 }
 function settlementReport(result, p) {
-  const d = calcEconomy(p),
+  const d = calcEconomy(p, economyScale),
     scale = result.ticks / 8,
     c = country(p.country_id),
     line = (label, value) => "• " + label + ": " + money(value * scale);
