@@ -4473,7 +4473,7 @@ async function settleOne(id) {
       ticks,
       net,
       balance,
-      buildingIncome: Math.round((dailyBuildingIncome * economyScale / 1000) * scale),
+      buildingIncome: Math.round(((dailyBuildingIncome * economyScale) / 1000) * scale),
       income: Math.round(d.income * scale),
       expense: Math.round(d.expense * scale),
       wages: Math.round(d.wages * scale),
