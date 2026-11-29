@@ -1,4 +1,4 @@
-name: Verify JavaScript formatting
+name: Format and verify JavaScript
 on:
   push:
     branches:
@@ -8,13 +8,39 @@ on:
       - main
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   prettier:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npx --yes prettier@3.5.3 --check index.js data/countries.js
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: npx --yes prettier@3.5.3 --write index.js data/countries.js
+      - if: github.event_name == 'pull_request'
+        run: npx --yes prettier@3.5.3 --check index.js data/countries.js
+      - run: node --check index.js
+      - run: node --check db.js
+      - run: node --check data/countries.js
+      - run: node --check data/weapons.js
+      - run: node --check settlement.js
+      - run: node --check economy.js
+      - run: node --check data/buildings.js
+      - run: node --check scripts/preflight-economy-migration.js
+      - run: npm test
+      - name: Commit formatting
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          if git diff --quiet -- index.js data/countries.js; then
+            echo "Files already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.js data/countries.js
+          git commit -m "Format main JavaScript files"
+          git push
