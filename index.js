@@ -269,27 +269,10 @@ async function status(p) {
   ).rows;
   const levels = owned.reduce((a, x) => ((a[x.building_key] = Number(x.level)), a), {}),
     lv = (k) => Number(levels[k] || 0);
-  const buildingIncome =
-    lv("gold_mine") * 9000 +
-    lv("iron_mine") * 6500 +
-    lv("coal_mine") * 5000 +
-    lv("oil_refinery") * 8500 +
-    lv("housing") * 1800 +
-    lv("admin") * 2500 +
-    lv("commercial") * 4000 +
-    lv("hotel") * 6000 +
-    lv("highway") * 1200 +
-    lv("railway") * 2500 +
-    lv("station") * 2000 +
-    lv("airport") * 12000 +
-    lv("port") * 9000 +
-    lv("wheat_farm") * 1800 +
-    lv("plateau_farm") * 1200 +
-    lv("grain_silo") * 700 +
-    lv("coal_power") * 4000 +
-    lv("hydro_power") * 5000 +
-    lv("oil_power") * 3800 +
-    lv("arms_factory") * 6500;
+  const buildingIncome = Object.entries(storeIncomeDaily).reduce(
+    (sum, [key, amount]) => sum + lv(key) * amount,
+    0,
+  ) * economyScale / 1000;
   const weapons = (
     await pool.query(
       "SELECT weapon_key,quantity,damaged FROM game_weapon_stock WHERE telegram_id=$1 AND quantity>0",
@@ -2066,7 +2049,7 @@ bot.callbackQuery(/^approve_country:(\d+)$/, async (ctx) => {
         c[2],
         c[1],
         c[4],
-        c[5],
+        (Number(c[5]) * economyScale) / 1000,
         oilField(c[0]).daily,
         oilField(c[0]).reserves,
         oilStartingStock(c[0]),
@@ -2078,7 +2061,7 @@ bot.callbackQuery(/^approve_country:(\d+)$/, async (ctx) => {
     );
     await client.query(
       "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,'خزانه‌ی آغاز حکومت',$2,$2)",
-      [req.telegram_id, c[5]],
+      [req.telegram_id, (Number(c[5]) * economyScale) / 1000],
     );
     await client.query("COMMIT");
     try {
@@ -4349,7 +4332,7 @@ async function settleOne(id) {
       dailyBuildingIncome,
     } = calculateSettlementResources(row, buildings, ticks);
     const d = calcEconomy(row, economyScale),
-      netChange = Math.round((d.net + dailyBuildingIncome) * scale),
+      netChange = Math.round((d.net + (dailyBuildingIncome * economyScale) / 1000) * scale),
       balance = Math.max(0, Number(row.treasury) + netChange),
       net = balance - Number(row.treasury);
     const shortages =
