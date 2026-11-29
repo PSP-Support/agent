@@ -11,6 +11,7 @@ export function registerAdminHandlers({
   get,
   money,
   fmt,
+  economyScale = 1,
 }) {
 bot.command("admin", async (ctx) => showAdminPanel(ctx));
 bot.callbackQuery(/^intlrequests$/, async (ctx) => {
@@ -131,8 +132,8 @@ bot.callbackQuery(/^intlplayer:(\d+)$/, async (ctx) => {
       "\n\nعملیات مدیریتی مستقل:",
     K([
       [
-        { text: "💳 وام $100,000", callback_data: "intlloan:" + id + ":100000" },
-        { text: "💳 وام $500,000", callback_data: "intlloan:" + id + ":500000" },
+        { text: "💳 وام $100,000,000", callback_data: "intlloan:" + id + ":100000" },
+        { text: "💳 وام $500,000,000", callback_data: "intlloan:" + id + ":500000" },
       ],
       [{ text: "📦 بسته منابع", callback_data: "intlgrant:" + id }],
       [{ text: "🚫 سلب کشور", callback_data: "intlremove:" + id }],
@@ -169,7 +170,7 @@ bot.callbackQuery(/^intlloan:(\d+):(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   const id = ctx.match[1],
-    amount = Number(ctx.match[2]),
+    amount = Number(ctx.match[2]) * economyScale,
     client = await pool.connect();
   try {
     await client.query("BEGIN");
