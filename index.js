@@ -2067,10 +2067,35 @@ bot.callbackQuery(/^reject_country:(\d+)$/, async (ctx) => {
   await edit(ctx, "❌ درخواست رد شد. بازیکن مطلع شد.");
 });
 bot.callbackQuery(/^n:status$/, async (ctx) => {
-  await ctx.answerCallbackQuery();
-  const p = await ready(ctx);
-  if (!p) return;
-  await edit(ctx, await status(p), nation());
+  try {
+    await ctx.answerCallbackQuery();
+  } catch (e) {
+    console.error("Status callback acknowledgement failed:", e);
+  }
+  let p;
+  try {
+    p = await ready(ctx);
+    if (!p) return;
+    const report = await status(p);
+    await edit(ctx, report, nation());
+  } catch (e) {
+    console.error("National status report failed:", e);
+    if (!p) {
+      await ctx.reply("⚠️ گزارش وضعیت اجرا نشد. لطفاً از /start وارد بازی شوید.");
+      return;
+    }
+    const fallback =
+      "📊 گزارش ملی — " + (country(p.country_id)?.[1] || "کشور") + "\\n" +
+      "👑 فرمانروا: " + (p.ruler || p.display_name || "نامشخص") + "\\n" +
+      "💰 خزانه: " + money(p.treasury) + "\\n" +
+      "👥 جمعیت: " + fmt(p.population) + "\\n" +
+      "🪖 نیروی زمینی: " + fmt(p.army) + "\\n" +
+      "⚓ نیروی دریایی: " + fmt(p.navy) + "\\n" +
+      "✈️ نیروی هوایی: " + fmt(p.air_force || 0) + "\\n" +
+      "🛡️ پدافند: " + fmt(p.air_defense || 0) + "\\n\\n" +
+      "⚠️ بخشی از گزارش کامل در دسترس نبود؛ اطلاعات پایه نمایش داده شد.";
+    await ctx.reply(fallback, { reply_markup: nation() });
+  }
 });
 
 bot.callbackQuery(/^m:(main|n)$/, async (ctx) => {
