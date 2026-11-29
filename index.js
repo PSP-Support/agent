@@ -192,13 +192,13 @@ async function sendStatusReport(ctx, report) {
   const maxLength = 3500;
   const chunks = [];
   let chunk = "";
-  for (const line of report.split("\\n")) {
+  for (const line of report.split("\n")) {
     if (line.length > maxLength) {
       if (chunk) chunks.push(chunk), (chunk = "");
       for (let i = 0; i < line.length; i += maxLength) chunks.push(line.slice(i, i + maxLength));
       continue;
     }
-    const next = chunk ? chunk + "\\n" + line : line;
+    const next = chunk ? chunk + "\n" + line : line;
     if (next.length > maxLength) {
       chunks.push(chunk);
       chunk = line;
