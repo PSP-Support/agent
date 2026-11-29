@@ -5133,60 +5133,6 @@ bot.callbackQuery(
   },
 );
 bot.on("callback_query:data", async (ctx) => {
-  const raw = ctx.callbackQuery?.data || "";
-  const answer = raw.match(
-    /^dipanswer:(accept|reject):(\d+):(alliance|nonaggression|trade_pact|ceasefire)$/,
-  );
-  if (answer) {
-    try {
-      await ctx.answerCallbackQuery();
-    } catch {}
-    const ok = answer[1] === "accept",
-      other = Number(answer[2]),
-      type = answer[3],
-      pending = (
-        await pool.query("SELECT relation FROM game_relations WHERE player_id=$1 AND other_id=$2", [
-          other,
-          ctx.from.id,
-        ])
-      ).rows[0];
-    if (pending?.relation !== "proposal_" + type) {
-      await say(ctx, "این پیشنهاد دیگر فعال نیست یا قبلاً بررسی شده است.");
-      return;
-    }
-    const rel = ok ? (type === "ceasefire" ? "neutral" : type) : "neutral",
-      trust = ok ? { alliance: 25, nonaggression: 15, trade_pact: 20, ceasefire: 10 }[type] : 0;
-    for (const [a, b] of [
-      [ctx.from.id, other],
-      [other, ctx.from.id],
-    ])
-      await pool.query(
-        "INSERT INTO game_relations(player_id,other_id,relation,trust) VALUES($1,$2,$3,$4) ON CONFLICT(player_id,other_id) DO UPDATE SET relation=EXCLUDED.relation,trust=LEAST(100,game_relations.trust+EXCLUDED.trust)",
-        [a, b, rel, trust],
-      );
-    const titles = {
-        alliance: "اتحاد",
-        nonaggression: "عدم تعرض",
-        trade_pact: "پیمان تجاری",
-        ceasefire: "آتش‌بس",
-      },
-      result = ok
-        ? "✅ پیشنهاد " + titles[type] + " پذیرفته شد."
-        : "❌ پیشنهاد " + titles[type] + " رد شد.";
-    await say(
-      ctx,
-      result,
-      K([
-        [{ text: "📨 پیشنهادهای دریافتی", callback_data: "dipinbox" }],
-        [{ text: "📜 دفتر روابط", callback_data: "diprelations" }],
-        [{ text: "↩️ دیپلماسی", callback_data: "n:diplomacy" }],
-      ]),
-    );
-    try {
-      await bot.api.sendMessage(other, "📬 پاسخ به پیشنهاد دیپلماتیک شما:\n" + result);
-    } catch {}
-    return;
-  }
   try {
     await ctx.answerCallbackQuery({ text: "منوی به‌روز بازی باز شد." });
   } catch {}
