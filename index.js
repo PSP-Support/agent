@@ -2092,7 +2092,7 @@ bot.callbackQuery(/^help$/, async (ctx) => {
   );
 });
 bot.callbackQuery(
-  /^n:(status|money|tax|industry|people|army|diplomacy|trade|settings|stocks|commodities|strategy)$/,
+  /^n:(money|tax|industry|people|army|diplomacy|trade|settings|stocks|commodities|strategy)$/,
   async (ctx) => {
     await ctx.answerCallbackQuery();
     const p = await ready(ctx);
@@ -2140,7 +2140,6 @@ bot.callbackQuery(
         strategicMenu(),
       );
     }
-    if (s === "status") return edit(ctx, await status(p), nation());
     if (s === "money")
       return edit(
         ctx,
