@@ -34,6 +34,13 @@ test("catch-up is capped at seven days (56 three-hour ticks)", () => {
   assert.equal(MAX_SETTLEMENT_TICKS, 56);
 });
 
+test("missing settlement timestamp initializes once instead of granting repeated seven-day catch-up", () => {
+  const now = Date.parse("1914-01-08T12:00:00.000Z");
+  assert.equal(calculateSettlementTicks(null, now), 1);
+  assert.equal(calculateSettlementTicks("invalid timestamp", now), 1);
+  assert.equal(advanceSettlementTimestamp(null, 1, SETTLEMENT_PERIOD_MS, now).getTime(), now);
+});
+
 test("advancing ticks preserves the timestamp remainder", () => {
   const start = new Date("1914-01-01T00:17:23.000Z");
   const next = advanceSettlementTimestamp(start, 2);
