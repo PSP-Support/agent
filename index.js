@@ -188,6 +188,31 @@ async function edit(ctx, text, markup = main()) {
     if (!String(e).includes("message is not modified")) await say(ctx, text, markup);
   }
 }
+async function sendStatusReport(ctx, report) {
+  const maxLength = 3500;
+  const chunks = [];
+  let chunk = "";
+  for (const line of report.split("\\n")) {
+    if (line.length > maxLength) {
+      if (chunk) chunks.push(chunk), (chunk = "");
+      for (let i = 0; i < line.length; i += maxLength) chunks.push(line.slice(i, i + maxLength));
+      continue;
+    }
+    const next = chunk ? chunk + "\\n" + line : line;
+    if (next.length > maxLength) {
+      chunks.push(chunk);
+      chunk = line;
+    } else {
+      chunk = next;
+    }
+  }
+  if (chunk) chunks.push(chunk);
+  if (!chunks.length) return;
+  await edit(ctx, chunks[0], nation());
+  for (let i = 1; i < chunks.length; i++) {
+    await ctx.reply(chunks[i], { parse_mode: "HTML" });
+  }
+}
 const forceBases = {
   germany: [45, 15, 12, 3],
   britain: [28, 20, 8, 3],
@@ -2077,7 +2102,7 @@ bot.callbackQuery(/^n:status$/, async (ctx) => {
     p = await ready(ctx);
     if (!p) return;
     const report = await status(p);
-    await edit(ctx, report, nation());
+    await sendStatusReport(ctx, report);
   } catch (e) {
     console.error("National status report failed:", e);
     if (!p) {
