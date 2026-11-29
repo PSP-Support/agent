@@ -2971,8 +2971,14 @@ bot.callbackQuery(/^adj:(tax|tariff|wage|service_budget):(-?\d+)$/, async (ctx) 
   const p = await ready(ctx);
   if (!p) return;
   const f = ctx.match[1],
-    delta = Number(ctx.match[2]),
-    lim = { tax: [0, 60], tariff: [0, 50], wage: [10, 10000], service_budget: [0, 10000000] }[f],
+    rawDelta = Number(ctx.match[2]),
+    delta = f === "wage" || f === "service_budget" ? rawDelta * economyScale : rawDelta,
+    lim = {
+      tax: [0, 60],
+      tariff: [0, 50],
+      wage: [10 * economyScale, 10000 * economyScale],
+      service_budget: [0, 10000000 * economyScale],
+    }[f],
     v = Math.max(lim[0], Math.min(lim[1], Number(p[f]) + delta));
   const q =
     f === "tax" && delta > 0
@@ -5211,7 +5217,8 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { "content-type": "application/json" });
   res.end(JSON.stringify({ status: "ok", game: "shah-shahanshah" }));
 });
-await initDb({ pool, ownerTelegramId, oilField, oilStartingStock });
+economyScale = await initDb({ pool, ownerTelegramId, oilField, oilStartingStock });
+moneyDisplayScale = 1000 / economyScale;
 server.listen(PORT, () => console.log("Shah Shahanshah health server on", PORT));
 registerDiplomacyHandlers({
   bot,
@@ -5274,6 +5281,7 @@ registerAdminHandlers({
   get,
   money,
   fmt,
+  economyScale,
 });
 
 await bot.start({ onStart: (info) => console.log("Bot started:", info.username) });
