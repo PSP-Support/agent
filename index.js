@@ -118,16 +118,14 @@ registerAiWriter(bot, {
   pool,
   ownerId: ownerTelegramId,
 });
-let economyScale = 1,
-  moneyDisplayScale = 1;
+let economyScale = 1;
 const country = (id) => countries.find((c) => c[0] === id),
   money = (n) =>
-    (Number(((Number(n) || 0) * moneyDisplayScale) / 1000000) || 0).toLocaleString("en-US", {
+    (Number((Number(n) || 0) / 1000000) || 0).toLocaleString("en-US", {
       maximumFractionDigits: 1,
     }) + " میلیون دلار",
   fmt = (n) => Math.round(Number(n) || 0).toLocaleString("fa-IR"),
   fmtAsset = (n) => Math.round((Number(n) || 0) * 1000).toLocaleString("fa-IR");
-const moneyReference = (n) => money(Number(n) || 0);
 const mainReply = () =>
   new Keyboard()
     .text("🏛️ دربار و کشور")
@@ -702,7 +700,7 @@ const weaponLabel = (w) =>
 const storeItemDetail = (x) =>
   (storeDetails[x[0]] || "📌 کاربرد و هزینه در توضیحات این کالا آمده است.") +
   "\n💵 درآمد نقدی پایه: " +
-  moneyReference(storeIncomeDaily[x[0]] || 0) +
+  money(storeIncomeDaily[x[0]] || 0) +
   " در هر روز بازی (هر نوبت سه‌ساعته یک‌هشتم این مبلغ؛ متناسب با سطح سازه).";
 const militaryDetails = {
   army: "🪖 زمینی: واحد لشکر/تیپ برای دفاع و عملیات زمینی. مصرف ساخت: ۴۰ آهن، ۲۰ پارچه و ۵۰ غله؛ خزانه کسر نمی‌شود. نگهداری از بودجه محاسبه می‌شود. اعداد مقیاس بازی‌اند، نه شمار سرباز واقعی.",
@@ -740,7 +738,7 @@ async function openStoreCategory(ctx, id) {
   if (!c) return openStore(ctx);
   const rows = c.items.map((x) => [
     {
-      text: "🏷️ " + storeLabel(x) + " · ارزش مرجع " + moneyReference(x[2]),
+      text: "🏷️ " + storeLabel(x) + " · ارزش مرجع " + money(x[2]),
       callback_data: "shopdetail:" + x[0],
     },
   ]);
@@ -874,7 +872,7 @@ bot.callbackQuery(/^weaponcat:(land|air|navy)$/, async (ctx) => {
   const cat = ctx.match[1],
     list = getCountryWeapons(p.country_id).filter((w) => weaponCategory(w) === cat),
     rows = list.map((w) => [
-      { text: weaponLabel(w) + " — " + moneyReference(w[2]), callback_data: "weaponinfo:" + w[0] },
+      { text: weaponLabel(w) + " — " + money(w[2]), callback_data: "weaponinfo:" + w[0] },
     ]);
   if (!rows.length)
     rows.push([
@@ -910,7 +908,7 @@ bot.callbackQuery(/^shopdetail:([a-z_]+)$/, async (ctx) => {
     "<b>🏗️ " +
       storeLabel(item) +
       "</b>\n\n🏷️ <b>ارزش مرجع:</b> " +
-      moneyReference(item[2]) +
+      money(item[2]) +
       "\n📖 <b>کاربرد:</b> " +
       storeItemDetail(item) +
       "\n📈 <b>اثر/تولید:</b> " +
@@ -1259,7 +1257,7 @@ bot.callbackQuery(/^weaponinfo:([a-z0-9_]+)$/, async (ctx) => {
     "<b>🛡️ " +
       weaponLabel(w) +
       "</b>\n\n🏷️ <b>ارزش مرجع بازار:</b> " +
-      moneyReference(w[2]) +
+      money(w[2]) +
       "\n📌 <b>کاربرد:</b> " +
       use +
       "\n🏭 <b>پیش‌نیاز:</b> کارخانه تسلیحات فعال\n📦 <b>محل تحویل:</b> انبار تسلیحات کشور\n🔧 <b>نگهداری:</b> تجهیزات مصرف‌شده در نیروها هزینه نگهداری دارند؛ موجودی انبار به‌تنهایی نیروی فعال محسوب نمی‌شود.\n\nبرای تولید یک واحد، تأیید کنید.",
@@ -4966,7 +4964,7 @@ const adminGrantResources = {
     column: "treasury",
     label: "خزانه",
     unit: "میلیون دلار",
-    divisor: moneyDisplayScale / 1000000,
+    divisor: 1 / 1000000,
   },
 };
 bot.callbackQuery(
@@ -5815,7 +5813,7 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({ status: "ok", game: "shah-shahanshah" }));
 });
 economyScale = await initDb({ pool, ownerTelegramId, oilField, oilStartingStock });
-moneyDisplayScale = 1;
+
 const restoreIndex = process.argv.indexOf("--restore");
 if (restoreIndex >= 0) {
   const restoreCode = await runRestoreCli(pool, process.argv[restoreIndex + 1], {
