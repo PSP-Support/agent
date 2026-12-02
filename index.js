@@ -22,6 +22,7 @@ import {
   calculateSettlementResources,
   calculateSettlementTicks,
 } from "./settlement.js";
+import { registerBackupFeatures, startBackupScheduler, runRestoreCli, maintenance } from "./backup.js";
 const { Pool } = pg,
   appEnv = process.env.APP_ENV || "production",
   isTest = appEnv === "test",
@@ -50,7 +51,22 @@ const bot = new Bot(token),
   period = 10800000,
   ownerTelegramId = isTest ? process.env.TEST_OWNER_TELEGRAM_ID : process.env.OWNER_TELEGRAM_ID;
 if (!ownerTelegramId) throw new Error("OWNER_TELEGRAM_ID is required");
+const backupAdminIds = isTest
+  ? [String(ownerTelegramId)]
+  : [...new Set([String(ownerTelegramId), ...String(process.env.BACKUP_ADMIN_IDS || "").split(",").map((id) => id.trim()).filter(Boolean)])];
+const backupOptions = {
+  pool,
+  ownerId: ownerTelegramId,
+  adminIds: backupAdminIds,
+  passphrase: process.env.BACKUP_PASSPHRASE || undefined,
+  dir: process.env.BACKUP_DIR || undefined,
+  keep: Math.max(0, Math.floor(Number(process.env.BACKUP_KEEP ?? 8) || 0)),
+  intervalMs: Math.max(0.1, Number(process.env.BACKUP_INTERVAL_HOURS) || 6) * 3600000,
+};
+if (!backupOptions.passphrase && !isTest)
+  console.warn("BACKUP_PASSPHRASE is empty; backup files will not be encrypted.");
 bot.use(createCallbackGuard());
+registerBackupFeatures(bot, backupOptions);
 bot.use(async (ctx, next) => {
   if (!ctx.from || String(ctx.from.id) === ownerTelegramId) return next();
   try {
@@ -5234,7 +5250,7 @@ bot.on("callback_query:data", async (ctx) => {
 });
 let settlementLoopRunning = false;
 setInterval(async () => {
-  if (settlementLoopRunning) return;
+  if (maintenance.on || settlementLoopRunning) return;
   settlementLoopRunning = true;
   try {
     const ids = (
@@ -5287,6 +5303,21 @@ const server = http.createServer((req, res) => {
 });
 economyScale = await initDb({ pool, ownerTelegramId, oilField, oilStartingStock });
 moneyDisplayScale = 1000 / economyScale;
+const restoreIndex = process.argv.indexOf("--restore");
+if (restoreIndex >= 0) {
+  const restoreCode = await runRestoreCli(pool, process.argv[restoreIndex + 1], {
+    passphrase: backupOptions.passphrase,
+    yes: process.argv.includes("--yes"),
+  });
+  await pool.end();
+  process.exit(restoreCode);
+}
+const backupScheduler =
+  !isTest && process.env.BACKUP_ENABLED !== "false"
+    ? await startBackupScheduler(bot, backupOptions)
+    : null;
+if (!isTest && process.env.BACKUP_ENABLED === "false")
+  console.log("Automatic backups are disabled (BACKUP_ENABLED=false).");
 server.listen(PORT, () => console.log("Shah Shahanshah health server on", PORT));
 registerDiplomacyHandlers({
   bot,
@@ -5352,4 +5383,20 @@ registerAdminHandlers({
   getEconomyScale: () => economyScale,
 });
 
-await bot.start({ onStart: (info) => console.log("Bot started:", info.username) });
+for (const signal of ["SIGINT", "SIGTERM"]) {
+  process.once(signal, () => {
+    backupScheduler?.stop();
+    try {
+      bot.stop();
+    } catch (error) {
+      console.error("Bot shutdown:", error);
+    }
+    server.close();
+  });
+}
+try {
+  await bot.start({ onStart: (info) => console.log("Bot started:", info.username) });
+} finally {
+  backupScheduler?.stop();
+  await pool.end().catch((error) => console.error("Database shutdown:", error));
+}
