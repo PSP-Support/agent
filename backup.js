@@ -224,7 +224,7 @@ export async function restoreBackup(pool, envelope) {
       restored[name] = result.rowCount;
     }
     const sequences = await client.query(
-      "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=ANY($1) AND column_default LIKE 'nextval(%'",
+      "SELECT table_name,column_name FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=ANY($1) AND (column_default LIKE 'nextval(%' OR is_identity='YES')",
       [currentTables],
     );
     for (const { table_name, column_name } of sequences.rows) {
