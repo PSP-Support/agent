@@ -4691,7 +4691,10 @@ bot.callbackQuery(/^(intlrequests|intlplayers|intlloans|intlresources|intlremove
   }
   if (action === "intlplayers") {
     const rows = (await pool.query(
-      "SELECT telegram_id,display_name,country_id,approved FROM game_players ORDER BY approved DESC,display_name"
+      "SELECT p.telegram_id,p.display_name,p.country_id,p.approved, " +
+        "(SELECT r.country_id FROM game_country_requests r WHERE r.telegram_id=p.telegram_id AND r.status='pending' ORDER BY r.id DESC LIMIT 1) AS pending_country_id, " +
+        "EXISTS(SELECT 1 FROM game_country_requests r WHERE r.telegram_id=p.telegram_id AND r.status='pending') AS has_pending_request " +
+        "FROM game_players p ORDER BY p.approved DESC,p.display_name"
     )).rows;
     if (!rows.length) {
       await ctx.reply("بازیکنی ثبت نشده است.", { reply_markup: adminReply() });
@@ -4702,8 +4705,8 @@ bot.callbackQuery(/^(intlrequests|intlplayers|intlloans|intlresources|intlremove
       const c = country(p.country_id);
       return (index + 1) + ") 👤 " + (p.display_name || "بازیکن") +
         "\n🆔 " + p.telegram_id +
-        "\n🌐 " + (c?.[1] || "بدون کشور") +
-        "\n📌 وضعیت: " + (p.approved ? "فعال" : "در انتظار تأیید") +
+        "\n🌐 " + (c?.[1] || (p.pending_country_id ? (country(p.pending_country_id)?.[1] || "کشور درخواستی") : "بدون کشور")) +
+        "\n📌 وضعیت: " + (p.approved ? "فعال" : p.has_pending_request ? "در انتظار تأیید درخواست کشور" : "بدون درخواست فعال") +
         "\n━━━━━━━━━━━━━━";
     });
     // Send a consolidated list, splitting only if Telegram's message length limit requires it.
