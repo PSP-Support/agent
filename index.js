@@ -119,7 +119,7 @@ registerAiWriter(bot, {
   ownerId: ownerTelegramId,
 });
 let economyScale = 1,
-  moneyDisplayScale = 1000;
+  moneyDisplayScale = 1;
 const country = (id) => countries.find((c) => c[0] === id),
   money = (n) =>
     (Number(((Number(n) || 0) * moneyDisplayScale) / 1000000) || 0).toLocaleString("en-US", {
@@ -127,7 +127,7 @@ const country = (id) => countries.find((c) => c[0] === id),
     }) + " میلیون دلار",
   fmt = (n) => Math.round(Number(n) || 0).toLocaleString("fa-IR"),
   fmtAsset = (n) => Math.round((Number(n) || 0) * 1000).toLocaleString("fa-IR");
-const moneyReference = (n) => money(((Number(n) || 0) * economyScale) / 1000);
+const moneyReference = (n) => money(Number(n) || 0);
 const mainReply = () =>
   new Keyboard()
     .text("🏛️ دربار و کشور")
@@ -1808,7 +1808,7 @@ bot.on("message:text", async (ctx) => {
       return;
     }
     if (tradeState.step === "price") {
-      const price = val * economyScale * 1000;
+      const price = val * 1000000;
       if (!Number.isSafeInteger(price) || val > 100000000) {
         await ctx.reply("قیمت واحد خیلی بالاست؛ مبلغ پایین‌تری وارد کنید.");
         return;
@@ -1897,7 +1897,7 @@ bot.on("message:text", async (ctx) => {
       return;
     }
     if (tradeState.step === "contract_offer_qty") {
-      const cashOfferRaw = val * economyScale * 1000;
+      const cashOfferRaw = val * 1000000;
       if (
         (tradeState.offer_resource === "cash" ? cashOfferRaw : val) >
         Number(tradeState.offer_resource === "cash" ? p.treasury : p[tradeState.offer_resource])
@@ -1914,7 +1914,7 @@ bot.on("message:text", async (ctx) => {
         );
         return;
       }
-      const offerAmount = tradeState.offer_resource === "cash" ? val * economyScale * 1000 : val,
+      const offerAmount = tradeState.offer_resource === "cash" ? val * 1000000 : val,
         available = Number(
           tradeState.offer_resource === "cash" ? p.treasury : p[tradeState.offer_resource],
         );
@@ -1951,7 +1951,7 @@ bot.on("message:text", async (ctx) => {
       return;
     }
     if (tradeState.step === "contract_want_qty") {
-      const wantAmount = tradeState.want_resource === "cash" ? val * economyScale * 1000 : val;
+      const wantAmount = tradeState.want_resource === "cash" ? val * 1000000 : val;
       if (!Number.isSafeInteger(wantAmount)) {
         await ctx.reply("مبلغ نقدی بیش از حد بزرگ است؛ عدد پایین‌تری وارد کنید.");
         return;
@@ -2009,7 +2009,7 @@ bot.on("message:text", async (ctx) => {
       return;
     }
     if (tradeState.step === "price") {
-      const price = val * economyScale * 1000;
+      const price = val * 1000000;
       if (!Number.isSafeInteger(price) || val > 100000000) {
         await ctx.reply("قیمت واحد بیش از حد بزرگ است؛ مبلغ کمتری وارد کنید.");
         return;
@@ -2289,7 +2289,7 @@ bot.callbackQuery(/^approve_country:(\d+)$/, async (ctx) => {
         c[2],
         c[1],
         c[4],
-        (Number(c[5]) * economyScale) / 1000,
+        Number(c[5]),
         oilField(c[0]).daily,
         oilField(c[0]).reserves,
         oilStartingStock(c[0]),
@@ -2301,7 +2301,7 @@ bot.callbackQuery(/^approve_country:(\d+)$/, async (ctx) => {
     );
     await client.query(
       "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,'خزانه‌ی آغاز حکومت',$2,$2)",
-      [req.telegram_id, (Number(c[5]) * economyScale) / 1000],
+      [req.telegram_id, Number(c[5])],
     );
     await client.query("COMMIT");
     try {
@@ -5815,7 +5815,7 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({ status: "ok", game: "shah-shahanshah" }));
 });
 economyScale = await initDb({ pool, ownerTelegramId, oilField, oilStartingStock });
-moneyDisplayScale = 1000 / economyScale;
+moneyDisplayScale = 1;
 const restoreIndex = process.argv.indexOf("--restore");
 if (restoreIndex >= 0) {
   const restoreCode = await runRestoreCli(pool, process.argv[restoreIndex + 1], {
