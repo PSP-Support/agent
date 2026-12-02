@@ -122,11 +122,9 @@ let economyScale = 1,
   moneyDisplayScale = 1000;
 const country = (id) => countries.find((c) => c[0] === id),
   money = (n) =>
-    new Intl.NumberFormat("en-US", {
-      style: "currency",
-      currency: "USD",
-      maximumFractionDigits: 0,
-    }).format(Math.round((Number(n) || 0) * moneyDisplayScale)),
+    (Number(((Number(n) || 0) * moneyDisplayScale) / 1000000) || 0).toLocaleString("en-US", {
+      maximumFractionDigits: 3,
+    }) + " میلیون دلار",
   fmt = (n) => Math.round(Number(n) || 0).toLocaleString("fa-IR"),
   fmtAsset = (n) => Math.round((Number(n) || 0) * 1000).toLocaleString("fa-IR");
 const moneyReference = (n) => money(((Number(n) || 0) * economyScale) / 1000);
@@ -1426,7 +1424,7 @@ bot.on("message:text", async (ctx) => {
           [{ text: "⛓️ آهن (تن)", callback_data: "intlgrantresource:iron" }, { text: "🧵 پارچه (طاقه)", callback_data: "intlgrantresource:cloth" }],
           [{ text: "🛢️ نفت خام (بشکه)", callback_data: "intlgrantresource:oil_stock" }, { text: "🪙 طلا (گرم)", callback_data: "intlgrantresource:gold_stock" }],
           [{ text: "⚡ برق (مگاوات‌ساعت)", callback_data: "intlgrantresource:electricity_stock" }, { text: "⛽ سوخت (تن)", callback_data: "intlgrantresource:fuel_stock" }],
-          [{ text: "💵 خزانه (دلار)", callback_data: "intlgrantresource:cash" }],
+          [{ text: "💵 خزانه (میلیون دلار)", callback_data: "intlgrantresource:cash" }],
           [{ text: "لغو", callback_data: "intlgrantcancel" }]
         ]) }
       );
@@ -1434,14 +1432,14 @@ bot.on("message:text", async (ctx) => {
     }
     if (grant && grant.step === "amount") {
       const amount = Number(menuText.replace(/[\s,٬]/g, ""));
-      if (!Number.isSafeInteger(amount) || amount <= 0) {
-        await ctx.reply("مقدار باید عدد صحیح مثبت باشد. دوباره مقدار را وارد کنید.");
+      if (!Number.isFinite(amount) || amount <= 0 || (grant.resource !== "cash" && !Number.isSafeInteger(amount))) {
+        await ctx.reply("مقدار باید عدد مثبت باشد؛ منابع غیرپولی را به‌صورت عدد صحیح وارد کنید.");
         return;
       }
       grant.amount = amount;
       grant.step = "confirm";
       pendingAdminGrant.set(ctx.from.id, grant);
-      const unit = grant.resource === "cash" ? "دلار" : (resourceUnits[grant.resource] || "واحد");
+      const unit = grant.resource === "cash" ? "میلیون دلار" : (resourceUnits[grant.resource] || "واحد");
       await ctx.reply(
         "🔎 تأیید اعطای منابع\n👤 " + grant.targetName +
         "\n🆔 " + grant.targetId +
@@ -1758,13 +1756,13 @@ bot.on("message:text", async (ctx) => {
       await ctx.reply(
         "<b>مرحله ۲ از ۲ — قیمت فروش</b>\nمقدار: " +
           fmt(val) +
-          "\nقیمت دلاری هر واحد را وارد کنید. ارزش کل سفارش: مقدار × قیمت.",
+          "\nقیمت هر واحد را به میلیون دلار وارد کنید. ارزش کل سفارش: مقدار × قیمت (میلیون دلار).",
         { parse_mode: "HTML", reply_markup: { force_reply: true, selective: true } },
       );
       return;
     }
     if (tradeState.step === "price") {
-      const price = val * economyScale;
+      const price = val * economyScale * 1000;
       if (!Number.isSafeInteger(price) || val > 100000000) {
         await ctx.reply("قیمت واحد خیلی بالاست؛ مبلغ پایین‌تری وارد کنید.");
         return;
@@ -1864,7 +1862,7 @@ bot.on("message:text", async (ctx) => {
         );
         return;
       }
-      const offerAmount = tradeState.offer_resource === "cash" ? val * economyScale : val,
+      const offerAmount = tradeState.offer_resource === "cash" ? val * economyScale * 1000 : val,
         available = Number(
           tradeState.offer_resource === "cash" ? p.treasury : p[tradeState.offer_resource],
         );
@@ -1901,7 +1899,7 @@ bot.on("message:text", async (ctx) => {
       return;
     }
     if (tradeState.step === "contract_want_qty") {
-      const wantAmount = tradeState.want_resource === "cash" ? val * economyScale : val;
+      const wantAmount = tradeState.want_resource === "cash" ? val * economyScale * 1000 : val;
       if (!Number.isSafeInteger(wantAmount)) {
         await ctx.reply("مبلغ نقدی بیش از حد بزرگ است؛ عدد پایین‌تری وارد کنید.");
         return;
@@ -1953,13 +1951,13 @@ bot.on("message:text", async (ctx) => {
           fmt(val) +
           " " +
           resourceNames[tradeState.resource] +
-          "\nقیمت هر واحد را به دلار وارد کنید. مبلغ کل: تعداد × قیمت واحد.",
+          "\nقیمت هر واحد را به میلیون دلار وارد کنید. مبلغ کل: تعداد × قیمت واحد (میلیون دلار).",
         { parse_mode: "HTML", reply_markup: { force_reply: true, selective: true } },
       );
       return;
     }
     if (tradeState.step === "price") {
-      const price = val * economyScale;
+      const price = val * economyScale * 1000;
       if (!Number.isSafeInteger(price) || val > 100000000) {
         await ctx.reply("قیمت واحد بیش از حد بزرگ است؛ مبلغ کمتری وارد کنید.");
         return;
@@ -3441,12 +3439,11 @@ bot.callbackQuery(/^tc:offer:(grain|coal|iron|cloth|oil|gold_stock|cash)$/, asyn
   await ctx.reply(
     "مقدار " +
       resourceNames[st.offer_resource] +
+      (st.offer_resource === "cash" ? " (به میلیون دلار)" : "") +
       " که می‌فرستید را عددی وارد کنید. موجودی شما: " +
-      fmt(
-        st.offer_resource === "cash"
-          ? (await get(ctx.from.id)).treasury
-          : (await get(ctx.from.id))[st.offer_resource],
-      ),
+      (st.offer_resource === "cash"
+        ? money((await get(ctx.from.id)).treasury)
+        : fmt((await get(ctx.from.id))[st.offer_resource])),
     { reply_markup: { force_reply: true, selective: true } },
   );
 });
@@ -4834,7 +4831,7 @@ const adminGrantResources = {
   gold_stock: { column: "gold_stock", label: "طلا", unit: "گرم", divisor: 1000 },
   electricity_stock: { column: "electricity_stock", label: "برق", unit: "مگاوات‌ساعت", divisor: 1000 },
   fuel_stock: { column: "fuel_stock", label: "سوخت", unit: "تن", divisor: 1000 },
-  cash: { column: "treasury", label: "خزانه", unit: "دلار", divisor: moneyDisplayScale }
+  cash: { column: "treasury", label: "خزانه", unit: "میلیون دلار", divisor: moneyDisplayScale / 1000000 }
 };
 bot.callbackQuery(/^intlgrantresource:(grain|coal|iron|cloth|oil_stock|gold_stock|electricity_stock|fuel_stock|cash)$/, async (ctx) => {
   if (!(await intlAdminOnly(ctx))) return;
@@ -4850,7 +4847,7 @@ bot.callbackQuery(/^intlgrantresource:(grain|coal|iron|cloth|oil_stock|gold_stoc
   const item = adminGrantResources[grant.resource];
   await ctx.reply(
     "🔢 مقدار " + item.label + " برای " + grant.targetName + " را به " + item.unit +
-    " وارد کنید. برای خزانه مقدار دلار را وارد کنید.",
+    " وارد کنید. برای خزانه مقدار را به میلیون دلار وارد کنید.",
     { reply_markup: K([[{ text: "❌ لغو عملیات", callback_data: "intlgrantcancel" }]]) }
   );
 });
@@ -4876,8 +4873,8 @@ bot.callbackQuery(/^intlgrantconfirm$/, async (ctx) => {
   await ctx.reply(
     "✅ اعطای منابع انجام شد.\n👤 " + grant.targetName +
     "\n🌐 " + (country(grant.countryId)?.[1] || "کشور") +
-    "\n📦 " + item.label + ": " + fmt(grant.amount) + " " + item.unit +
-    "\n📊 موجودی جدید: " + fmtAsset(result.rows[0].balance) + " " + item.unit,
+    "\n📦 " + item.label + ": " + (grant.resource === "cash" ? Number(grant.amount).toLocaleString("fa-IR", { maximumFractionDigits: 3 }) : fmt(grant.amount)) + " " + item.unit +
+    "\n📊 موجودی جدید: " + (grant.resource === "cash" ? money(result.rows[0].balance) : fmtAsset(result.rows[0].balance)) + " " + item.unit,
     { reply_markup: adminReply() }
   );
 });
