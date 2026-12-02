@@ -4659,6 +4659,111 @@ bot.callbackQuery(/^turn$/, async (ctx) => {
 async function internationalAllowed(ctx) {
   return String(ctx.from.id) === ownerTelegramId;
 }
+// International organization admin callback routes (main keyboard + inline panel).
+const intlAdminOnly = async (ctx) => {
+  if (String(ctx.from.id) !== String(ownerTelegramId)) {
+    await ctx.answerCallbackQuery({ text: "این بخش فقط برای مدیر بازی است.", show_alert: true });
+    return false;
+  }
+  return true;
+};
+bot.callbackQuery(/^(intlrequests|intlplayers|intlloans|intlresources|intlremove|intlblock)$/, async (ctx) => {
+  if (!(await intlAdminOnly(ctx))) return;
+  await ctx.answerCallbackQuery();
+  const action = ctx.callbackQuery.data;
+  if (action === "intlrequests") {
+    const rows = (await pool.query(
+      "SELECT r.id,r.telegram_id,r.country_id,p.display_name,p.username FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.status='pending' ORDER BY r.id DESC LIMIT 25"
+    )).rows;
+    if (!rows.length) {
+      await ctx.reply("🪪 درخواست کشور در انتظار بررسی وجود ندارد.", { reply_markup: adminReply() });
+      return;
+    }
+    for (const r of rows) {
+      const c = country(r.country_id);
+      await ctx.reply(
+        "🪪 درخواست کشور #" + r.id + "\n👤 " + (r.display_name || r.username || "بازیکن") +
+        "\n🆔 " + r.telegram_id + "\n🌍 " + (c?.[1] || r.country_id),
+        { reply_markup: K([[{ text: "✅ تأیید", callback_data: "approve_country:" + r.id }, { text: "❌ رد", callback_data: "reject_country:" + r.id }]]) }
+      );
+    }
+    return;
+  }
+  if (action === "intlplayers") {
+    const rows = (await pool.query("SELECT telegram_id,display_name,country_id,approved FROM game_players ORDER BY approved DESC,display_name LIMIT 30")).rows;
+    if (!rows.length) {
+      await ctx.reply("بازیکنی ثبت نشده است.", { reply_markup: adminReply() });
+      return;
+    }
+    for (const p of rows) {
+      const c = country(p.country_id);
+      await ctx.reply("👤 " + (p.display_name || "بازیکن") + "\n🆔 " + p.telegram_id + "\n🌐 " + (c?.[1] || "بدون کشور") + "\nوضعیت: " + (p.approved ? "فعال" : "در انتظار تأیید"));
+    }
+    return;
+  }
+  if (action === "intlloans") {
+    await ctx.reply("💳 بخش وام‌دهی هنوز در منطق بازی پیاده‌سازی نشده است؛ این دکمه اکنون به‌درستی به بخش مربوط وصل شده و خطای منوی قدیمی نمی‌دهد.", { reply_markup: adminReply() });
+    return;
+  }
+  if (action === "intlresources") {
+    await ctx.reply("📦 برای افزودن منابع، شناسه تلگرام بازیکن و نوع/مقدار منابع باید در فرم مدیریتی ثبت شود. فرم اعطای منابع هنوز در این نسخه پیاده‌سازی نشده است.", { reply_markup: adminReply() });
+    return;
+  }
+  if (action === "intlremove") {
+    const rows = (await pool.query("SELECT telegram_id,display_name,country_id FROM game_players WHERE approved=TRUE ORDER BY display_name LIMIT 30")).rows;
+    if (!rows.length) {
+      await ctx.reply("بازیکن دارای کشور فعالی وجود ندارد.", { reply_markup: adminReply() });
+      return;
+    }
+    for (const p of rows) {
+      const c = country(p.country_id);
+      await ctx.reply("🚫 سلب کشور از " + (p.display_name || "بازیکن") + "\n🌐 " + (c?.[1] || p.country_id) + "\n🆔 " + p.telegram_id, {
+        reply_markup: K([[{ text: "سلب کشور", callback_data: "intlremoveplayer:" + p.telegram_id }]])
+      });
+    }
+    return;
+  }
+  if (action === "intlblock") {
+    const rows = (await pool.query("SELECT telegram_id,display_name,bot_blocked FROM game_players ORDER BY display_name LIMIT 30")).rows;
+    if (!rows.length) {
+      await ctx.reply("بازیکنی ثبت نشده است.", { reply_markup: adminReply() });
+      return;
+    }
+    for (const p of rows) {
+      await ctx.reply("⛔ " + (p.display_name || "بازیکن") + "\n🆔 " + p.telegram_id + "\nوضعیت: " + (p.bot_blocked ? "مسدود" : "آزاد"), {
+        reply_markup: K([[{ text: p.bot_blocked ? "رفع مسدودی" : "مسدود کردن", callback_data: "intlblockplayer:" + p.telegram_id }]])
+      });
+    }
+  }
+});
+bot.callbackQuery(/^intlremoveplayer:(\d+)$/, async (ctx) => {
+  if (!(await intlAdminOnly(ctx))) return;
+  await ctx.answerCallbackQuery();
+  const id = ctx.match[1];
+  await ctx.reply("⚠️ آیا کشور این بازیکن سلب شود؟", { reply_markup: K([[{ text: "تأیید سلب کشور", callback_data: "intlremoveconfirm:" + id }, { text: "لغو", callback_data: "noop" }]]) });
+});
+bot.callbackQuery(/^intlremoveconfirm:(\d+)$/, async (ctx) => {
+  if (!(await intlAdminOnly(ctx))) return;
+  await ctx.answerCallbackQuery();
+  const id = ctx.match[1];
+  const result = await pool.query("UPDATE game_players SET approved=FALSE,country_id=NULL,selected_country_id=NULL WHERE telegram_id=$1 AND approved=TRUE RETURNING display_name", [id]);
+  await ctx.reply(result.rowCount ? "✅ کشور از بازیکن سلب شد. بازیکن می‌تواند دوباره درخواست کشور بدهد." : "این بازیکن کشور فعالی ندارد.");
+});
+bot.callbackQuery(/^intlblockplayer:(\d+)$/, async (ctx) => {
+  if (!(await intlAdminOnly(ctx))) return;
+  await ctx.answerCallbackQuery();
+  const id = ctx.match[1];
+  const result = await pool.query("UPDATE game_players SET bot_blocked=NOT COALESCE(bot_blocked,FALSE) WHERE telegram_id=$1 RETURNING bot_blocked,display_name", [id]);
+  if (!result.rows[0]) {
+    await ctx.reply("بازیکن پیدا نشد.");
+    return;
+  }
+  const p = result.rows[0];
+  await ctx.reply((p.bot_blocked ? "⛔ بازیکن مسدود شد: " : "✅ مسدودی بازیکن برداشته شد: ") + (p.display_name || id));
+  try {
+    await bot.api.sendMessage(Number(id), p.bot_blocked ? "⛔ دسترسی شما به شاه شاهان توسط سازمان بین‌الملل مسدود شد." : "✅ مسدودی شما از شاه شاهان برداشته شد.");
+  } catch {}
+});
 async function showAdminPanel(ctx) {
   if (!(await internationalAllowed(ctx))) {
     await ctx.reply(
