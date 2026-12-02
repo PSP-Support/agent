@@ -124,7 +124,7 @@ const country = (id) => countries.find((c) => c[0] === id),
   fmtAsset = (n) => Math.round((Number(n) || 0) * 1000).toLocaleString("fa-IR");
 const moneyReference = (n) => money(((Number(n) || 0) * economyScale) / 1000);
 const mainReply = () =>
-  new Keyboard().text("🏛️ دربار و کشور").row().text("📜 تسویه‌ی نوبت").text("📚 راهنما").resized();
+  new Keyboard().text("🏛️ دربار و کشور").row().text("📜 تسویه‌ی نوبت").text("📚 راهنما").row().text("✍️ دبیرخانه هوشمند").resized();
 const adminReply = () =>
   new Keyboard()
     .text("🌐 پنل سازمان بین‌الملل")
@@ -1368,7 +1368,7 @@ bot.command("cancel", async (ctx) => {
   pendingTradeInput.delete(ctx.from.id);
   await say(ctx, "عملیات جاری لغو شد.", main());
 });
-bot.on("message:text", async (ctx) => {
+registerAiWriter(bot, {\n  apiKey: process.env.OPENAI_API_KEY,\n  model: process.env.OPENAI_MODEL || "gpt-6.2-sol",\n  pool,\n  ownerId: ownerTelegramId,\n});\nbot.on("message:text", async (ctx) => {
   const menuText = ctx.message.text.trim();
   if (String(ctx.from.id) === ownerTelegramId) {
     if (menuText === "🌐 پنل سازمان بین‌الملل" || menuText === "🏠 منوی اصلی") {
