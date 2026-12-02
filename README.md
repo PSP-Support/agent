@@ -27,7 +27,7 @@ All player actions are performed through Telegram inline buttons.
 
 The game uses PostgreSQL tables created automatically at startup. Player state, ledger entries, relations and market offers are persisted in the database.
 
-## Hosting and backups
+## AI writing assistant\n\nPlayers can use the Telegram menu button **✍️ دبیرخانه هوشمند** or `/writer` to draft official statements, diplomatic letters, roleplay texts, formalize messages, and edit Persian writing. Configure `OPENAI_API_KEY` and `OPENAI_MODEL` in the hosting environment. API usage is billed separately from a ChatGPT subscription; the bot applies a 20-request daily limit per user and a 12-second cooldown. Text is sent to the configured model provider and is not automatically published in the game.\n\n## Hosting and backups
 
 - Automatic database backups are enabled by default and run every six hours.
 - Backups are sent to `OWNER_TELEGRAM_ID` and optional `BACKUP_ADMIN_IDS`.
