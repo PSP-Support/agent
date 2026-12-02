@@ -29,7 +29,7 @@ The game uses PostgreSQL tables created automatically at startup. Player state, 
 
 ## AI writing assistant
 
-Players can use the Telegram menu button **✍️ دبیرخانه هوشمند** or `/writer` to draft official statements, diplomatic letters, roleplay texts, formalize messages, and edit Persian writing. Configure `OPENAI_API_KEY` and `OPENAI_MODEL` in the hosting environment. API usage is billed separately from a ChatGPT subscription; the bot applies a 20-request daily limit per user and a 12-second cooldown. Text is sent to the configured model provider and is not automatically published in the game.
+Players can use the Telegram menu button **✍️ دبیرخانه هوشمند** or `/writer` to draft official statements, diplomatic letters, roleplay texts, formalize messages, and edit Persian writing. Configure `GEMINI_API_KEY` and optionally `GEMINI_MODEL` in the hosting environment. The default model is `gemini-2.5-flash-lite`, which is available in Gemini's free tier with usage limits; availability and limits can change. Free-tier requests may be used by Google to improve its products. The bot applies a 20-request daily limit per user and a 12-second cooldown. Text is sent to the configured model provider and is not automatically published in the game.
 
 ## Hosting and backups
 
