@@ -76,7 +76,7 @@ export function registerAiWriter(bot, { apiKey, model = "gpt-6.2-sol", pool, own
     );
   }
 
-  bot.command("writer", openMenu);
+  bot.command("cancel", async (ctx, next) => {\n    if (!pending.has(ctx.from.id)) return next();\n    pending.delete(ctx.from.id);\n    await ctx.reply("درخواست دبیرخانه هوشمند لغو شد.");\n  });\n  bot.command("writer", openMenu);
   bot.hears(MENU, openMenu);
   bot.callbackQuery("writer:menu", async (ctx) => {
     await ctx.answerCallbackQuery();
