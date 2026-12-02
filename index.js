@@ -5285,13 +5285,22 @@ bot.callbackQuery("noop", async (ctx) => {
   });
 });
 bot.on("callback_query:data", async (ctx) => {
+  const callbackData = String(ctx.callbackQuery?.data || "");
+  console.warn("Unhandled callback_query:data", {
+    userId: ctx.from?.id,
+    callbackData,
+  });
   try {
-    await ctx.answerCallbackQuery({ text: "منوی به‌روز بازی باز شد." });
+    await ctx.answerCallbackQuery({
+      text:
+        String(ctx.from.id) === ownerTelegramId
+          ? "این دکمه به بخش مدیریتی متصل نیست یا متعلق به منوی قدیمی است."
+          : "این دکمه در نسخه فعلی بازی فعال نیست.",
+      show_alert: true,
+    });
   } catch {}
   const p = await get(ctx.from.id);
   if (String(ctx.from.id) === ownerTelegramId) {
-    await ctx.reply("🌐 پنل به‌روز سازمان بین‌الملل", { reply_markup: adminReply() });
-    await showAdminPanel(ctx);
     return;
   }
   if (p?.approved) {
