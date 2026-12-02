@@ -39,7 +39,7 @@ export function writerMenu() {
     .text("✍️ دبیرخانه هوشمند", "writer:menu");
 }
 
-export function registerAiWriter(bot, { apiKey, model = "gemini-2.5-flash-lite", pool, ownerId, log = console }) {
+export function registerAiWriter(bot, { apiKey, model = "gemini-3.5-flash-lite", pool, ownerId, log = console }) {
   const pending = new Map();
   const recent = new Map();
   const daily = new Map();
