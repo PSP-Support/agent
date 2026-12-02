@@ -1908,7 +1908,6 @@ bot.on("message:text", async (ctx) => {
               tradeState.offer_resource,
               Number(tradeState.offer_resource === "cash" ? p.treasury : p[tradeState.offer_resource]),
             ) +
-            (tradeState.offer_resource === "cash" ? " میلیون دلار" : "") +
             " وارد کنید.",
         );
         return;
@@ -3512,6 +3511,7 @@ bot.callbackQuery(/^tc:want:(grain|coal|iron|cloth|oil|gold_stock|cash)$/, async
   await ctx.reply(
     "مقدار " +
       resourceNames[st.want_resource] +
+      (st.want_resource === "cash" ? " (به میلیون دلار)" : "") +
       " را که در ازای کالا می‌خواهید دریافت کنید، وارد کنید.",
     { reply_markup: { force_reply: true, selective: true } },
   );
