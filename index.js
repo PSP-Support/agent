@@ -568,6 +568,7 @@ async function chooseCountry(ctx) {
 }
 const pendingCountrySearch = new Set();
 const pendingTradeInput = new Map();
+const pendingAdminGrant = new Map();
 const resourceNames = {
   grain: "غله",
   coal: "زغال‌سنگ",
@@ -1391,6 +1392,68 @@ bot.command("cancel", async (ctx) => {
 });
 bot.on("message:text", async (ctx) => {
   const menuText = ctx.message.text.trim();
+  if (String(ctx.from.id) === String(ownerTelegramId)) {
+    const grant = pendingAdminGrant.get(ctx.from.id);
+    if (grant && grant.step === "player") {
+      const targetId = menuText.replace(/[\s,٬]/g, "");
+      if (!/^\d{5,20}$/.test(targetId)) {
+        await ctx.reply("لطفاً شناسه عددی تلگرام بازیکن را ارسال کنید؛ یا برای لغو دکمه لغو را بزنید.");
+        return;
+      }
+      const target = (await pool.query(
+        "SELECT telegram_id,display_name,country_id,approved FROM game_players WHERE telegram_id=$1",
+        [targetId]
+      )).rows[0];
+      if (!target) {
+        await ctx.reply("بازیکنی با این شناسه در بازی ثبت نشده است. شناسه را دوباره بفرستید.");
+        return;
+      }
+      if (!target.approved) {
+        await ctx.reply("این بازیکن هنوز کشور تأییدشده ندارد؛ ابتدا درخواست کشورش را تأیید کنید.");
+        return;
+      }
+      grant.targetId = String(target.telegram_id);
+      grant.targetName = target.display_name || "بازیکن";
+      grant.countryId = target.country_id;
+      grant.step = "resource";
+      pendingAdminGrant.set(ctx.from.id, grant);
+      await ctx.reply(
+        "📦 اعطای منابع به " + grant.targetName + "\n🆔 " + grant.targetId +
+        "\n🌐 " + (country(target.country_id)?.[1] || "کشور") +
+        "\n\nنوع منبع را انتخاب کنید:",
+        { reply_markup: K([
+          [{ text: "🌾 غله (تن)", callback_data: "intlgrantresource:grain" }, { text: "🪨 زغال‌سنگ (تن)", callback_data: "intlgrantresource:coal" }],
+          [{ text: "⛓️ آهن (تن)", callback_data: "intlgrantresource:iron" }, { text: "🧵 پارچه (طاقه)", callback_data: "intlgrantresource:cloth" }],
+          [{ text: "🛢️ نفت خام (بشکه)", callback_data: "intlgrantresource:oil_stock" }, { text: "🪙 طلا (گرم)", callback_data: "intlgrantresource:gold_stock" }],
+          [{ text: "⚡ برق (مگاوات‌ساعت)", callback_data: "intlgrantresource:electricity_stock" }, { text: "⛽ سوخت (تن)", callback_data: "intlgrantresource:fuel_stock" }],
+          [{ text: "💵 خزانه (دلار)", callback_data: "intlgrantresource:cash" }],
+          [{ text: "لغو", callback_data: "intlgrantcancel" }]
+        ]) }
+      );
+      return;
+    }
+    if (grant && grant.step === "amount") {
+      const amount = Number(menuText.replace(/[\s,٬]/g, ""));
+      if (!Number.isSafeInteger(amount) || amount <= 0) {
+        await ctx.reply("مقدار باید عدد صحیح مثبت باشد. دوباره مقدار را وارد کنید.");
+        return;
+      }
+      grant.amount = amount;
+      grant.step = "confirm";
+      pendingAdminGrant.set(ctx.from.id, grant);
+      const unit = grant.resource === "cash" ? "دلار" : (resourceUnits[grant.resource] || "واحد");
+      await ctx.reply(
+        "🔎 تأیید اعطای منابع\n👤 " + grant.targetName +
+        "\n🆔 " + grant.targetId +
+        "\n🌐 " + (country(grant.countryId)?.[1] || "کشور") +
+        "\n📦 " + (grant.resource === "cash" ? "خزانه" : (resourceNames[grant.resource] || grant.resource)) +
+        "\n🔢 مقدار: " + fmt(amount) + " " + unit +
+        "\n\nآیا این اعطا انجام شود؟",
+        { reply_markup: K([[{ text: "✅ تأیید و اعطا", callback_data: "intlgrantconfirm" }, { text: "❌ لغو", callback_data: "intlgrantcancel" }]]) }
+      );
+      return;
+    }
+  }
   if (String(ctx.from.id) === ownerTelegramId) {
     if (
       menuText === "🌐 پنل سازمان بین‌الملل" ||
@@ -4728,7 +4791,11 @@ bot.callbackQuery(/^(intlrequests|intlplayers|intlloans|intlresources|intlremove
     return;
   }
   if (action === "intlresources") {
-    await ctx.reply("📦 برای افزودن منابع، شناسه تلگرام بازیکن و نوع/مقدار منابع باید در فرم مدیریتی ثبت شود. فرم اعطای منابع هنوز در این نسخه پیاده‌سازی نشده است.", { reply_markup: adminReply() });
+    pendingAdminGrant.set(ctx.from.id, { step: "player" });
+    await ctx.reply(
+      "📦 اعطای منابع از سازمان بین‌الملل\n\nشناسه عددی تلگرام بازیکنی را که کشورش تأیید شده ارسال کنید.",
+      { reply_markup: K([[{ text: "❌ لغو عملیات", callback_data: "intlgrantcancel" }]]) }
+    );
     return;
   }
   if (action === "intlremove") {
@@ -4757,6 +4824,68 @@ bot.callbackQuery(/^(intlrequests|intlplayers|intlloans|intlresources|intlremove
       });
     }
   }
+});
+const adminGrantResources = {
+  grain: { column: "grain", label: "غله", unit: "تن", divisor: 1000 },
+  coal: { column: "coal", label: "زغال‌سنگ", unit: "تن", divisor: 1000 },
+  iron: { column: "iron", label: "آهن", unit: "تن", divisor: 1000 },
+  cloth: { column: "cloth", label: "پارچه", unit: "طاقه", divisor: 1000 },
+  oil_stock: { column: "oil_stock", label: "نفت خام", unit: "بشکه", divisor: 1000 },
+  gold_stock: { column: "gold_stock", label: "طلا", unit: "گرم", divisor: 1000 },
+  electricity_stock: { column: "electricity_stock", label: "برق", unit: "مگاوات‌ساعت", divisor: 1000 },
+  fuel_stock: { column: "fuel_stock", label: "سوخت", unit: "تن", divisor: 1000 },
+  cash: { column: "treasury", label: "خزانه", unit: "دلار", divisor: moneyDisplayScale }
+};
+bot.callbackQuery(/^intlgrantresource:(grain|coal|iron|cloth|oil_stock|gold_stock|electricity_stock|fuel_stock|cash)$/, async (ctx) => {
+  if (!(await intlAdminOnly(ctx))) return;
+  const grant = pendingAdminGrant.get(ctx.from.id);
+  if (!grant || grant.step !== "resource") {
+    await ctx.answerCallbackQuery({ text: "فرم اعطای منابع منقضی شده؛ دوباره از پنل شروع کنید.", show_alert: true });
+    return;
+  }
+  await ctx.answerCallbackQuery();
+  grant.resource = ctx.match[1];
+  grant.step = "amount";
+  pendingAdminGrant.set(ctx.from.id, grant);
+  const item = adminGrantResources[grant.resource];
+  await ctx.reply(
+    "🔢 مقدار " + item.label + " برای " + grant.targetName + " را به " + item.unit +
+    " وارد کنید. برای خزانه مقدار دلار را وارد کنید.",
+    { reply_markup: K([[{ text: "❌ لغو عملیات", callback_data: "intlgrantcancel" }]]) }
+  );
+});
+bot.callbackQuery(/^intlgrantconfirm$/, async (ctx) => {
+  if (!(await intlAdminOnly(ctx))) return;
+  const grant = pendingAdminGrant.get(ctx.from.id);
+  if (!grant || grant.step !== "confirm" || !adminGrantResources[grant.resource]) {
+    await ctx.answerCallbackQuery({ text: "فرم اعطا منقضی شده؛ دوباره شروع کنید.", show_alert: true });
+    return;
+  }
+  await ctx.answerCallbackQuery();
+  const item = adminGrantResources[grant.resource];
+  const storedAmount = grant.amount / item.divisor;
+  const result = await pool.query(
+    "UPDATE game_players SET " + item.column + "=COALESCE(" + item.column + ",0)+$1 WHERE telegram_id=$2 AND approved=TRUE RETURNING " + item.column + " AS balance",
+    [storedAmount, grant.targetId]
+  );
+  pendingAdminGrant.delete(ctx.from.id);
+  if (!result.rows[0]) {
+    await ctx.reply("بازیکن فعال پیدا نشد؛ اعطا انجام نشد.", { reply_markup: adminReply() });
+    return;
+  }
+  await ctx.reply(
+    "✅ اعطای منابع انجام شد.\n👤 " + grant.targetName +
+    "\n🌐 " + (country(grant.countryId)?.[1] || "کشور") +
+    "\n📦 " + item.label + ": " + fmt(grant.amount) + " " + item.unit +
+    "\n📊 موجودی جدید: " + fmtAsset(result.rows[0].balance) + " " + item.unit,
+    { reply_markup: adminReply() }
+  );
+});
+bot.callbackQuery(/^intlgrantcancel$/, async (ctx) => {
+  if (!(await intlAdminOnly(ctx))) return;
+  pendingAdminGrant.delete(ctx.from.id);
+  await ctx.answerCallbackQuery({ text: "عملیات اعطای منابع لغو شد." });
+  await ctx.reply("عملیات اعطای منابع لغو شد.", { reply_markup: adminReply() });
 });
 bot.callbackQuery(/^intlremoveplayer:(\d+)$/, async (ctx) => {
   if (!(await intlAdminOnly(ctx))) return;
