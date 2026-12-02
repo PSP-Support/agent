@@ -189,7 +189,7 @@ export async function createSqlBackup(pool) {
     }
   }
   sql.push(...sequences, "COMMIT;", "");
-  const buffer = Buffer.from(sql.join("\\n"), "utf8");
+  const buffer = Buffer.from(sql.join("\n"), "utf8");
   return {
     buffer,
     filename: `shah-backup-${stamp(new Date())}.sql`,
