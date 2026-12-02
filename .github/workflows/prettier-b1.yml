@@ -32,6 +32,7 @@ jobs:
       - run: node --check economy.js
       - run: node --check data/buildings.js
       - run: node --check scripts/preflight-economy-migration.js
+      - run: npm install --ignore-scripts --no-audit --no-fund
       - run: npm test
       - name: Commit formatting
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
