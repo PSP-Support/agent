@@ -169,8 +169,17 @@ export function registerAiWriter(bot, { apiKey, model = "gpt-6.2-sol", pool, own
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        log.error("OpenAI writer API error:", response.status, data?.error?.message);
-        throw new Error("AI_API_ERROR");
+        const apiError = new Error(data?.error?.message || "OpenAI API request failed");
+        apiError.status = response.status;
+        apiError.code = data?.error?.code || data?.error?.type || "";
+        apiError.requestId = response.headers.get("x-request-id") || "";
+        log.error("OpenAI writer API error:", {
+          status: apiError.status,
+          code: apiError.code,
+          message: apiError.message,
+          requestId: apiError.requestId,
+        });
+        throw apiError;
       }
       const output = (data.output || [])
         .flatMap((item) => item.content || [])
@@ -190,11 +199,19 @@ export function registerAiWriter(bot, { apiKey, model = "gpt-6.2-sol", pool, own
       });
     } catch (error) {
       log.error("AI writer request failed:", error.message);
-      await ctx.reply(
-        error.name === "TimeoutError"
-          ? "⏱️ پاسخ هوش مصنوعی طول کشید. دوباره تلاش کنید."
-          : "❌ تولید متن انجام نشد؛ تنظیمات API یا اعتبار حساب هوش مصنوعی را بررسی کنید.",
-      );
+      let message = "❌ تولید متن انجام نشد؛ خطای API در گزارش‌های Railway ثبت شده است.";
+      if (error.name === "TimeoutError") {
+        message = "⏱️ پاسخ هوش مصنوعی طول کشید. دوباره تلاش کنید.";
+      } else if (error.status === 401) {
+        message = "🔑 کلید OpenAI نامعتبر است؛ مدیر باید OPENAI_API_KEY را در Railway بررسی کند.";
+      } else if (error.status === 403) {
+        message = "⛔ دسترسی این کلید یا پروژه به مدل انتخاب‌شده مجاز نیست؛ تنظیمات API را بررسی کنید.";
+      } else if (error.status === 429) {
+        message = "💳 درخواست API محدود شده یا اعتبار/سقف مصرف حساب تمام شده است؛ بخش Billing و Limits را بررسی کنید.";
+      } else if (error.status === 400) {
+        message = "⚙️ مدل یا پارامترهای درخواست API پذیرفته نشد؛ مقدار OPENAI_MODEL را بررسی کنید.";
+      }
+      await ctx.reply(message);
     }
   });
 
