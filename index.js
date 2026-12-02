@@ -1906,7 +1906,9 @@ bot.on("message:text", async (ctx) => {
           "موجودی کافی نیست؛ حداکثر " +
             formatTradeQuantity(
               tradeState.offer_resource,
-              Number(tradeState.offer_resource === "cash" ? p.treasury : p[tradeState.offer_resource]),
+              Number(
+                tradeState.offer_resource === "cash" ? p.treasury : p[tradeState.offer_resource],
+              ),
             ) +
             " وارد کنید.",
         );
