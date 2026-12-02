@@ -143,12 +143,18 @@ export async function createSqlBackup(pool) {
       const result = await client.query(
         `SELECT COUNT(*)::bigint AS count, COALESCE(json_agg(row_data),'[]'::json)::text AS data FROM (SELECT * FROM ${quoteIdent(name)}) row_data`,
       );
-      tables[name] = { columns: columns.get(name), count: Number(result.rows[0].count), data: result.rows[0].data };
+      tables[name] = {
+        columns: columns.get(name),
+        count: Number(result.rows[0].count),
+        data: result.rows[0].data,
+      };
     }
     order = await foreignKeyOrder(client, names);
     await client.query("COMMIT");
   } catch (error) {
-    try { await client.query("ROLLBACK"); } catch {}
+    try {
+      await client.query("ROLLBACK");
+    } catch {}
     throw error;
   } finally {
     client.release();
@@ -157,7 +163,7 @@ export async function createSqlBackup(pool) {
   const sql = [
     "-- شاه شاهان: SQL data backup",
     "-- مقصد باید قبلاً با نسخه‌ی سازگار بازی و migrationها آماده شده باشد.",
-    "-- اجرا: psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f shah-backup.sql",
+    '-- اجرا: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f shah-backup.sql',
     "BEGIN;",
     "SET CONSTRAINTS ALL DEFERRED;",
     ...[...order].reverse().map((name) => `DELETE FROM ${quoteIdent(name)};`),
@@ -179,7 +185,10 @@ export async function createSqlBackup(pool) {
         [name, column],
       );
       const row = result.rows[0];
-      if (row && (row.is_identity === "YES" || String(row.column_default || "").includes("nextval("))) {
+      if (
+        row &&
+        (row.is_identity === "YES" || String(row.column_default || "").includes("nextval("))
+      ) {
         const tableLiteral = name.replace(/'/g, "''");
         const columnLiteral = column.replace(/'/g, "''");
         sequences.push(
@@ -193,7 +202,11 @@ export async function createSqlBackup(pool) {
   return {
     buffer,
     filename: `shah-backup-${stamp(new Date())}.sql`,
-    meta: { tableCount: Object.keys(tables).length, totalRows: Object.values(tables).reduce((sum, item) => sum + item.count, 0), players: tables.game_players?.count ?? 0 },
+    meta: {
+      tableCount: Object.keys(tables).length,
+      totalRows: Object.values(tables).reduce((sum, item) => sum + item.count, 0),
+      players: tables.game_players?.count ?? 0,
+    },
   };
 }
 
@@ -398,8 +411,12 @@ function saveSqlLocal(dir, keep, filename, buffer, log = console) {
     const temporary = target + ".tmp-" + process.pid;
     fs.writeFileSync(temporary, buffer, { mode: 0o600 });
     fs.renameSync(temporary, target);
-    const files = fs.readdirSync(dir).filter((name) => /^shah-backup-.*\\.sql$/.test(name)).sort();
-    for (const name of files.slice(0, Math.max(0, files.length - keep))) fs.unlinkSync(path.join(dir, name));
+    const files = fs
+      .readdirSync(dir)
+      .filter((name) => /^shah-backup-.*\\.sql$/.test(name))
+      .sort();
+    for (const name of files.slice(0, Math.max(0, files.length - keep)))
+      fs.unlinkSync(path.join(dir, name));
     return true;
   } catch (error) {
     log.error("Local SQL backup copy failed:", error.message);
@@ -521,9 +538,11 @@ export function registerBackupFeatures(bot, opts) {
       const result = await createSqlBackup(pool);
       if (result.buffer.length > SEND_LIMIT) {
         const saved = dir ? saveSqlLocal(dir, keep, result.filename, result.buffer, log) : false;
-        await ctx.reply(saved
-          ? `⚠️ فایل SQL بزرگ است و در مسیر سرور ذخیره شد: ${path.join(dir, result.filename)}`
-          : "⚠️ فایل SQL از حد ارسال تلگرام بزرگ‌تر است؛ BACKUP_DIR را روی فضای پایدار تنظیم کن.");
+        await ctx.reply(
+          saved
+            ? `⚠️ فایل SQL بزرگ است و در مسیر سرور ذخیره شد: ${path.join(dir, result.filename)}`
+            : "⚠️ فایل SQL از حد ارسال تلگرام بزرگ‌تر است؛ BACKUP_DIR را روی فضای پایدار تنظیم کن.",
+        );
         return;
       }
       await bot.api.sendDocument(ctx.chat.id, new InputFile(result.buffer, result.filename), {
