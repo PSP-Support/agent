@@ -111,6 +111,12 @@ bot.use(async (ctx, next) => {
   }
   return next();
 });
+registerAiWriter(bot, {
+  apiKey: process.env.OPENAI_API_KEY,
+  model: process.env.OPENAI_MODEL || "gpt-6.2-sol",
+  pool,
+  ownerId: ownerTelegramId,
+});
 let economyScale = 1,
   moneyDisplayScale = 1000;
 const country = (id) => countries.find((c) => c[0] === id),
