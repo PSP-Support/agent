@@ -4,7 +4,8 @@ import http from "node:http";
 import { countries } from "./data/countries.js";
 import { countryWeapons, weaponResourceCosts } from "./data/weapons.js";
 import { initDb } from "./db.js";
-import { createCallbackGuard } from "./handlers/callback-guard.js";\nimport { registerAiWriter } from "./handlers/ai-writer.js";
+import { createCallbackGuard } from "./handlers/callback-guard.js";
+import { registerAiWriter } from "./handlers/ai-writer.js";
 import { registerAdminHandlers } from "./handlers/admin.js";
 import { registerMarketHandlers } from "./handlers/market.js";
 import { registerMilitaryHandlers } from "./handlers/military.js";
@@ -1374,7 +1375,7 @@ bot.command("cancel", async (ctx) => {
   pendingTradeInput.delete(ctx.from.id);
   await say(ctx, "عملیات جاری لغو شد.", main());
 });
-registerAiWriter(bot, {\n  apiKey: process.env.OPENAI_API_KEY,\n  model: process.env.OPENAI_MODEL || "gpt-6.2-sol",\n  pool,\n  ownerId: ownerTelegramId,\n});\nbot.on("message:text", async (ctx) => {
+bot.on("message:text", async (ctx) => {
   const menuText = ctx.message.text.trim();
   if (String(ctx.from.id) === ownerTelegramId) {
     if (menuText === "🌐 پنل سازمان بین‌الملل" || menuText === "🏠 منوی اصلی") {
