@@ -76,7 +76,7 @@ export async function initDb({ pool, ownerTelegramId, oilField, oilStartingStock
     "UPDATE game_players SET approved=FALSE,country_id=NULL,ruler=NULL,government=NULL WHERE telegram_id=$1",
     [ownerTelegramId],
   );
-  const scaled = (await pool.query("SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version='002') AS applied")).rows[0]?.applied;
-  return scaled ? 1000 : 1;
+  // Migration 003 restores the base-dollar economy after the legacy ×1000 migration.
+  return 1;
 }
 
