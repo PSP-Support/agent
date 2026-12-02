@@ -131,7 +131,14 @@ const country = (id) => countries.find((c) => c[0] === id),
   fmtAsset = (n) => Math.round((Number(n) || 0) * 1000).toLocaleString("fa-IR");
 const moneyReference = (n) => money(((Number(n) || 0) * economyScale) / 1000);
 const mainReply = () =>
-  new Keyboard().text("🏛️ دربار و کشور").row().text("📜 تسویه‌ی نوبت").text("📚 راهنما").row().text("✍️ دبیرخانه هوشمند").resized();
+  new Keyboard()
+    .text("🏛️ دربار و کشور")
+    .row()
+    .text("📜 تسویه‌ی نوبت")
+    .text("📚 راهنما")
+    .row()
+    .text("✍️ دبیرخانه هوشمند")
+    .resized();
 const adminReply = () =>
   new Keyboard()
     .text("🌐 پنل سازمان بین‌الملل")
