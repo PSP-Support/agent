@@ -452,7 +452,7 @@ export async function runRestoreCli(pool, file, { passphrase, yes, log = console
   }
   try {
     const safety = await createBackup(pool, { passphrase });
-    const safetyDir = dir || process.env.BACKUP_DIR || path.resolve("backups");
+    const safetyDir = process.env.BACKUP_DIR || path.resolve("backups");
     const keep = Math.max(1, Number(process.env.BACKUP_KEEP) || 8);
     if (!saveLocal(safetyDir, keep, safety.filename, safety.buffer, log)) {
       log.error("Safety backup could not be saved; restore was cancelled.");
