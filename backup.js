@@ -20,11 +20,13 @@ export class BackupError extends Error {
 }
 
 const quoteIdent = (name) => {
-  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) throw new BackupError("BAD_IDENT", "Unsafe SQL identifier");
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+    throw new BackupError("BAD_IDENT", "Unsafe SQL identifier");
   return '"' + name + '"';
 };
 const sha256 = (buffer) => crypto.createHash("sha256").update(buffer).digest("hex");
-const formatBytes = (n) => n >= 1048576 ? (n / 1048576).toFixed(2) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+const formatBytes = (n) =>
+  n >= 1048576 ? (n / 1048576).toFixed(2) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
 const stamp = (date) => date.toISOString().replace(/[:.]/g, "-");
 
 async function gameTables(client) {
@@ -55,7 +57,11 @@ function encrypt(buffer, passphrase) {
 }
 
 function decrypt(buffer, passphrase) {
-  if (!passphrase) throw new BackupError("NEEDS_PASSPHRASE", "این بکاپ رمزگذاری شده است؛ BACKUP_PASSPHRASE را تنظیم کن.");
+  if (!passphrase)
+    throw new BackupError(
+      "NEEDS_PASSPHRASE",
+      "این بکاپ رمزگذاری شده است؛ BACKUP_PASSPHRASE را تنظیم کن.",
+    );
   if (buffer.length < 49) throw new BackupError("BAD_FILE", "فایل رمزگذاری‌شده ناقص است.");
   const key = crypto.scryptSync(passphrase, buffer.subarray(5, 21), 32);
   const decipher = crypto.createDecipheriv("aes-256-gcm", key, buffer.subarray(21, 33));
@@ -88,17 +94,26 @@ export async function createBackup(pool, { passphrase } = {}) {
     }
     await client.query("COMMIT");
   } catch (error) {
-    try { await client.query("ROLLBACK"); } catch {}
+    try {
+      await client.query("ROLLBACK");
+    } catch {}
     throw error;
   } finally {
     client.release();
   }
 
-  const envelope = { format: FORMAT, version: VERSION, createdAt: new Date().toISOString(), tables };
+  const envelope = {
+    format: FORMAT,
+    version: VERSION,
+    createdAt: new Date().toISOString(),
+    tables,
+  };
   let buffer = zlib.gzipSync(Buffer.from(JSON.stringify(envelope)), { level: 9 });
   const encrypted = Boolean(passphrase);
   if (encrypted) buffer = encrypt(buffer, passphrase);
-  const counts = Object.fromEntries(Object.entries(tables).map(([name, value]) => [name, value.count]));
+  const counts = Object.fromEntries(
+    Object.entries(tables).map(([name, value]) => [name, value.count]),
+  );
   const meta = {
     createdAt: envelope.createdAt,
     tableCount: Object.keys(counts).length,
@@ -117,24 +132,41 @@ export async function createBackup(pool, { passphrase } = {}) {
 
 export function decodeBackup(buffer, { passphrase } = {}) {
   let payload = buffer;
-  if (payload.length >= MAGIC.length && payload.subarray(0, MAGIC.length).equals(MAGIC)) payload = decrypt(payload, passphrase);
+  if (payload.length >= MAGIC.length && payload.subarray(0, MAGIC.length).equals(MAGIC))
+    payload = decrypt(payload, passphrase);
   if (payload.length < 2 || payload[0] !== 0x1f || payload[1] !== 0x8b)
     throw new BackupError("BAD_FORMAT", "این فایل بکاپ معتبر شاه شاهان نیست.");
   let envelope;
   try {
-    envelope = JSON.parse(zlib.gunzipSync(payload, { maxOutputLength: 512 * 1024 * 1024 }).toString("utf8"));
+    envelope = JSON.parse(
+      zlib.gunzipSync(payload, { maxOutputLength: 512 * 1024 * 1024 }).toString("utf8"),
+    );
   } catch {
     throw new BackupError("BAD_FILE", "فایل بکاپ خراب است یا از حد مجاز بزرگ‌تر است.");
   }
-  if (envelope?.format !== FORMAT || !Number.isInteger(envelope.version) || envelope.version < 1 ||
-      typeof envelope.createdAt !== "string" || !Number.isFinite(Date.parse(envelope.createdAt)) ||
-      !envelope.tables || typeof envelope.tables !== "object" || Array.isArray(envelope.tables))
+  if (
+    envelope?.format !== FORMAT ||
+    !Number.isInteger(envelope.version) ||
+    envelope.version < 1 ||
+    typeof envelope.createdAt !== "string" ||
+    !Number.isFinite(Date.parse(envelope.createdAt)) ||
+    !envelope.tables ||
+    typeof envelope.tables !== "object" ||
+    Array.isArray(envelope.tables)
+  )
     throw new BackupError("BAD_FORMAT", "ساختار بکاپ معتبر نیست.");
-  if (envelope.version > VERSION) throw new BackupError("TOO_NEW", "این بکاپ با نسخه‌ی جدیدتری از ربات ساخته شده است.");
+  if (envelope.version > VERSION)
+    throw new BackupError("TOO_NEW", "این بکاپ با نسخه‌ی جدیدتری از ربات ساخته شده است.");
   for (const [name, info] of Object.entries(envelope.tables)) {
     quoteIdent(name);
-    if (!name.startsWith("game_") || !info || !Array.isArray(info.columns) ||
-        typeof info.data !== "string" || !Number.isInteger(info.count) || info.count < 0)
+    if (
+      !name.startsWith("game_") ||
+      !info ||
+      !Array.isArray(info.columns) ||
+      typeof info.data !== "string" ||
+      !Number.isInteger(info.count) ||
+      info.count < 0
+    )
       throw new BackupError("BAD_FILE", "اطلاعات جدول در فایل بکاپ معتبر نیست.");
     info.columns.forEach(quoteIdent);
   }
@@ -142,7 +174,9 @@ export function decodeBackup(buffer, { passphrase } = {}) {
 }
 
 export function summarize(envelope) {
-  const counts = Object.fromEntries(Object.entries(envelope.tables).map(([name, value]) => [name, value.count]));
+  const counts = Object.fromEntries(
+    Object.entries(envelope.tables).map(([name, value]) => [name, value.count]),
+  );
   return {
     createdAt: envelope.createdAt,
     tableCount: Object.keys(counts).length,
@@ -189,27 +223,39 @@ export async function restoreBackup(pool, envelope) {
     await client.query("BEGIN");
     await client.query("SET LOCAL lock_timeout='30s'");
     const currentTables = await gameTables(client);
-    if (!currentTables.length) throw new BackupError("NO_SCHEMA", "ابتدا ربات را روی دیتابیس مقصد اجرا کن تا جدول‌های بازی ساخته شوند.");
+    if (!currentTables.length)
+      throw new BackupError(
+        "NO_SCHEMA",
+        "ابتدا ربات را روی دیتابیس مقصد اجرا کن تا جدول‌های بازی ساخته شوند.",
+      );
     const backupSet = new Set(Object.keys(envelope.tables));
     const missing = currentTables.filter((name) => !backupSet.has(name));
     if (missing.length)
-      throw new BackupError("SCHEMA_MISMATCH", "این بکاپ با schema فعلی سازگار نیست؛ بازیابی برای جلوگیری از حذف داده متوقف شد: " + missing.join(", "));
+      throw new BackupError(
+        "SCHEMA_MISMATCH",
+        "این بکاپ با schema فعلی سازگار نیست؛ بازیابی برای جلوگیری از حذف داده متوقف شد: " +
+          missing.join(", "),
+      );
     const columns = await tableColumns(client, currentTables);
     const warnings = [];
     const load = [];
     for (const [name, info] of Object.entries(envelope.tables)) {
       if (!currentTables.includes(name)) {
-        if (info.count) warnings.push(`جدول ${name} در این نسخه وجود ندارد؛ ${info.count} ردیف نادیده گرفته شد.`);
+        if (info.count)
+          warnings.push(`جدول ${name} در این نسخه وجود ندارد؛ ${info.count} ردیف نادیده گرفته شد.`);
       } else load.push(name);
     }
-    await client.query("TRUNCATE " + currentTables.map(quoteIdent).join(", ") + " RESTART IDENTITY");
+    await client.query(
+      "TRUNCATE " + currentTables.map(quoteIdent).join(", ") + " RESTART IDENTITY",
+    );
     const restored = {};
     for (const name of await foreignKeyOrder(client, load)) {
       const info = envelope.tables[name];
       const current = new Set(columns.get(name));
       const use = info.columns.filter((column) => current.has(column));
       const dropped = info.columns.filter((column) => !current.has(column));
-      if (dropped.length && info.count) warnings.push(`ستون‌های ${dropped.join(", ")} از جدول ${name} در schema مقصد وجود ندارند.`);
+      if (dropped.length && info.count)
+        warnings.push(`ستون‌های ${dropped.join(", ")} از جدول ${name} در schema مقصد وجود ندارند.`);
       if (!info.count || !use.length) {
         restored[name] = 0;
         continue;
@@ -220,7 +266,10 @@ export async function restoreBackup(pool, envelope) {
         [info.data],
       );
       if (result.rowCount !== info.count)
-        throw new BackupError("COUNT_MISMATCH", `تعداد ردیف‌های ${name} با فایل بکاپ مطابقت ندارد.`);
+        throw new BackupError(
+          "COUNT_MISMATCH",
+          `تعداد ردیف‌های ${name} با فایل بکاپ مطابقت ندارد.`,
+        );
       restored[name] = result.rowCount;
     }
     const sequences = await client.query(
@@ -243,9 +292,12 @@ export async function restoreBackup(pool, envelope) {
       players: restored.game_players ?? 0,
     };
   } catch (error) {
-    try { await client.query("ROLLBACK"); } catch {}
+    try {
+      await client.query("ROLLBACK");
+    } catch {}
     if (error instanceof BackupError) throw error;
-    if (error?.code === "55P03") throw new BackupError("LOCK_TIMEOUT", "دیتابیس مشغول است؛ کمی بعد دوباره تلاش کن.");
+    if (error?.code === "55P03")
+      throw new BackupError("LOCK_TIMEOUT", "دیتابیس مشغول است؛ کمی بعد دوباره تلاش کن.");
     throw error;
   } finally {
     client.release();
@@ -256,8 +308,12 @@ function saveLocal(dir, keep, filename, buffer, log = console) {
   try {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     fs.writeFileSync(path.join(dir, filename), buffer, { mode: 0o600 });
-    const files = fs.readdirSync(dir).filter((name) => /^shah-backup-.*\.json\.gz(\.enc)?$/.test(name)).sort();
-    for (const name of files.slice(0, Math.max(0, files.length - keep))) fs.unlinkSync(path.join(dir, name));
+    const files = fs
+      .readdirSync(dir)
+      .filter((name) => /^shah-backup-.*\.json\.gz(\.enc)?$/.test(name))
+      .sort();
+    for (const name of files.slice(0, Math.max(0, files.length - keep)))
+      fs.unlinkSync(path.join(dir, name));
     return true;
   } catch (error) {
     log.error("Local backup copy failed:", error.message);
@@ -271,10 +327,15 @@ function caption(meta, extra = "") {
 
 async function sendBackup(bot, chatId, result, extra = "") {
   if (result.buffer.length > SEND_LIMIT) {
-    await bot.api.sendMessage(chatId, "⚠️ فایل از حد ارسال تلگرام بزرگ‌تر است؛ BACKUP_DIR را روی فضای پایدار تنظیم کن.");
+    await bot.api.sendMessage(
+      chatId,
+      "⚠️ فایل از حد ارسال تلگرام بزرگ‌تر است؛ BACKUP_DIR را روی فضای پایدار تنظیم کن.",
+    );
     return false;
   }
-  await bot.api.sendDocument(chatId, new InputFile(result.buffer, result.filename), { caption: caption(result.meta, extra) });
+  await bot.api.sendDocument(chatId, new InputFile(result.buffer, result.filename), {
+    caption: caption(result.meta, extra),
+  });
   return true;
 }
 
@@ -287,7 +348,8 @@ export async function ensureBackupState(pool) {
 
 export async function runDueBackup(bot, opts) {
   const { pool, adminIds, intervalMs, passphrase, dir, keep = 8, log = console } = opts;
-  const previous = (await pool.query("SELECT last_backup_at FROM bot_backup_state WHERE id=1")).rows[0]?.last_backup_at;
+  const previous = (await pool.query("SELECT last_backup_at FROM bot_backup_state WHERE id=1"))
+    .rows[0]?.last_backup_at;
   if (!previous || Date.now() - new Date(previous).getTime() < intervalMs) return "not-due";
   const claim = await pool.query(
     "UPDATE bot_backup_state SET last_backup_at=NOW(),last_status='running' WHERE id=1 AND last_backup_at=$1 RETURNING 1",
@@ -299,11 +361,16 @@ export async function runDueBackup(bot, opts) {
     const localSaved = dir ? saveLocal(dir, keep, result.filename, result.buffer, log) : false;
     let sent = 0;
     for (const id of adminIds) {
-      try { if (await sendBackup(bot, id, result)) sent++; }
-      catch (error) { log.error(`Backup delivery to ${id} failed:`, error.message); }
+      try {
+        if (await sendBackup(bot, id, result)) sent++;
+      } catch (error) {
+        log.error(`Backup delivery to ${id} failed:`, error.message);
+      }
     }
     if (!sent && !localSaved) throw new Error("backup was neither delivered nor saved locally");
-    await pool.query("UPDATE bot_backup_state SET last_status=$1,last_error=NULL WHERE id=1", [sent ? "sent" : "saved-local"]);
+    await pool.query("UPDATE bot_backup_state SET last_status=$1,last_error=NULL WHERE id=1", [
+      sent ? "sent" : "saved-local",
+    ]);
     return "done";
   } catch (error) {
     log.error("Scheduled backup failed:", error.message);
@@ -322,21 +389,32 @@ export async function startBackupScheduler(bot, opts) {
   const tick = async () => {
     if (busy || maintenance.on) return;
     busy = true;
-    try { await runDueBackup(bot, opts); }
-    catch (error) { log.error("Backup scheduler error:", error.message); }
-    finally { busy = false; }
+    try {
+      await runDueBackup(bot, opts);
+    } catch (error) {
+      log.error("Backup scheduler error:", error.message);
+    } finally {
+      busy = false;
+    }
   };
   const first = setTimeout(tick, firstDelayMs);
   const timer = setInterval(tick, checkEveryMs);
   first.unref?.();
   timer.unref?.();
-  return { tick, stop: () => { clearTimeout(first); clearInterval(timer); } };
+  return {
+    tick,
+    stop: () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    },
+  };
 }
 
 export function registerBackupFeatures(bot, opts) {
   const { pool, ownerId, botToken, adminIds, passphrase, dir, keep = 8, log = console } = opts;
   const owner = String(ownerId);
-  const isAdmin = (ctx) => adminIds.map(String).includes(String(ctx.from?.id)) && ctx.chat?.type === "private";
+  const isAdmin = (ctx) =>
+    adminIds.map(String).includes(String(ctx.from?.id)) && ctx.chat?.type === "private";
   const isOwner = (ctx) => String(ctx.from?.id) === owner && ctx.chat?.type === "private";
   let pending = null;
   const pendingTtl = 15 * 60 * 1000;
@@ -345,7 +423,8 @@ export function registerBackupFeatures(bot, opts) {
     if (!maintenance.on || String(ctx.from?.id) === owner) return next();
     try {
       if (ctx.callbackQuery) await ctx.answerCallbackQuery({ text: "⏳ بازی در حال نگهداری است." });
-      else if (ctx.chat?.type === "private") await ctx.reply("⏳ بازی موقتاً در حال نگهداری است؛ کمی بعد تلاش کن.");
+      else if (ctx.chat?.type === "private")
+        await ctx.reply("⏳ بازی موقتاً در حال نگهداری است؛ کمی بعد تلاش کن.");
     } catch {}
   });
 
@@ -356,7 +435,8 @@ export function registerBackupFeatures(bot, opts) {
       const result = await createBackup(pool, { passphrase });
       const localSaved = dir ? saveLocal(dir, keep, result.filename, result.buffer, log) : false;
       const sent = await sendBackup(bot, ctx.chat.id, result, " (دستی)");
-      if (!sent && !localSaved) await ctx.reply("⚠️ بکاپ نه ارسال شد و نه ذخیره‌ی محلی شد؛ تنظیم BACKUP_DIR را بررسی کن.");
+      if (!sent && !localSaved)
+        await ctx.reply("⚠️ بکاپ نه ارسال شد و نه ذخیره‌ی محلی شد؛ تنظیم BACKUP_DIR را بررسی کن.");
     } catch (error) {
       log.error("Manual backup failed:", error);
       await ctx.reply("❌ بکاپ ناموفق بود: " + String(error.message).slice(0, 250));
@@ -367,12 +447,16 @@ export function registerBackupFeatures(bot, opts) {
     const document = ctx.message.document;
     if (!isOwner(ctx) || !FILE_RE.test(document.file_name || "")) return next();
     if (document.file_size > DOWNLOAD_LIMIT) {
-      await ctx.reply("⚠️ فایل بیش از ۲۰ مگابایت است. آن را روی سرور قرار بده و از دستور CLI در HOSTING.fa.md استفاده کن.");
+      await ctx.reply(
+        "⚠️ فایل بیش از ۲۰ مگابایت است. آن را روی سرور قرار بده و از دستور CLI در HOSTING.fa.md استفاده کن.",
+      );
       return;
     }
     try {
       const file = await ctx.api.getFile(document.file_id);
-      const response = await fetch(`https://api.telegram.org/file/bot${botToken}/${file.file_path}`);
+      const response = await fetch(
+        `https://api.telegram.org/file/bot${botToken}/${file.file_path}`,
+      );
       if (!response.ok) throw new Error("Telegram file download failed: HTTP " + response.status);
       const envelope = decodeBackup(Buffer.from(await response.arrayBuffer()), { passphrase });
       const summary = summarize(envelope);
@@ -382,12 +466,17 @@ export function registerBackupFeatures(bot, opts) {
         { reply_markup: new InlineKeyboard().text("ادامه", "bk:restore").text("لغو", "bk:cancel") },
       );
     } catch (error) {
-      await ctx.reply("❌ " + (error instanceof BackupError ? error.message : String(error.message).slice(0, 250)));
+      await ctx.reply(
+        "❌ " +
+          (error instanceof BackupError ? error.message : String(error.message).slice(0, 250)),
+      );
     }
   });
 
   bot.callbackQuery(/^bk:(restore|go|cancel)$/, async (ctx) => {
-    try { await ctx.answerCallbackQuery(); } catch {}
+    try {
+      await ctx.answerCallbackQuery();
+    } catch {}
     if (!isOwner(ctx)) return;
     const action = ctx.match[1];
     if (action === "cancel") {
@@ -402,10 +491,16 @@ export function registerBackupFeatures(bot, opts) {
     }
     const summary = summarize(pending.envelope);
     if (action === "restore") {
-      const current = Number((await pool.query("SELECT COUNT(*)::int AS n FROM game_players")).rows[0].n);
+      const current = Number(
+        (await pool.query("SELECT COUNT(*)::int AS n FROM game_players")).rows[0].n,
+      );
       await ctx.editMessageText(
         `تأیید نهایی\nبازیکنان فعلی: ${current}\nبازیکنان بکاپ: ${summary.players}\n\nقبل از بازیابی باید بکاپ ایمنی ارسال یا ذخیره شود.`,
-        { reply_markup: new InlineKeyboard().text("🔁 بازیابی کن", "bk:go").text("لغو", "bk:cancel") },
+        {
+          reply_markup: new InlineKeyboard()
+            .text("🔁 بازیابی کن", "bk:go")
+            .text("لغو", "bk:cancel"),
+        },
       );
       return;
     }
@@ -419,7 +514,10 @@ export function registerBackupFeatures(bot, opts) {
       const localSaved = dir ? saveLocal(dir, keep, safety.filename, safety.buffer, log) : false;
       const safetySent = await sendBackup(bot, ctx.chat.id, safety, " — پیش از بازیابی");
       if (!safetySent && !localSaved)
-        throw new BackupError("SAFETY_BACKUP_FAILED", "بکاپ ایمنی ارسال یا ذخیره نشد؛ بازیابی متوقف شد.");
+        throw new BackupError(
+          "SAFETY_BACKUP_FAILED",
+          "بکاپ ایمنی ارسال یا ذخیره نشد؛ بازیابی متوقف شد.",
+        );
       const result = await restoreBackup(pool, envelope);
       await ctx.reply(
         `✅ بازیابی انجام شد\n👥 بازیکنان: ${result.players} · ردیف‌ها: ${result.totalRows}` +
@@ -428,7 +526,10 @@ export function registerBackupFeatures(bot, opts) {
       );
     } catch (error) {
       log.error("Restore failed:", error);
-      await ctx.reply("❌ بازیابی ناموفق بود؛ transaction داده‌های قبلی را حفظ کرد. " + String(error.message).slice(0, 300));
+      await ctx.reply(
+        "❌ بازیابی ناموفق بود؛ transaction داده‌های قبلی را حفظ کرد. " +
+          String(error.message).slice(0, 300),
+      );
     } finally {
       maintenance.on = false;
     }
@@ -445,7 +546,9 @@ export async function runRestoreCli(pool, file, { passphrase, yes, log = console
     return 1;
   }
   const summary = summarize(envelope);
-  log.log(`Backup: ${summary.createdAt} · players ${summary.players} · tables ${summary.tableCount} · rows ${summary.totalRows}`);
+  log.log(
+    `Backup: ${summary.createdAt} · players ${summary.players} · tables ${summary.tableCount} · rows ${summary.totalRows}`,
+  );
   if (!yes) {
     log.log("This replaces all game data in the target database. Re-run with --yes to proceed.");
     return 2;
