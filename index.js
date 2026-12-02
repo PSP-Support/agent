@@ -780,9 +780,6 @@ const oilStartingStock = (id) => Math.max(600, oilField(id).daily * 2);
 bot.command("start", async (ctx) => {
   const p = await ensure(ctx);
   if (String(ctx.from.id) === ownerTelegramId) {
-    await ctx.reply("🌐 حساب شما سازمان بین‌الملل است و کشور بازیکن ندارد. پنل مدیریت: /admin", {
-      reply_markup: adminReply(),
-    });
     await showAdminPanel(ctx);
     return;
   }
@@ -802,6 +799,13 @@ bot.command("start", async (ctx) => {
     K([[{ text: "📜 آغاز بازی", callback_data: "start" }]]),
   );
 });
+bot.command("admin", async (ctx) => {
+  if (!(await internationalAllowed(ctx))) {
+    await ctx.reply("⛔ این دستور فقط برای سازمان بین‌الملل است.");
+    return;
+  }
+  await showAdminPanel(ctx);
+});
 bot.command("myid", async (ctx) => {
   await ctx.reply("Telegram ID: " + ctx.from.id);
 });
@@ -818,6 +822,10 @@ bot.command("menu", async (ctx) => {
   await say(ctx, "منوی اصلی شاه شاهان", main());
 });
 bot.command("status", async (ctx) => {
+  if (String(ctx.from.id) === ownerTelegramId) {
+    await showAdminPanel(ctx);
+    return;
+  }
   const p = await ready(ctx);
   if (p) await say(ctx, await status(p), nation());
 });
@@ -1385,7 +1393,11 @@ bot.command("cancel", async (ctx) => {
 bot.on("message:text", async (ctx) => {
   const menuText = ctx.message.text.trim();
   if (String(ctx.from.id) === ownerTelegramId) {
-    if (menuText === "🌐 پنل سازمان بین‌الملل" || menuText === "🏠 منوی اصلی") {
+    if (
+      menuText === "🌐 پنل سازمان بین‌الملل" ||
+      menuText === "🏛️ پنل مدیریت" ||
+      menuText === "🏠 منوی اصلی"
+    ) {
       await ctx.reply("منوی سازمان بین‌الملل", { reply_markup: adminReply() });
       await showAdminPanel(ctx);
       return;
@@ -1461,6 +1473,7 @@ bot.on("message:text", async (ctx) => {
     return;
   }
   const menuMap = {
+    "📊 وضعیت": "status",
     "📊 وضعیت کشور": "status",
     "💰 خزانه": "money",
     "🧾 مالیات": "tax",
@@ -1469,6 +1482,7 @@ bot.on("message:text", async (ctx) => {
     "🛡️ ارتش": "army",
     "🤝 دیپلماسی": "diplomacy",
     "🛒 تجارت و بورس": "stocks",
+    "🛒 بورس و تجارت": "stocks",
     "⚙️ تنظیمات": "settings",
     "🎯 ستاد توسعه و اقدامات راهبردی": "strategy",
   };
@@ -2224,6 +2238,10 @@ bot.callbackQuery(/^n:status$/, async (ctx) => {
     await ctx.answerCallbackQuery();
   } catch (e) {
     console.error("Status callback acknowledgement failed:", e);
+  }
+  if (String(ctx.from.id) === ownerTelegramId) {
+    await showAdminPanel(ctx);
+    return;
   }
   let p;
   try {
