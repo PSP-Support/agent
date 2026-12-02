@@ -20,9 +20,10 @@ jobs:
         with:
           node-version: 20
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: npx --yes prettier@3.5.3 --write index.js data/countries.js
+        run: npx --yes prettier@3.5.3 --write index.js data/countries.js backup.js
       - if: github.event_name == 'pull_request'
-        run: npx --yes prettier@3.5.3 --check index.js data/countries.js
+        run: npx --yes prettier@3.5.3 --check index.js data/countries.js backup.js
+      - run: node --check backup.js
       - run: node --check index.js
       - run: node --check db.js
       - run: node --check data/countries.js
