@@ -151,7 +151,7 @@ export function registerAiWriter(bot, { apiKey, model = "gemini-2.5-flash-lite",
     const now = Date.now();
     const last = recent.get(ctx.from.id) || 0;
     if (now - last < 12000) {
-      await ctx.reply("برای کنترل هزینه، لطفاً ۱۲ ثانیه بین درخواست‌ها فاصله بگذارید.");
+      await ctx.reply("برای رعایت محدودیت رایگان، لطفاً ۱۲ ثانیه بین درخواست‌ها فاصله بگذارید.");
       return;
     }
     const day = dayKey();
