@@ -18,6 +18,7 @@ jobs:
         with:
           node-version: 20
       - run: npm test
+      - run: node --check backup.js
       - run: node --check index.js
       - run: node --check db.js
       - run: node --check data/countries.js
