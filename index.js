@@ -46,11 +46,18 @@ if (isTest && process.env.DATABASE_URL && databaseUrl === process.env.DATABASE_U
   throw new Error("Test mode must use a separate TEST_DATABASE_URL");
 if (isTest && !process.env.TEST_OWNER_TELEGRAM_ID)
   throw new Error("TEST_OWNER_TELEGRAM_ID is required in test mode");
+const databaseSslMode = String(process.env.DATABASE_SSL || "auto").toLowerCase();
+if (!["auto", "true", "1", "require", "false", "0", "disable"].includes(databaseSslMode))
+  throw new Error("DATABASE_SSL must be auto, true, false, or require");
+const databaseUrlParsed = new URL(databaseUrl);
+const useDatabaseSsl =
+  ["true", "1", "require"].includes(databaseSslMode) ||
+  (databaseSslMode === "auto" &&
+    (/railway|rlwy\.net/i.test(databaseUrlParsed.hostname) ||
+      databaseUrlParsed.searchParams.get("sslmode") === "require"));
 const pool = new Pool({
   connectionString: databaseUrl,
-  ssl: /railway|rlwy\.net/i.test(new URL(databaseUrl).hostname)
-    ? { rejectUnauthorized: false }
-    : undefined,
+  ssl: useDatabaseSsl ? { rejectUnauthorized: false } : undefined,
 });
 const bot = new Bot(token),
   period = 10800000,
