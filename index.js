@@ -4,7 +4,7 @@ import http from "node:http";
 import { countries } from "./data/countries.js";
 import { countryWeapons, weaponResourceCosts } from "./data/weapons.js";
 import { initDb } from "./db.js";
-import { createCallbackGuard } from "./handlers/callback-guard.js";
+import { createCallbackGuard } from "./handlers/callback-guard.js";\nimport { registerAiWriter } from "./handlers/ai-writer.js";
 import { registerAdminHandlers } from "./handlers/admin.js";
 import { registerMarketHandlers } from "./handlers/market.js";
 import { registerMilitaryHandlers } from "./handlers/military.js";
