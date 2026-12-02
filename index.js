@@ -57,7 +57,11 @@ const useDatabaseSsl =
       databaseUrlParsed.searchParams.get("sslmode") === "require"));
 const pool = new Pool({
   connectionString: databaseUrl,
-  ssl: useDatabaseSsl ? { rejectUnauthorized: false } : ["false", "0", "disable"].includes(databaseSslMode) ? false : undefined,
+  ssl: useDatabaseSsl
+    ? { rejectUnauthorized: false }
+    : ["false", "0", "disable"].includes(databaseSslMode)
+      ? false
+      : undefined,
 });
 const bot = new Bot(token),
   period = 10800000,
