@@ -123,7 +123,7 @@ let economyScale = 1,
 const country = (id) => countries.find((c) => c[0] === id),
   money = (n) =>
     (Number(((Number(n) || 0) * moneyDisplayScale) / 1000000) || 0).toLocaleString("en-US", {
-      maximumFractionDigits: 3,
+      maximumFractionDigits: 1,
     }) + " میلیون دلار",
   fmt = (n) => Math.round(Number(n) || 0).toLocaleString("fa-IR"),
   fmtAsset = (n) => Math.round((Number(n) || 0) * 1000).toLocaleString("fa-IR");
@@ -1481,7 +1481,7 @@ bot.on("message:text", async (ctx) => {
           (grant.resource === "cash" ? "خزانه" : resourceNames[grant.resource] || grant.resource) +
           "\n🔢 مقدار: " +
           (grant.resource === "cash"
-            ? amount.toLocaleString("fa-IR", { maximumFractionDigits: 3 })
+            ? amount.toLocaleString("fa-IR", { maximumFractionDigits: 1 })
             : fmt(amount)) +
           " " +
           unit +
