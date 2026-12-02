@@ -127,6 +127,7 @@ export function decodeBackup(buffer, { passphrase } = {}) {
     throw new BackupError("BAD_FILE", "فایل بکاپ خراب است یا از حد مجاز بزرگ‌تر است.");
   }
   if (envelope?.format !== FORMAT || !Number.isInteger(envelope.version) || envelope.version < 1 ||
+      typeof envelope.createdAt !== "string" || !Number.isFinite(Date.parse(envelope.createdAt)) ||
       !envelope.tables || typeof envelope.tables !== "object" || Array.isArray(envelope.tables))
     throw new BackupError("BAD_FORMAT", "ساختار بکاپ معتبر نیست.");
   if (envelope.version > VERSION) throw new BackupError("TOO_NEW", "این بکاپ با نسخه‌ی جدیدتری از ربات ساخته شده است.");
@@ -333,7 +334,7 @@ export async function startBackupScheduler(bot, opts) {
 }
 
 export function registerBackupFeatures(bot, opts) {
-  const { pool, ownerId, adminIds, passphrase, dir, keep = 8, log = console } = opts;
+  const { pool, ownerId, botToken, adminIds, passphrase, dir, keep = 8, log = console } = opts;
   const owner = String(ownerId);
   const isAdmin = (ctx) => adminIds.map(String).includes(String(ctx.from?.id)) && ctx.chat?.type === "private";
   const isOwner = (ctx) => String(ctx.from?.id) === owner && ctx.chat?.type === "private";
@@ -371,7 +372,7 @@ export function registerBackupFeatures(bot, opts) {
     }
     try {
       const file = await ctx.api.getFile(document.file_id);
-      const response = await fetch(`https://api.telegram.org/file/bot${bot.token}/${file.file_path}`);
+      const response = await fetch(`https://api.telegram.org/file/bot${botToken}/${file.file_path}`);
       if (!response.ok) throw new Error("Telegram file download failed: HTTP " + response.status);
       const envelope = decodeBackup(Buffer.from(await response.arrayBuffer()), { passphrase });
       const summary = summarize(envelope);
@@ -450,6 +451,14 @@ export async function runRestoreCli(pool, file, { passphrase, yes, log = console
     return 2;
   }
   try {
+    const safety = await createBackup(pool, { passphrase });
+    const safetyDir = dir || process.env.BACKUP_DIR || path.resolve("backups");
+    const keep = Math.max(1, Number(process.env.BACKUP_KEEP) || 8);
+    if (!saveLocal(safetyDir, keep, safety.filename, safety.buffer, log)) {
+      log.error("Safety backup could not be saved; restore was cancelled.");
+      return 1;
+    }
+    log.log("Safety backup saved to", path.join(safetyDir, safety.filename));
     const result = await restoreBackup(pool, envelope);
     log.log(`Restored ${result.totalRows} rows (${result.players} players).`);
     result.warnings.forEach((warning) => log.log("Warning:", warning));
