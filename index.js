@@ -1480,7 +1480,9 @@ bot.on("message:text", async (ctx) => {
           "\n📦 " +
           (grant.resource === "cash" ? "خزانه" : resourceNames[grant.resource] || grant.resource) +
           "\n🔢 مقدار: " +
-          fmt(amount) +
+          (grant.resource === "cash"
+            ? amount.toLocaleString("fa-IR", { maximumFractionDigits: 3 })
+            : fmt(amount)) +
           " " +
           unit +
           "\n\nآیا این اعطا انجام شود؟",
@@ -1895,13 +1897,18 @@ bot.on("message:text", async (ctx) => {
       return;
     }
     if (tradeState.step === "contract_offer_qty") {
+      const cashOfferRaw = val * economyScale * 1000;
       if (
-        val >
+        (tradeState.offer_resource === "cash" ? cashOfferRaw : val) >
         Number(tradeState.offer_resource === "cash" ? p.treasury : p[tradeState.offer_resource])
       ) {
         await ctx.reply(
           "موجودی کافی نیست؛ حداکثر " +
-            fmt(tradeState.offer_resource === "cash" ? p.treasury : p[tradeState.offer_resource]) +
+            formatTradeQuantity(
+              tradeState.offer_resource,
+              Number(tradeState.offer_resource === "cash" ? p.treasury : p[tradeState.offer_resource]),
+            ) +
+            (tradeState.offer_resource === "cash" ? " میلیون دلار" : "") +
             " وارد کنید.",
         );
         return;
