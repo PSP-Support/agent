@@ -182,6 +182,7 @@ const nation = () =>
       { text: "🛒 بورس و تجارت", callback_data: "n:stocks" },
     ],
     [{ text: "🎯 ستاد راهبردی", callback_data: "n:strategy" }],
+    [{ text: "🏛️ سیاست داخلی و اداره کشور", callback_data: "n:internal" }],
     [{ text: "⚙️ تنظیمات", callback_data: "n:settings" }],
     [{ text: "🏠 منوی اصلی", callback_data: "m:main" }],
   ]);
@@ -2649,6 +2650,91 @@ bot.callbackQuery(
     }
   },
 );
+bot.callbackQuery("n:internal", async (ctx) => {
+  await ctx.answerCallbackQuery();
+  const p = await ready(ctx);
+  if (!p) return;
+  await edit(ctx, "<b>🏛️ سیاست داخلی و اداره کشور</b>\n━━━━━━━━━━━━━━━━━━\nبخش موردنظر را انتخاب کنید.", K([
+    [{ text: "👥 ساختار جمعیت", callback_data: "internal:population" }, { text: "💰 سیاست مالیاتی", callback_data: "internal:tax" }],
+    [{ text: "📊 افکار عمومی", callback_data: "internal:opinion" }, { text: "🚨 بحران‌های داخلی", callback_data: "internal:crises" }],
+    [{ text: "⚒️ فرمان‌های فوق‌العاده", callback_data: "internal:emergency" }, { text: "🏛️ نهادهای حکومتی", callback_data: "internal:institutions" }],
+    [{ text: "🗺️ ایالات و ولایات", callback_data: "internal:provinces" }, { text: "🏥 سلامت همگانی", callback_data: "internal:health" }],
+    [{ text: "🛡️ آمادگی ملی", callback_data: "internal:readiness" }, { text: "📈 شاخص‌های ملی", callback_data: "internal:indicators" }],
+    [{ text: "📜 وقایع و رویدادها", callback_data: "internal:history" }],
+    [{ text: "📒 دفتر کل خزانه", callback_data: "internal:ledger" }, { text: "💹 گزارش جریان مالی", callback_data: "internal:finance" }],
+    [{ text: "↩️ بازگشت به دربار", callback_data: "m:n" }]
+  ]));
+});
+bot.callbackQuery(/^internal:(population|tax|opinion|crises|emergency|institutions|provinces|health|readiness|indicators|history|ledger|finance)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  const p = await ready(ctx);
+  if (!p) return;
+  const key = ctx.match[1], d = calcEconomy(p, economyScale);
+  const names = { population:"👥 ساختار جمعیت", tax:"💰 سیاست مالیاتی", opinion:"📊 افکار عمومی", crises:"🚨 بحران‌های داخلی", emergency:"⚒️ فرمان‌های فوق‌العاده", institutions:"🏛️ نهادهای حکومتی", provinces:"🗺️ ایالات و ولایات", health:"🏥 سلامت همگانی", readiness:"🛡️ آمادگی ملی", indicators:"📈 شاخص‌های ملی", history:"📜 وقایع و رویدادها", ledger:"📒 دفتر کل خزانه", finance:"💹 گزارش جریان مالی" };
+  let body = "<b>" + names[key] + "</b>\n", rows = [];
+  if (key === "population") {
+    body += "جمعیت: " + fmt(p.population) + "\nآموزش: " + fmt(p.education) + "\nسلامت: " + fmt(p.health) + "\nحقوق متوسط: " + money(p.wage) + "\nاعتبارات خدمات عمومی: " + money(p.service_budget);
+    rows.push([{text:"➖ حقوق",callback_data:"adj:wage:-10"},{text:"➕ حقوق",callback_data:"adj:wage:10"}],[{text:"➖ خدمات",callback_data:"adj:service_budget:-100"},{text:"➕ خدمات",callback_data:"adj:service_budget:100"}]);
+  } else if (key === "tax") {
+    body += "مالیات: " + fmt(p.tax_rate) + "٪\nتعرفه: " + fmt(p.tariff) + "٪\nافزایش مالیات درآمد را بالا می‌برد اما ثبات و مشروعیت را کاهش می‌دهد.";
+    rows.push([{text:"➖ مالیات",callback_data:"adj:tax:-1"},{text:"➕ مالیات",callback_data:"adj:tax:1"}],[{text:"➖ تعرفه",callback_data:"adj:tariff:-1"},{text:"➕ تعرفه",callback_data:"adj:tariff:1"}]);
+  } else if (key === "opinion") {
+    body += "ثبات: " + fmt(p.stability) + "٪\nمشروعیت: " + fmt(p.legitimacy) + "٪\nروحیه: " + fmt(p.morale) + "٪";
+  } else if (key === "crises") {
+    const c = [];
+    if (p.stability < 30) c.push("🔴 ناآرامی گسترده: ثبات بسیار پایین");
+    else if (p.stability < 50) c.push("🟠 تنش اجتماعی: ثبات پایین");
+    if (p.legitimacy < 35) c.push("🟠 بحران مشروعیت");
+    if (p.health < 35) c.push("🟠 بحران بهداشت عمومی");
+    if (p.grain <= 0) c.push("🔴 کمبود غله");
+    body += c.length ? c.join("\n") : "🟢 بر اساس شاخص‌های موجود بحران فعالی شناسایی نشد.";
+  } else if (key === "emergency") {
+    body += "فرمان آرام‌سازی و آشتی ملی هزینه‌بر است و ثبات و مشروعیت را بهبود می‌دهد.\nهزینه: ۰٫۲۵ میلیون دلار.";
+    rows.push([{text:"🕊️ اجرای فرمان آرام‌سازی",callback_data:"internal:action:stability"}]);
+  } else if (key === "institutions") {
+    body += "آموزش: " + fmt(p.education) + "\nسلامت: " + fmt(p.health) + "\nزیرساخت: " + fmt(p.infrastructure) + "\nصنعت: " + fmt(p.industry) + "\nکشاورزی: " + fmt(p.agriculture) + "\nاین شاخص‌ها نمایانگر ظرفیت نهادهای عمومی هستند.";
+  } else if (key === "provinces") {
+    body += "در نسخه فعلی داده تفکیکی استان‌ها/ولایات در پایگاه داده وجود ندارد؛ برای جلوگیری از نمایش اطلاعات ساختگی، فقط آمار ملی ارائه می‌شود.";
+  } else if (key === "health") {
+    body += "سلامت عمومی: " + fmt(p.health) + " از ۱۰۰\nهزینه کارزار بهداشت عمومی: ۰٫۱۵ میلیون دلار.";
+    rows.push([{text:"💉 اجرای کارزار بهداشت عمومی",callback_data:"internal:action:health"}]);
+  } else if (key === "readiness") {
+    const m = (await pool.query("SELECT readiness,CASE WHEN last_maneuver_date=CURRENT_DATE THEN maneuvers_today ELSE 0 END AS maneuvers_today FROM game_maneuver_stats WHERE owner_id=$1",[ctx.from.id])).rows[0];
+    body += "ثبات: " + fmt(p.stability) + "٪\nروحیه: " + fmt(p.morale) + "٪\nآمادگی رزمی: " + fmt(m?.readiness || 0) + "٪\nمانورهای امروز: " + Number(m?.maneuvers_today || 0);
+  } else if (key === "indicators") {
+    body += "ثبات: " + fmt(p.stability) + "٪\nمشروعیت: " + fmt(p.legitimacy) + "٪\nجمعیت: " + fmt(p.population) + "\nآموزش: " + fmt(p.education) + "\nسلامت: " + fmt(p.health) + "\nصنعت: " + fmt(p.industry) + "\nکشاورزی: " + fmt(p.agriculture) + "\nزیرساخت: " + fmt(p.infrastructure);
+  } else if (key === "history" || key === "ledger") {
+    const r = await pool.query("SELECT description,amount,balance FROM game_ledger WHERE telegram_id=$1 ORDER BY id DESC LIMIT 15",[ctx.from.id]);
+    body += r.rows.length ? r.rows.map(x => "• " + x.description + " — " + (Number(x.amount)>=0?"+":"") + money(x.amount) + (key==="ledger" ? " | مانده: "+money(x.balance) : "")).join("\n") : "هنوز رویدادی در دفتر ثبت نشده است.";
+  } else if (key === "finance") {
+    body += "درآمد روزانه: " + money(d.income) + "\nمالیات: " + money(d.tax) + "\nتولید و تعرفه: " + money(d.production+d.tariff) + "\nموجودی خزانه: " + money(p.treasury) + "\nهزینه نقدی روزانه ثابت اعمال نمی‌شود.";
+  }
+  rows.push([{text:"↩️ بازگشت به سیاست داخلی",callback_data:"n:internal"}],[{text:"🏛️ بازگشت به دربار",callback_data:"m:n"}]);
+  await edit(ctx, body, K(rows));
+});
+bot.callbackQuery(/^internal:action:(stability|health)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  const p = await ready(ctx);
+  if (!p) return;
+  const action = ctx.match[1], cost = (action === "stability" ? 250000 : 150000) * economyScale;
+  const c = await pool.connect();
+  try {
+    await c.query("BEGIN");
+    const row = (await c.query("SELECT treasury FROM game_players WHERE telegram_id=$1 FOR UPDATE",[ctx.from.id])).rows[0];
+    if (!row || Number(row.treasury) < cost) {
+      await c.query("ROLLBACK");
+      await edit(ctx,"❌ خزانه کافی نیست. هزینه: "+money(cost),K([[{text:"↩️ بازگشت",callback_data:"n:internal"}]]));
+      return;
+    }
+    if (action === "stability") await c.query("UPDATE game_players SET treasury=treasury-$2,stability=LEAST(100,stability+5),legitimacy=LEAST(100,legitimacy+2) WHERE telegram_id=$1",[ctx.from.id,cost]);
+    else await c.query("UPDATE game_players SET treasury=treasury-$2,health=LEAST(100,health+5) WHERE telegram_id=$1",[ctx.from.id,cost]);
+    const fresh = (await c.query("SELECT treasury FROM game_players WHERE telegram_id=$1",[ctx.from.id])).rows[0];
+    await c.query("INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",[ctx.from.id,action==="stability"?"فرمان آرام‌سازی و آشتی ملی":"کارزار بهداشت عمومی",-cost,fresh.treasury]);
+    await c.query("COMMIT");
+  } catch (e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }
+  const fresh = await get(ctx.from.id);
+  await edit(ctx,"✅ فرمان اجرا شد.\nخزانه: "+money(fresh.treasury)+"\nثبات: "+fmt(fresh.stability)+"٪ | مشروعیت: "+fmt(fresh.legitimacy)+"٪ | سلامت: "+fmt(fresh.health)+"٪",K([[{text:"🏛️ سیاست داخلی",callback_data:"n:internal"}],[{text:"🏛️ دربار",callback_data:"m:n"}]]));
+});
 bot.callbackQuery(/^commodity:([A-Z]+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const p = await ready(ctx);
