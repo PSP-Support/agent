@@ -9,8 +9,8 @@ BEGIN
         service_budget=ROUND(COALESCE(service_budget,0)::numeric/1000)::bigint;
 
     UPDATE game_ledger
-    SET amount=ROUND(COALESCE(amount,0)::numeric/1000),
-        balance=ROUND(COALESCE(balance,0)::numeric/1000);
+    SET amount=ROUND(COALESCE(amount,0)::numeric/1000)::bigint,
+        balance=ROUND(COALESCE(balance,0)::numeric/1000)::bigint;
 
     UPDATE game_stocks
     SET price=ROUND(COALESCE(price,0)::numeric/1000)::bigint;
