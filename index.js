@@ -70,10 +70,11 @@ const backupAdminIds = isTest
 const backupOptions = {
   pool,
   ownerId: ownerTelegramId,
+  botToken: token,
   adminIds: backupAdminIds,
   passphrase: process.env.BACKUP_PASSPHRASE || undefined,
   dir: process.env.BACKUP_DIR || undefined,
-  keep: Math.max(0, Math.floor(Number(process.env.BACKUP_KEEP ?? 8) || 0)),
+  keep: Math.max(1, Math.floor(Number(process.env.BACKUP_KEEP ?? 8) || 1)),
   intervalMs: Math.max(0.1, Number(process.env.BACKUP_INTERVAL_HOURS) || 6) * 3600000,
 };
 if (!backupOptions.passphrase && !isTest)
