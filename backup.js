@@ -130,6 +130,73 @@ export async function createBackup(pool, { passphrase } = {}) {
   };
 }
 
+export async function createSqlBackup(pool) {
+  const client = await pool.connect();
+  let tables;
+  let order;
+  try {
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const names = await gameTables(client);
+    const columns = await tableColumns(client, names);
+    tables = {};
+    for (const name of names) {
+      const result = await client.query(
+        `SELECT COUNT(*)::bigint AS count, COALESCE(json_agg(row_data),'[]'::json)::text AS data FROM (SELECT * FROM ${quoteIdent(name)}) row_data`,
+      );
+      tables[name] = { columns: columns.get(name), count: Number(result.rows[0].count), data: result.rows[0].data };
+    }
+    order = await foreignKeyOrder(client, names);
+    await client.query("COMMIT");
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch {}
+    throw error;
+  } finally {
+    client.release();
+  }
+
+  const sql = [
+    "-- شاه شاهان: SQL data backup",
+    "-- مقصد باید قبلاً با نسخه‌ی سازگار بازی و migrationها آماده شده باشد.",
+    "-- اجرا: psql \"$DATABASE_URL\" -v ON_ERROR_STOP=1 -f shah-backup.sql",
+    "BEGIN;",
+    "SET CONSTRAINTS ALL DEFERRED;",
+    ...[...order].reverse().map((name) => `DELETE FROM ${quoteIdent(name)};`),
+  ];
+  for (const name of order) {
+    const info = tables[name];
+    if (!info.count || !info.columns.length) continue;
+    const cols = info.columns.map(quoteIdent).join(", ");
+    const json = info.data.replace(/'/g, "''");
+    sql.push(
+      `INSERT INTO ${quoteIdent(name)} (${cols}) SELECT ${cols} FROM json_populate_recordset(null::${quoteIdent(name)}, '${json}'::json);`,
+    );
+  }
+  const sequences = [];
+  for (const name of order) {
+    for (const column of tables[name].columns) {
+      const result = await pool.query(
+        "SELECT is_identity, column_default FROM information_schema.columns WHERE table_schema=current_schema() AND table_name=$1 AND column_name=$2",
+        [name, column],
+      );
+      const row = result.rows[0];
+      if (row && (row.is_identity === "YES" || String(row.column_default || "").includes("nextval("))) {
+        const tableLiteral = name.replace(/'/g, "''");
+        const columnLiteral = column.replace(/'/g, "''");
+        sequences.push(
+          `SELECT setval(pg_get_serial_sequence('${tableLiteral}','${columnLiteral}'), COALESCE((SELECT MAX(${quoteIdent(column)}) FROM ${quoteIdent(name)}),0)+1, false);`,
+        );
+      }
+    }
+  }
+  sql.push(...sequences, "COMMIT;", "");
+  const buffer = Buffer.from(sql.join("\\n"), "utf8");
+  return {
+    buffer,
+    filename: `shah-backup-${stamp(new Date())}.sql`,
+    meta: { tableCount: Object.keys(tables).length, totalRows: Object.values(tables).reduce((sum, item) => sum + item.count, 0), players: tables.game_players?.count ?? 0 },
+  };
+}
+
 export function decodeBackup(buffer, { passphrase } = {}) {
   let payload = buffer;
   if (payload.length >= MAGIC.length && payload.subarray(0, MAGIC.length).equals(MAGIC))
@@ -324,6 +391,22 @@ function saveLocal(dir, keep, filename, buffer, log = console) {
   }
 }
 
+function saveSqlLocal(dir, keep, filename, buffer, log = console) {
+  try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const target = path.join(dir, filename);
+    const temporary = target + ".tmp-" + process.pid;
+    fs.writeFileSync(temporary, buffer, { mode: 0o600 });
+    fs.renameSync(temporary, target);
+    const files = fs.readdirSync(dir).filter((name) => /^shah-backup-.*\\.sql$/.test(name)).sort();
+    for (const name of files.slice(0, Math.max(0, files.length - keep))) fs.unlinkSync(path.join(dir, name));
+    return true;
+  } catch (error) {
+    log.error("Local SQL backup copy failed:", error.message);
+    return false;
+  }
+}
+
 function caption(meta, extra = "") {
   return `💾 بکاپ «شاه شاهان»${extra}\n🕒 ${meta.createdAt.replace("T", " ").slice(0, 16)} UTC\n👥 بازیکنان: ${meta.players} · جدول‌ها: ${meta.tableCount} · ردیف‌ها: ${meta.totalRows}\n📦 ${formatBytes(meta.size)} · ${meta.encrypted ? "رمزگذاری‌شده" : "بدون رمز"}\n🔎 SHA-256: ${meta.sha256.slice(0, 16)}…`;
 }
@@ -429,6 +512,27 @@ export function registerBackupFeatures(bot, opts) {
       else if (ctx.chat?.type === "private")
         await ctx.reply("⏳ بازی موقتاً در حال نگهداری است؛ کمی بعد تلاش کن.");
     } catch {}
+  });
+
+  bot.command("backup_sql", async (ctx, next) => {
+    if (!isAdmin(ctx)) return next();
+    try {
+      await ctx.reply("⏳ در حال ساخت فایل SQL…");
+      const result = await createSqlBackup(pool);
+      if (result.buffer.length > SEND_LIMIT) {
+        const saved = dir ? saveSqlLocal(dir, keep, result.filename, result.buffer, log) : false;
+        await ctx.reply(saved
+          ? `⚠️ فایل SQL بزرگ است و در مسیر سرور ذخیره شد: ${path.join(dir, result.filename)}`
+          : "⚠️ فایل SQL از حد ارسال تلگرام بزرگ‌تر است؛ BACKUP_DIR را روی فضای پایدار تنظیم کن.");
+        return;
+      }
+      await bot.api.sendDocument(ctx.chat.id, new InputFile(result.buffer, result.filename), {
+        caption: `🧾 خروجی SQL آماده است\n👥 بازیکنان: ${result.meta.players} · جدول‌ها: ${result.meta.tableCount} · ردیف‌ها: ${result.meta.totalRows}\n\n⚠️ دیتابیس مقصد باید ابتدا با migrationهای همین نسخه ساخته شده باشد.`,
+      });
+    } catch (error) {
+      log.error("SQL backup failed:", error);
+      await ctx.reply("❌ ساخت SQL ناموفق بود: " + String(error.message).slice(0, 250));
+    }
   });
 
   bot.command("backup", async (ctx, next) => {
