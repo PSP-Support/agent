@@ -80,7 +80,8 @@ export function registerAiWriter(bot, { apiKey, model = "gpt-6.2-sol", pool, own
     if (!pending.has(ctx.from.id)) return next();
     pending.delete(ctx.from.id);
     await ctx.reply("درخواست دبیرخانه هوشمند لغو شد.");
-  });\n  bot.command("writer", openMenu);
+  });
+  bot.command("writer", openMenu);
   bot.hears(MENU, openMenu);
   bot.callbackQuery("writer:menu", async (ctx) => {
     await ctx.answerCallbackQuery();
