@@ -812,7 +812,6 @@ bot.command("myid", async (ctx) => {
 bot.command("menu", async (ctx) => {
   await ensure(ctx);
   if (String(ctx.from.id) === ownerTelegramId) {
-    await ctx.reply("منوی سازمان بین‌الملل", { reply_markup: adminReply() });
     await showAdminPanel(ctx);
     return;
   }
@@ -1396,9 +1395,9 @@ bot.on("message:text", async (ctx) => {
     if (
       menuText === "🌐 پنل سازمان بین‌الملل" ||
       menuText === "🏛️ پنل مدیریت" ||
-      menuText === "🏠 منوی اصلی"
+      menuText === "🏠 منوی اصلی" ||
+      menuText === "📊 وضعیت"
     ) {
-      await ctx.reply("منوی سازمان بین‌الملل", { reply_markup: adminReply() });
       await showAdminPanel(ctx);
       return;
     }
