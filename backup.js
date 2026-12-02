@@ -307,7 +307,10 @@ export async function restoreBackup(pool, envelope) {
 function saveLocal(dir, keep, filename, buffer, log = console) {
   try {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    fs.writeFileSync(path.join(dir, filename), buffer, { mode: 0o600 });
+    const target = path.join(dir, filename);
+    const temporary = target + ".tmp-" + process.pid;
+    fs.writeFileSync(temporary, buffer, { mode: 0o600 });
+    fs.renameSync(temporary, target);
     const files = fs
       .readdirSync(dir)
       .filter((name) => /^shah-backup-.*\.json\.gz(\.enc)?$/.test(name))
