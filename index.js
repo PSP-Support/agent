@@ -4690,15 +4690,34 @@ bot.callbackQuery(/^(intlrequests|intlplayers|intlloans|intlresources|intlremove
     return;
   }
   if (action === "intlplayers") {
-    const rows = (await pool.query("SELECT telegram_id,display_name,country_id,approved FROM game_players ORDER BY approved DESC,display_name LIMIT 30")).rows;
+    const rows = (await pool.query(
+      "SELECT telegram_id,display_name,country_id,approved FROM game_players ORDER BY approved DESC,display_name"
+    )).rows;
     if (!rows.length) {
       await ctx.reply("بازیکنی ثبت نشده است.", { reply_markup: adminReply() });
       return;
     }
-    for (const p of rows) {
+    const header = "🔍 <b>فهرست بازیکنان شاه شاهان</b>\n👥 تعداد کل: " + rows.length + "\n\n";
+    const entries = rows.map((p, index) => {
       const c = country(p.country_id);
-      await ctx.reply("👤 " + (p.display_name || "بازیکن") + "\n🆔 " + p.telegram_id + "\n🌐 " + (c?.[1] || "بدون کشور") + "\nوضعیت: " + (p.approved ? "فعال" : "در انتظار تأیید"));
+      return (index + 1) + ") 👤 " + (p.display_name || "بازیکن") +
+        "\n🆔 " + p.telegram_id +
+        "\n🌐 " + (c?.[1] || "بدون کشور") +
+        "\n📌 وضعیت: " + (p.approved ? "فعال" : "در انتظار تأیید") +
+        "\n━━━━━━━━━━━━━━";
+    });
+    // Send a consolidated list, splitting only if Telegram's message length limit requires it.
+    let chunk = header;
+    let chunkNo = 1;
+    for (const entry of entries) {
+      if (chunk.length + entry.length + 2 > 3800) {
+        await ctx.reply(chunk, { parse_mode: "HTML" });
+        chunkNo++;
+        chunk = "🔍 <b>فهرست بازیکنان — ادامه " + chunkNo + "</b>\n\n";
+      }
+      chunk += entry + "\n\n";
     }
+    if (chunk.trim()) await ctx.reply(chunk, { parse_mode: "HTML", reply_markup: adminReply() });
     return;
   }
   if (action === "intlloans") {
