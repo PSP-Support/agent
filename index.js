@@ -4783,7 +4783,7 @@ async function showAdminPanel(ctx) {
       [{ text: "💳 وام‌دهی", callback_data: "intlloans" }],
       [{ text: "📦 افزودن منابع", callback_data: "intlresources" }],
       [{ text: "🚫 سلب کشور از بازیکن", callback_data: "intlremove" }],
-      [{ text: "⛔ مسدودسازی کامل ربات", callback_data: "intlblock" }],
+      [{ text: "⛔ مسدودسازی بازیکن", callback_data: "intlblock" }],
     ]),
   });
   await ctx.reply("منوی اختصاصی سازمان بین‌الملل فعال شد.", { reply_markup: adminReply() });
