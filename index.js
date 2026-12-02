@@ -22,7 +22,12 @@ import {
   calculateSettlementResources,
   calculateSettlementTicks,
 } from "./settlement.js";
-import { registerBackupFeatures, startBackupScheduler, runRestoreCli, maintenance } from "./backup.js";
+import {
+  registerBackupFeatures,
+  startBackupScheduler,
+  runRestoreCli,
+  maintenance,
+} from "./backup.js";
 const { Pool } = pg,
   appEnv = process.env.APP_ENV || "production",
   isTest = appEnv === "test",
@@ -53,7 +58,15 @@ const bot = new Bot(token),
 if (!ownerTelegramId) throw new Error("OWNER_TELEGRAM_ID is required");
 const backupAdminIds = isTest
   ? [String(ownerTelegramId)]
-  : [...new Set([String(ownerTelegramId), ...String(process.env.BACKUP_ADMIN_IDS || "").split(",").map((id) => id.trim()).filter(Boolean)])];
+  : [
+      ...new Set([
+        String(ownerTelegramId),
+        ...String(process.env.BACKUP_ADMIN_IDS || "")
+          .split(",")
+          .map((id) => id.trim())
+          .filter(Boolean),
+      ]),
+    ];
 const backupOptions = {
   pool,
   ownerId: ownerTelegramId,
