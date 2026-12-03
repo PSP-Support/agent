@@ -292,7 +292,7 @@ bot.callbackQuery(/^intlremove$/, async (ctx) => {
   rows.push([{ text: "↩️ سازمان بین‌الملل", callback_data: "intlhome" }]);
   await edit(
     ctx,
-    "<b>🚫 سلب کشور</b>\\nابتدا کشور موردنظر را از فهرست انتخاب کنید.",
+    "<b>🚫 سلب کشور</b>\nابتدا کشور موردنظر را از فهرست انتخاب کنید.",
     K(rows),
   );
 });
@@ -312,20 +312,20 @@ bot.callbackQuery(/^intlremove:country:([A-Za-z0-9_-]+)$/, async (ctx) => {
   }
   await edit(
     ctx,
-    "<b>🚫 بررسی سلب کشور</b>\\n\\n🌍 کشور: " +
+    "<b>🚫 بررسی سلب کشور</b>\n\n🌍 کشور: " +
       (country(p.country_id)?.[1] || p.country_id) +
-      "\\n👤 نام بازیکن: " +
+      "\n👤 نام بازیکن: " +
       p.display_name +
-      "\\n🆔 آیدی تلگرام: " +
+      "\n🆔 آیدی تلگرام: " +
       p.telegram_id +
-      "\\n\\nبا تأیید، فقط مالکیت کشور از این بازیکن گرفته می‌شود؛ دسترسی او به ربات مسدود نخواهد شد.",
+      "\n\nبا تأیید، فقط مالکیت کشور از این بازیکن گرفته می‌شود؛ دسترسی او به ربات مسدود نخواهد شد.",
     K([
       [{ text: "↩️ بازگشت به فهرست کشورها", callback_data: "intlremove" }],
       [{ text: "🚫 تأیید سلب کشور", callback_data: "intlremove:confirm:" + p.telegram_id }],
     ]),
   );
 });
-bot.callbackQuery(/^intlremove:(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^intlremove:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   const id = ctx.match[1];
@@ -339,20 +339,20 @@ bot.callbackQuery(/^intlremove:(\\d+)$/, async (ctx) => {
   }
   await edit(
     ctx,
-    "<b>🚫 بررسی سلب کشور</b>\\n\\n🌍 کشور: " +
+    "<b>🚫 بررسی سلب کشور</b>\n\n🌍 کشور: " +
       (country(p.country_id)?.[1] || p.country_id) +
-      "\\n👤 نام بازیکن: " +
+      "\n👤 نام بازیکن: " +
       p.display_name +
-      "\\n🆔 آیدی تلگرام: " +
+      "\n🆔 آیدی تلگرام: " +
       p.telegram_id +
-      "\\n\\nبا تأیید، فقط مالکیت کشور از این بازیکن گرفته می‌شود؛ دسترسی او به ربات مسدود نخواهد شد.",
+      "\n\nبا تأیید، فقط مالکیت کشور از این بازیکن گرفته می‌شود؛ دسترسی او به ربات مسدود نخواهد شد.",
     K([
       [{ text: "↩️ بازگشت به فهرست کشورها", callback_data: "intlremove" }],
       [{ text: "🚫 تأیید سلب کشور", callback_data: "intlremove:confirm:" + id }],
     ]),
   );
 });
-bot.callbackQuery(/^intlremove:confirm:(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^intlremove:confirm:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   const id = ctx.match[1];
@@ -396,7 +396,7 @@ bot.callbackQuery(/^intlremove:confirm:(\\d+)$/, async (ctx) => {
       (country(player.country_id)?.[1] || player.country_id) +
       " از " +
       player.display_name +
-      " سلب شد.\\nدسترسی بازیکن به ربات همچنان فعال است.",
+      " سلب شد.\nدسترسی بازیکن به ربات همچنان فعال است.",
     K([
       [{ text: "↩️ بازگشت به فهرست کشورها", callback_data: "intlremove" }],
       [{ text: "🌐 سازمان بین‌الملل", callback_data: "intlhome" }],
