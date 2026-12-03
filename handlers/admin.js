@@ -381,7 +381,7 @@ bot.callbackQuery(/^intlremove:confirm:(\d+)$/, async (ctx) => {
     );
     await client.query(
       "INSERT INTO game_international_audit(admin_id,target_id,action,details) VALUES($1,$2,'country_revoke',$3)",
-      [ctx.from.id, "کشور سلب شد: " + (country(player.country_id)?.[1] || player.country_id)],
+      [ctx.from.id, id, "کشور سلب شد: " + (country(player.country_id)?.[1] || player.country_id)],
     );
     await client.query("COMMIT");
   } catch (e) {
