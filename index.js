@@ -1135,7 +1135,7 @@ bot.callbackQuery(/^weaponmarket$/, async (ctx) => {
   const p = await ready(ctx);
   if (!p) return;
   const r = await pool.query(
-    "SELECT m.id,m.seller_id,m.weapon_key,m.quantity,m.unit_price,g.country_id,g.display_name FROM game_weapon_market m JOIN game_players g ON g.telegram_id=m.seller_id WHERE m.status='open' AND m.seller_id<>$1 ORDER BY m.created_at LIMIT 30",
+    "SELECT m.id,m.seller_id,m.weapon_key,m.quantity,m.unit_price,g.country_id,g.display_name FROM game_weapon_market m JOIN game_players g ON g.telegram_id=m.seller_id WHERE m.status='open' AND m.seller_id<>$1 AND g.approved=TRUE AND g.country_id IS NOT NULL ORDER BY m.created_at LIMIT 30",
     [ctx.from.id],
   );
   const rows = r.rows
@@ -2624,7 +2624,7 @@ bot.callbackQuery(
       );
     if (s === "stocks") {
       const r = await pool.query(
-        "SELECT t.*,p.display_name,p.country_id FROM game_trade t JOIN game_players p ON p.telegram_id=t.seller_id JOIN game_relations rel ON rel.player_id=$1 AND rel.other_id=t.seller_id AND rel.relation='trade_pact' WHERE t.status='open' AND t.seller_id<>$1 ORDER BY t.id DESC LIMIT 20",
+        "SELECT t.*,p.display_name,p.country_id FROM game_trade t JOIN game_players p ON p.telegram_id=t.seller_id JOIN game_relations rel ON rel.player_id=$1 AND rel.other_id=t.seller_id AND rel.relation='trade_pact' WHERE t.status='open' AND t.seller_id<>$1 AND p.approved=TRUE AND p.country_id IS NOT NULL ORDER BY t.id DESC LIMIT 20",
         [ctx.from.id],
       );
       const own = await pool.query(
@@ -3047,7 +3047,7 @@ bot.callbackQuery(/^stocksell:([A-Z]+)$/, async (ctx) => {
 bot.callbackQuery(/^exorders$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const r = await pool.query(
-    "SELECT o.*,p.display_name,p.country_id,COALESCE(st.name,cm.name) AS asset_name FROM game_exchange_orders o JOIN game_players p ON p.telegram_id=o.seller_id LEFT JOIN game_stocks st ON o.asset_type='stock' AND st.symbol=o.symbol LEFT JOIN game_commodities cm ON o.asset_type='commodity' AND cm.symbol=o.symbol WHERE o.status='open' AND o.seller_id<>$1 ORDER BY o.id DESC LIMIT 20",
+    "SELECT o.*,p.display_name,p.country_id,COALESCE(st.name,cm.name) AS asset_name FROM game_exchange_orders o JOIN game_players p ON p.telegram_id=o.seller_id LEFT JOIN game_stocks st ON o.asset_type='stock' AND st.symbol=o.symbol LEFT JOIN game_commodities cm ON o.asset_type='commodity' AND cm.symbol=o.symbol WHERE o.status='open' AND o.seller_id<>$1 AND p.approved=TRUE AND p.country_id IS NOT NULL ORDER BY o.id DESC LIMIT 20",
     [ctx.from.id],
   );
   const rows = r.rows.map((o) => [
@@ -3764,7 +3764,7 @@ bot.callbackQuery(/^tc:inbox$/, async (ctx) => {
   const p = await ready(ctx);
   if (!p) return;
   const r = await pool.query(
-    "SELECT c.*,p.country_id,p.display_name FROM game_trade_contracts c JOIN game_players p ON p.telegram_id=c.proposer_id WHERE c.recipient_id=$1 AND c.status='pending' ORDER BY c.id DESC LIMIT 20",
+    "SELECT c.*,p.country_id,p.display_name FROM game_trade_contracts c JOIN game_players p ON p.telegram_id=c.proposer_id WHERE c.recipient_id=$1 AND c.status='pending' AND p.approved=TRUE AND p.country_id IS NOT NULL ORDER BY c.id DESC LIMIT 20",
     [ctx.from.id],
   );
   const rows = r.rows.map((x) => [
@@ -4114,7 +4114,7 @@ bot.callbackQuery(/^dip:(\d+)$/, async (ctx) => {
 bot.callbackQuery(/^dipcountries$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const r = await pool.query(
-    "SELECT p.telegram_id,p.display_name,p.country_id,COALESCE(g.relation,'neutral') AS relation,EXISTS(SELECT 1 FROM game_sanctions s WHERE s.issuer_id=$1 AND s.target_id=p.telegram_id AND s.active=TRUE) AS sanctioned FROM game_players p LEFT JOIN game_relations g ON g.player_id=$1 AND g.other_id=p.telegram_id WHERE p.approved=TRUE AND p.telegram_id<>$1 ORDER BY p.display_name LIMIT 30",
+    "SELECT p.telegram_id,p.display_name,p.country_id,COALESCE(g.relation,'neutral') AS relation,EXISTS(SELECT 1 FROM game_sanctions s WHERE s.issuer_id=$1 AND s.target_id=p.telegram_id AND s.active=TRUE) AS sanctioned FROM game_players p LEFT JOIN game_relations g ON g.player_id=$1 AND g.other_id=p.telegram_id WHERE p.approved=TRUE AND p.country_id IS NOT NULL AND p.telegram_id<>$1 ORDER BY p.display_name LIMIT 30",
     [ctx.from.id],
   );
   const rows = [];
@@ -4581,7 +4581,7 @@ bot.callbackQuery(
 bot.callbackQuery(/^dipinbox$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const r = await pool.query(
-    "SELECT g.player_id,p.display_name,p.country_id,g.relation FROM game_relations g JOIN game_players p ON p.telegram_id=g.player_id WHERE g.other_id=$1 AND g.relation LIKE 'proposal_%' ORDER BY p.display_name LIMIT 10",
+    "SELECT g.player_id,p.display_name,p.country_id,g.relation FROM game_relations g JOIN game_players p ON p.telegram_id=g.player_id WHERE g.other_id=$1 AND g.relation LIKE 'proposal_%' AND p.approved=TRUE AND p.country_id IS NOT NULL ORDER BY p.display_name LIMIT 10",
     [ctx.from.id],
   );
   const titles = {
@@ -4624,7 +4624,7 @@ bot.callbackQuery(/^dipinbox$/, async (ctx) => {
 bot.callbackQuery(/^diprelations$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const r = await pool.query(
-    "SELECT g.other_id,p.display_name,g.relation,g.trust FROM game_relations g JOIN game_players p ON p.telegram_id=g.other_id WHERE g.player_id=$1 ORDER BY p.display_name LIMIT 30",
+    "SELECT g.other_id,p.display_name,g.relation,g.trust FROM game_relations g JOIN game_players p ON p.telegram_id=g.other_id WHERE g.player_id=$1 AND p.approved=TRUE AND p.country_id IS NOT NULL ORDER BY p.display_name LIMIT 30",
     [ctx.from.id],
   );
   const lines = r.rows.map(
@@ -5541,7 +5541,7 @@ bot.callbackQuery(
     }
     if (d === "str:allybases") {
       const r = await pool.query(
-        "SELECT r.other_id,pl.country_id,pl.display_name FROM game_relations r JOIN game_players pl ON pl.telegram_id=r.other_id WHERE r.player_id=$1 AND r.relation='alliance' AND pl.approved=TRUE",
+        "SELECT r.other_id,pl.country_id,pl.display_name FROM game_relations r JOIN game_players pl ON pl.telegram_id=r.other_id WHERE r.player_id=$1 AND r.relation='alliance' AND pl.approved=TRUE AND pl.country_id IS NOT NULL",
         [ctx.from.id],
       );
       const rows = r.rows.map((x) => [
