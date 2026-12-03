@@ -3,7 +3,11 @@ export function createCallbackGuard({ cooldownMs = 1200, now = () => Date.now() 
   return async (ctx, next) => {
     const query = ctx.callbackQuery;
     if (!query || ctx.from?.id == null) return next();
-    const key = String(ctx.from.id) + ":" + String(query.data || "");
+    const callbackData = String(query.data || "");
+    // Destructive actions have their own transactional/idempotent protection;
+    // do not let the generic debounce swallow their confirmation callback.
+    if (/^intlremove:confirm:\\d+$/.test(callbackData)) return next();
+    const key = String(ctx.from.id) + ":" + callbackData;
     const timestamp = now(),
       previous = lastSeen.get(key);
     if (previous != null && timestamp - previous < cooldownMs) {
