@@ -413,7 +413,7 @@ function saveSqlLocal(dir, keep, filename, buffer, log = console) {
     fs.renameSync(temporary, target);
     const files = fs
       .readdirSync(dir)
-      .filter((name) => /^shah-backup-.*\\.sql$/.test(name))
+      .filter((name) => /^shah-backup-.*\.sql$/i.test(name))
       .sort();
     for (const name of files.slice(0, Math.max(0, files.length - keep)))
       fs.unlinkSync(path.join(dir, name));
@@ -566,6 +566,35 @@ export function registerBackupFeatures(bot, opts) {
     } catch (error) {
       log.error("Manual backup failed:", error);
       await ctx.reply("❌ بکاپ ناموفق بود: " + String(error.message).slice(0, 250));
+    }
+  });
+
+  bot.callbackQuery("backup:sql", async (ctx, next) => {
+    if (!isAdmin(ctx)) return next();
+    await ctx.answerCallbackQuery({ text: "در حال تهیه خروجی SQL…" });
+    try {
+      await ctx.reply("⏳ در حال ساخت فایل SQL دیتابیس…");
+      const result = await createSqlBackup(pool);
+      const localSaved = dir ? saveSqlLocal(dir, keep, result.filename, result.buffer, log) : false;
+      let sent = false;
+      if (result.buffer.length <= SEND_LIMIT) {
+        await bot.api.sendDocument(ctx.chat.id, new InputFile(result.buffer, result.filename), {
+          caption: `🧾 خروجی SQL دیتابیس «شاه شاهان»
+👥 بازیکنان: ${result.meta.players} · جدول‌ها: ${result.meta.tableCount} · ردیف‌ها: ${result.meta.totalRows}
+📦 ${formatBytes(result.buffer.length)}
+⚠️ دیتابیس مقصد باید ابتدا با migrationهای همین نسخه ساخته شده باشد.`,
+        });
+        sent = true;
+      }
+      await ctx.reply(
+        (sent || localSaved ? "✅ خروجی SQL آماده شد." : "⚠️ فایل SQL ساخته شد اما ارسال/ذخیره نشد.") +
+          (sent ? "\\n📨 ارسال به تلگرام: موفق" : "\\n📨 ارسال به تلگرام: انجام نشد (محدودیت حجم یا خطا)") +
+          (localSaved ? "\\n💽 ذخیره محلی: موفق" : "\\n💽 ذخیره محلی: انجام نشد") +
+          (dir ? "\\n📁 مسیر: " + dir : "\\n⚠️ مسیر ذخیره محلی تنظیم نشده است.")
+      );
+    } catch (error) {
+      log.error("SQL backup from admin menu failed:", error);
+      await ctx.reply("❌ تهیه خروجی SQL ناموفق بود: " + String(error.message).slice(0, 300));
     }
   });
 
