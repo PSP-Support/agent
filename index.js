@@ -6,7 +6,7 @@ import { countryWeapons, weaponResourceCosts } from "./data/weapons.js";
 import { initDb } from "./db.js";
 import { createCallbackGuard } from "./handlers/callback-guard.js";
 import { registerAiWriter } from "./handlers/ai-writer.js";
-import { registerAdminHandlers } from "./handlers/admin.js";
+import { registerAdminHandlers, handleLoanAdminText } from "./handlers/admin.js";
 import { registerMarketHandlers } from "./handlers/market.js";
 import { registerMilitaryHandlers } from "./handlers/military.js";
 import { registerDiplomacyHandlers } from "./handlers/diplomacy.js";
@@ -107,7 +107,25 @@ bot.use(async (ctx, next) => {
         await ctx.reply("⛔ دسترسی شما به شاه شاهان توسط سازمان بین‌الملل مسدود شده است.");
       return;
     }
-  } catch (e) {
+
+    if (p?.approved) {
+      const isRepayment = /^loan:repay:\\d+$/.test(String(ctx.callbackQuery?.data || ""));
+      if (!isRepayment) {
+        const overdue = (await pool.query(
+          "SELECT id,amount,interest_pct,paid_amount FROM game_international_loans WHERE player_id=$1 AND status='active' AND forgiven_at IS NULL AND due_at<=NOW() AND (exempt_until IS NULL OR exempt_until<=NOW()) ORDER BY due_at",
+          [ctx.from.id],
+        )).rows;
+        if (overdue.length) {
+          const rows = overdue.map((loan) => {
+            const due = Math.max(0, Math.round(Number(loan.amount) * (1 + Number(loan.interest_pct) / 100) - Number(loan.paid_amount)));
+            return [{ text: "💳 پرداخت بدهی " + money(due), callback_data: "loan:repay:" + loan.id }];
+          });
+          if (ctx.callbackQuery) await ctx.answerCallbackQuery({ text: "برای ادامه ابتدا وام را تسویه کنید.", show_alert: true });
+          else if (ctx.message) await ctx.reply("⛔️ امکانات بازی شما تا تسویه وام سررسیدشده موقتاً قفل است. فقط بازپرداخت بدهی فعال است.", { reply_markup: K(rows) });
+          return;
+        }
+      }
+    }  } catch (e) {
     console.error("Access control:", e);
   }
   return next();
@@ -1388,6 +1406,7 @@ bot.command("cancel", async (ctx) => {
   await say(ctx, "عملیات جاری لغو شد.", main());
 });
 bot.on("message:text", async (ctx) => {
+  if (await handleLoanAdminText(ctx, { ownerTelegramId, money, getEconomyScale: () => economyScale })) return;
   const menuText = ctx.message.text.trim();
   if (String(ctx.from.id) === String(ownerTelegramId)) {
     const grant = pendingAdminGrant.get(ctx.from.id);
