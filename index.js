@@ -4978,10 +4978,10 @@ bot.callbackQuery(
     }
     if (action === "intlresources") {
       const activePlayers = (await pool.query(
-        "SELECT telegram_id,display_name,country_id FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL ORDER BY country_id,display_name LIMIT 100",
+        "SELECT DISTINCT ON (country_id) telegram_id,country_id FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL ORDER BY country_id,telegram_id LIMIT 100",
       )).rows;
       const rows = activePlayers.map((p) => [{
-        text: "🌍 " + (country(p.country_id)?.[1] || "کشور") + " · " + (p.display_name || p.telegram_id),
+        text: "🌍 " + (country(p.country_id)?.[1] || "کشور"),
         callback_data: "intlgrantpick:" + p.telegram_id,
       }]);
       if (!rows.length) rows.push([{ text: "کشور فعالی برای اعطای منابع وجود ندارد.", callback_data: "noop" }]);
