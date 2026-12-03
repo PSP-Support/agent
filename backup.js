@@ -9,7 +9,7 @@ const VERSION = 1;
 const MAGIC = Buffer.from("SHBK1");
 const SEND_LIMIT = 49 * 1024 * 1024;
 const DOWNLOAD_LIMIT = 20 * 1024 * 1024;
-const FILE_RE = /\.json\.gz(\.enc)?$/i;
+const FILE_RE = /\.json(?:\.gz)?(?:\.enc)?$/i;
 export const maintenance = { on: false };
 
 export class BackupError extends Error {
@@ -73,7 +73,7 @@ function decrypt(buffer, passphrase) {
   }
 }
 
-export async function createBackup(pool, { passphrase } = {}) {
+export async function createBackup(pool, { passphrase, compress = true } = {}) {
   const client = await pool.connect();
   let tables;
   try {
@@ -108,7 +108,8 @@ export async function createBackup(pool, { passphrase } = {}) {
     createdAt: new Date().toISOString(),
     tables,
   };
-  let buffer = zlib.gzipSync(Buffer.from(JSON.stringify(envelope)), { level: 9 });
+  let buffer = Buffer.from(JSON.stringify(envelope));
+  if (compress) buffer = zlib.gzipSync(buffer, { level: 9 });
   const encrypted = Boolean(passphrase);
   if (encrypted) buffer = encrypt(buffer, passphrase);
   const counts = Object.fromEntries(
@@ -125,12 +126,12 @@ export async function createBackup(pool, { passphrase } = {}) {
   };
   return {
     buffer,
-    filename: `shah-backup-${stamp(new Date(envelope.createdAt))}.json.gz${encrypted ? ".enc" : ""}`,
+    filename: `shah-backup-${stamp(new Date(envelope.createdAt))}.json${compress ? ".gz" : ""}${encrypted ? ".enc" : ""}`,
     meta,
   };
 }
 
-export async function createSqlBackup(pool) {
+export async function createSqlBackup(pool, { compress = false } = {}) {
   const client = await pool.connect();
   let tables;
   let order;
@@ -198,10 +199,11 @@ export async function createSqlBackup(pool) {
     }
   }
   sql.push(...sequences, "COMMIT;", "");
-  const buffer = Buffer.from(sql.join("\n"), "utf8");
+  let buffer = Buffer.from(sql.join("\n"), "utf8");
+  if (compress) buffer = zlib.gzipSync(buffer, { level: 9 });
   return {
     buffer,
-    filename: `shah-backup-${stamp(new Date())}.sql`,
+    filename: `shah-backup-${stamp(new Date())}.sql${compress ? ".gz" : ""}`,
     meta: {
       tableCount: Object.keys(tables).length,
       totalRows: Object.values(tables).reduce((sum, item) => sum + item.count, 0),
@@ -214,13 +216,16 @@ export function decodeBackup(buffer, { passphrase } = {}) {
   let payload = buffer;
   if (payload.length >= MAGIC.length && payload.subarray(0, MAGIC.length).equals(MAGIC))
     payload = decrypt(payload, passphrase);
-  if (payload.length < 2 || payload[0] !== 0x1f || payload[1] !== 0x8b)
-    throw new BackupError("BAD_FORMAT", "این فایل بکاپ معتبر شاه شاهان نیست.");
+  if (payload.length >= 2 && payload[0] === 0x1f && payload[1] === 0x8b) {
+    try {
+      payload = zlib.gunzipSync(payload, { maxOutputLength: 512 * 1024 * 1024 });
+    } catch {
+      throw new BackupError("BAD_FILE", "فایل فشرده خراب است یا از حد مجاز بزرگ‌تر است.");
+    }
+  }
   let envelope;
   try {
-    envelope = JSON.parse(
-      zlib.gunzipSync(payload, { maxOutputLength: 512 * 1024 * 1024 }).toString("utf8"),
-    );
+    envelope = JSON.parse(payload.toString("utf8"));
   } catch {
     throw new BackupError("BAD_FILE", "فایل بکاپ خراب است یا از حد مجاز بزرگ‌تر است.");
   }
@@ -393,7 +398,7 @@ function saveLocal(dir, keep, filename, buffer, log = console) {
     fs.renameSync(temporary, target);
     const files = fs
       .readdirSync(dir)
-      .filter((name) => /^shah-backup-.*\.json\.gz(\.enc)?$/.test(name))
+      .filter((name) => /^shah-backup-.*\.json(?:\.gz)?(?:\.enc)?$/i.test(name))
       .sort();
     for (const name of files.slice(0, Math.max(0, files.length - keep)))
       fs.unlinkSync(path.join(dir, name));
@@ -413,7 +418,7 @@ function saveSqlLocal(dir, keep, filename, buffer, log = console) {
     fs.renameSync(temporary, target);
     const files = fs
       .readdirSync(dir)
-      .filter((name) => /^shah-backup-.*\.sql$/i.test(name))
+      .filter((name) => /^shah-backup-.*\.sql(?:\.gz)?$/i.test(name))
       .sort();
     for (const name of files.slice(0, Math.max(0, files.length - keep)))
       fs.unlinkSync(path.join(dir, name));
@@ -572,13 +577,57 @@ export function registerBackupFeatures(bot, opts) {
   bot.callbackQuery("backup:menu", async (ctx, next) => {
     if (!isAdmin(ctx)) return next();
     await ctx.answerCallbackQuery();
-    await ctx.reply("💾 <b>مرکز پشتیبان‌گیری شاه شاهان</b>\nنوع فایل موردنظر را انتخاب کن:", {
+    await ctx.reply("💾 <b>مرکز پشتیبان‌گیری شاه شاهان</b>\nیکی از قالب‌های قابل دریافت را انتخاب کن:", {
       parse_mode: "HTML",
       reply_markup: new InlineKeyboard()
-        .text("🧾 خروجی SQL (.sql)", "backup:sql")
+        .text("🧾 SQL استاندارد (.sql)", "backup:format:sql")
         .row()
-        .text("📦 بکاپ کامل فشرده (.json.gz)", "backup:manual"),
+        .text("🗜 SQL فشرده (.sql.gz)", "backup:format:sql.gz")
+        .row()
+        .text("📄 JSON خام (.json)", "backup:format:json")
+        .row()
+        .text("📦 JSON فشرده (.json.gz)", "backup:format:json.gz"),
     });
+  });
+
+  bot.callbackQuery(/^backup:format:(json|json\\.gz|sql|sql\\.gz)$/, async (ctx, next) => {
+    if (!isAdmin(ctx)) return next();
+    const format = ctx.match[1];
+    const isSql = format.startsWith("sql");
+    const compressed = format.endsWith(".gz");
+    await ctx.answerCallbackQuery({ text: "در حال ساخت فایل بکاپ…" });
+    try {
+      await ctx.reply("⏳ در حال تهیه فایل " + format + " …");
+      const result = isSql
+        ? await createSqlBackup(pool, { compress: compressed })
+        : await createBackup(pool, { passphrase: null, compress: compressed });
+      const localSaved = dir
+        ? (isSql ? saveSqlLocal(dir, keep, result.filename, result.buffer, log) : saveLocal(dir, keep, result.filename, result.buffer, log))
+        : false;
+      let sent = false;
+      if (result.buffer.length <= SEND_LIMIT) {
+        const description = isSql
+          ? `🧾 بکاپ SQL
+⚠️ برای PostgreSQL؛ دیتابیس مقصد باید با migrationهای همین نسخه آماده باشد.`
+          : `📄 بکاپ کامل JSON
+🔄 قابل بازیابی از بخش بازیابی بکاپ ربات.`;
+        await bot.api.sendDocument(ctx.chat.id, new InputFile(result.buffer, result.filename), {
+          caption: `${description}
+👥 بازیکنان: ${result.meta.players} · جدول‌ها: ${result.meta.tableCount} · ردیف‌ها: ${result.meta.totalRows}
+📦 حجم: ${formatBytes(result.buffer.length)}`,
+        });
+        sent = true;
+      }
+      await ctx.reply(
+        (sent || localSaved ? "✅ فایل بکاپ آماده شد." : "⚠️ فایل ساخته شد اما ارسال/ذخیره نشد.") +
+          (sent ? "\\n📨 ارسال تلگرام: موفق" : "\\n📨 ارسال تلگرام: انجام نشد (محدودیت حجم)") +
+          (localSaved ? "\\n💽 ذخیره محلی: موفق" : "\\n💽 ذخیره محلی: انجام نشد") +
+          (dir ? "\\n📁 مسیر: " + dir : "\\n⚠️ برای نگهداری روی هاست، BACKUP_DIR را به Volume/فضای پایدار متصل کن.")
+      );
+    } catch (error) {
+      log.error("Backup format generation failed:", error);
+      await ctx.reply("❌ ساخت بکاپ ناموفق بود: " + String(error.message).slice(0, 300));
+    }
   });
 
   bot.callbackQuery("backup:sql", async (ctx, next) => {
