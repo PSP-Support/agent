@@ -4977,11 +4977,19 @@ bot.callbackQuery(
       return;
     }
     if (action === "intlresources") {
-      pendingAdminGrant.set(ctx.from.id, { step: "player" });
-      await ctx.reply(
-        "📦 اعطای منابع از سازمان بین‌الملل\n\nشناسه عددی تلگرام بازیکنی را که کشورش تأیید شده ارسال کنید.",
-        { reply_markup: K([[{ text: "❌ لغو عملیات", callback_data: "intlgrantcancel" }]]) },
-      );
+      const activePlayers = (await pool.query(
+        "SELECT telegram_id,display_name,country_id FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL ORDER BY country_id,display_name LIMIT 100",
+      )).rows;
+      const rows = activePlayers.map((p) => [{
+        text: "🌍 " + (country(p.country_id)?.[1] || "کشور") + " · " + (p.display_name || p.telegram_id),
+        callback_data: "intlgrantpick:" + p.telegram_id,
+      }]);
+      if (!rows.length) rows.push([{ text: "کشور فعالی برای اعطای منابع وجود ندارد.", callback_data: "noop" }]);
+      rows.push([{ text: "❌ لغو عملیات", callback_data: "intlgrantcancel" }]);
+      await ctx.reply("📦 <b>اعطای منابع از سازمان بین‌الملل</b>\\nابتدا کشور موردنظر را انتخاب کنید:", {
+        parse_mode: "HTML",
+        reply_markup: K(rows),
+      });
       return;
     }
     if (action === "intlblock") {
@@ -5038,6 +5046,36 @@ const adminGrantResources = {
     divisor: 1 / 1000000,
   },
 };
+bot.callbackQuery(/^intlgrantpick:(\\d+)$/, async (ctx) => {
+  if (!(await intlAdminOnly(ctx))) return;
+  const id = ctx.match[1];
+  const p = (await pool.query(
+    "SELECT telegram_id,display_name,country_id FROM game_players WHERE telegram_id=$1 AND approved=TRUE AND country_id IS NOT NULL",
+    [id],
+  )).rows[0];
+  if (!p) {
+    await ctx.answerCallbackQuery({ text: "این کشور دیگر فعال نیست؛ فهرست را دوباره باز کنید.", show_alert: true });
+    return;
+  }
+  await ctx.answerCallbackQuery();
+  pendingAdminGrant.set(ctx.from.id, {
+    step: "resource", targetId: String(p.telegram_id),
+    targetName: p.display_name || String(p.telegram_id), countryId: p.country_id,
+  });
+  await ctx.reply(
+    "📦 کشور انتخاب‌شده: " + (country(p.country_id)?.[1] || "کشور") +
+    "\\n👤 بازیکن: " + (p.display_name || p.telegram_id) +
+    "\\nنوع منبع موردنظر را انتخاب کنید:",
+    { reply_markup: K([
+      [{ text: "🌾 غله", callback_data: "intlgrantresource:grain" }, { text: "🪨 زغال‌سنگ", callback_data: "intlgrantresource:coal" }],
+      [{ text: "⛓️ آهن", callback_data: "intlgrantresource:iron" }, { text: "🧵 پارچه", callback_data: "intlgrantresource:cloth" }],
+      [{ text: "🛢️ نفت", callback_data: "intlgrantresource:oil_stock" }, { text: "🥇 طلا", callback_data: "intlgrantresource:gold_stock" }],
+      [{ text: "⚡ برق", callback_data: "intlgrantresource:electricity_stock" }, { text: "⛽ سوخت", callback_data: "intlgrantresource:fuel_stock" }],
+      [{ text: "💵 خزانه (میلیون دلار)", callback_data: "intlgrantresource:cash" }],
+      [{ text: "❌ لغو عملیات", callback_data: "intlgrantcancel" }],
+    ]) },
+  );
+});
 bot.callbackQuery(
   /^intlgrantresource:(grain|coal|iron|cloth|oil_stock|gold_stock|electricity_stock|fuel_stock|cash)$/,
   async (ctx) => {
@@ -5085,7 +5123,7 @@ bot.callbackQuery(/^intlgrantconfirm$/, async (ctx) => {
       item.column +
       "=COALESCE(" +
       item.column +
-      ",0)+$1 WHERE telegram_id=$2 AND approved=TRUE RETURNING " +
+      ",0)+$1 WHERE telegram_id=$2 AND approved=TRUE AND country_id IS NOT NULL RETURNING " +
       item.column +
       " AS balance",
     [storedAmount, grant.targetId],
