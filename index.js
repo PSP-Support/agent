@@ -5046,7 +5046,7 @@ const adminGrantResources = {
     divisor: 1 / 1000000,
   },
 };
-bot.callbackQuery(/^intlgrantpick:(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^intlgrantpick:(\d+)$/, async (ctx) => {
   if (!(await intlAdminOnly(ctx))) return;
   const id = ctx.match[1];
   const p = (await pool.query(
