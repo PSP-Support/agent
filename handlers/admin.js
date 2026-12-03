@@ -163,13 +163,14 @@ bot.callbackQuery(/^intlresources$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   const r = await pool.query(
-    "SELECT telegram_id,display_name FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL ORDER BY display_name LIMIT 25",
+    "SELECT telegram_id,display_name,country_id FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL ORDER BY country_id LIMIT 100",
   );
   const rows = r.rows.map((x) => [
-    { text: x.display_name + " · " + x.telegram_id, callback_data: "intlgrant:" + x.telegram_id },
+    { text: "🌍 " + (country(x.country_id)?.[1] || "کشور") + " · " + x.display_name, callback_data: "intlgrant:" + x.telegram_id },
   ]);
+  if (!rows.length) rows.push([{ text: "کشور فعالی ثبت نشده است", callback_data: "noop" }]);
   rows.push([{ text: "↩️ سازمان بین‌الملل", callback_data: "intlhome" }]);
-  await edit(ctx, "<b>📦 افزودن منابع به کشور</b>\nبازیکن را انتخاب کنید:", K(rows));
+  await edit(ctx, "<b>📦 انتخاب کشور برای اعطای منابع</b>\nابتدا کشور را انتخاب کنید:", K(rows));
 });
 bot.callbackQuery(/^intlgrant:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
@@ -177,7 +178,7 @@ bot.callbackQuery(/^intlgrant:(\d+)$/, async (ctx) => {
   const id = ctx.match[1];
   await edit(
     ctx,
-    "<b>📦 بسته‌ی منابع</b>\nبازیکن: " + id + "\nمقدار بسته‌ی حمایتی را انتخاب کنید.",
+    "<b>📦 بسته‌ی منابع</b>\nکشور: " + (country((await get(id))?.country_id)?.[1] || "کشور") + "\nبازیکن: " + ((await get(id))?.display_name || id) + "\nمقدار بسته‌ی حمایتی را انتخاب کنید.",
     K([
       [
         { text: "🌾 غله +10,000", callback_data: "intlresource:" + id + ":grain:10000" },
