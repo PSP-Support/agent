@@ -5182,7 +5182,7 @@ bot.callbackQuery(/^intlremove_confirm:(\\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const id = ctx.match[1];
   if (String(id) === String(ownerTelegramId)) {
-    await ctx.answerCallbackQuery({ text: "حساب مدیر قابل سلب نیست.", show_alert: true });
+    await ctx.editMessageText("⛔ حساب مدیر قابل سلب نیست.");
     return;
   }
   const result = await pool.query(
