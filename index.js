@@ -5131,6 +5131,49 @@ bot.callbackQuery(/^intlgrantcancel$/, async (ctx) => {
   await ctx.answerCallbackQuery({ text: "عملیات اعطای منابع لغو شد." });
   await ctx.reply("عملیات اعطای منابع لغو شد.", { reply_markup: adminReply() });
 });
+// Compatibility aliases for buttons sent by older admin-menu versions.
+bot.callbackQuery(/^intlremove:country:([A-Za-z0-9_-]+)$/, async (ctx) => {
+  if (!(await intlAdminOnly(ctx))) return;
+  await ctx.answerCallbackQuery();
+  const countryId = ctx.match[1];
+  const player = (
+    await pool.query(
+      "SELECT telegram_id,display_name,country_id FROM game_players WHERE approved=TRUE AND country_id=$1 ORDER BY display_name LIMIT 1",
+      [countryId],
+    )
+  ).rows[0];
+  if (!player) {
+    await ctx.reply("این کشور دیگر بازیکن فعالی ندارد.");
+    return;
+  }
+  await ctx.reply(
+    "🚫 <b>تأیید سلب کشور</b>\n\n🌍 کشور: " +
+      (country(player.country_id)?.[1] || player.country_id) +
+      "\n👤 نام بازیکن: " + (player.display_name || "بدون نام") +
+      "\n🆔 آیدی تلگرام: " + player.telegram_id,
+    {
+      parse_mode: "HTML",
+      reply_markup: K([
+        [{ text: "↩️ بازگشت به فهرست کشورها", callback_data: "intlremove_back" }],
+        [{ text: "🚫 تأیید سلب کشور", callback_data: "intlremove_confirm:" + player.telegram_id }],
+      ]),
+    },
+  );
+});
+bot.callbackQuery(/^intlremove:confirm:(\\d+)$/, async (ctx) => {
+  if (!(await intlAdminOnly(ctx))) return;
+  await ctx.answerCallbackQuery();
+  const id = ctx.match[1];
+  const result = await pool.query(
+    "UPDATE game_players SET approved=FALSE,country_id=NULL,selected_country_id=NULL WHERE telegram_id=$1 AND approved=TRUE RETURNING display_name",
+    [id],
+  );
+  if (!result.rowCount) {
+    await ctx.reply("این بازیکن دیگر کشور فعالی ندارد.");
+    return;
+  }
+  await ctx.reply("✅ کشور از " + (result.rows[0].display_name || id) + " سلب شد.");
+});
 bot.callbackQuery(/^intlremove_country:([A-Za-z0-9_-]+)$/, async (ctx) => {
   if (!(await intlAdminOnly(ctx))) return;
   await ctx.answerCallbackQuery();
