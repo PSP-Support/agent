@@ -569,6 +569,18 @@ export function registerBackupFeatures(bot, opts) {
     }
   });
 
+  bot.callbackQuery("backup:menu", async (ctx, next) => {
+    if (!isAdmin(ctx)) return next();
+    await ctx.answerCallbackQuery();
+    await ctx.reply("💾 <b>مرکز پشتیبان‌گیری شاه شاهان</b>\nنوع فایل موردنظر را انتخاب کن:", {
+      parse_mode: "HTML",
+      reply_markup: new InlineKeyboard()
+        .text("🧾 خروجی SQL (.sql)", "backup:sql")
+        .row()
+        .text("📦 بکاپ کامل فشرده (.json.gz)", "backup:manual"),
+    });
+  });
+
   bot.callbackQuery("backup:sql", async (ctx, next) => {
     if (!isAdmin(ctx)) return next();
     await ctx.answerCallbackQuery({ text: "در حال تهیه خروجی SQL…" });
