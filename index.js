@@ -5155,7 +5155,7 @@ async function showAdminPanel(ctx) {
       [{ text: "🔍 بازرسی کشورها", callback_data: "intlplayers" }],
       [{ text: "💳 وام‌دهی", callback_data: "intlloans" }],
       [{ text: "📦 افزودن منابع", callback_data: "intlresources" }],
-      [{ text: "🚫 سلب کشور از بازیکن", callback_data: "intlremove" }],
+      [{ text: "🚫 سلب کشور از بازیکن", callback_data: "intlrevoke:list" }],
       [{ text: "⛔ مسدودسازی بازیکن", callback_data: "intlblock" }],
       [{ text: "💾 پشتیبان‌گیری و خروجی‌ها", callback_data: "backup:menu" }],
     ]),
