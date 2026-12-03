@@ -125,7 +125,8 @@ bot.use(async (ctx, next) => {
           return;
         }
       }
-    }  } catch (e) {
+    }
+  } catch (e) {
     console.error("Access control:", e);
   }
   return next();
