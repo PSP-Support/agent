@@ -5763,35 +5763,7 @@ bot.callbackQuery("noop", async (ctx) => {
     text: "این فهرست در حال حاضر موردی ندارد.",
   });
 });
-bot.on("callback_query:data", async (ctx) => {
-  const callbackData = String(ctx.callbackQuery?.data || "");
-  console.warn("Unhandled callback_query:data", {
-    userId: ctx.from?.id,
-    callbackData,
-  });
-  try {
-    await ctx.answerCallbackQuery({
-      text:
-        String(ctx.from.id) === ownerTelegramId
-          ? "این دکمه به بخش مدیریتی متصل نیست یا متعلق به منوی قدیمی است."
-          : "این دکمه در نسخه فعلی بازی فعال نیست.",
-      show_alert: true,
-    });
-  } catch {}
-  const p = await get(ctx.from.id);
-  if (String(ctx.from.id) === ownerTelegramId) {
-    return;
-  }
-  if (p?.approved) {
-    await ctx.reply("🔄 دکمه‌ی قبلی به نسخه‌ی فعلی بازی هدایت شد.", {
-      reply_markup: nationReply(),
-    });
-    await say(ctx, "🏛️ دربار و کشور — منوی فعلی", nation());
-  } else {
-    await ctx.reply("🔄 منوی فعلی بازی باز شد.", { reply_markup: mainReply() });
-    await say(ctx, "منوی اصلی شاه شاهان", main());
-  }
-});
+
 let settlementLoopRunning = false;
 setInterval(async () => {
   if (maintenance.on || settlementLoopRunning) return;
@@ -5925,6 +5897,37 @@ registerAdminHandlers({
   money,
   fmt,
   getEconomyScale: () => economyScale,
+});
+
+// Register the catch-all only after every feature handler so it cannot swallow valid callbacks.
+bot.on("callback_query:data", async (ctx) => {
+  const callbackData = String(ctx.callbackQuery?.data || "");
+  console.warn("Unhandled callback_query:data", {
+    userId: ctx.from?.id,
+    callbackData,
+  });
+  try {
+    await ctx.answerCallbackQuery({
+      text:
+        String(ctx.from.id) === ownerTelegramId
+          ? "این دکمه به بخش مدیریتی متصل نیست یا متعلق به منوی قدیمی است."
+          : "این دکمه در نسخه فعلی بازی فعال نیست.",
+      show_alert: true,
+    });
+  } catch {}
+  const p = await get(ctx.from.id);
+  if (String(ctx.from.id) === ownerTelegramId) {
+    return;
+  }
+  if (p?.approved) {
+    await ctx.reply("🔄 دکمه‌ی قبلی به نسخه‌ی فعلی بازی هدایت شد.", {
+      reply_markup: nationReply(),
+    });
+    await say(ctx, "🏛️ دربار و کشور — منوی فعلی", nation());
+  } else {
+    await ctx.reply("🔄 منوی فعلی بازی باز شد.", { reply_markup: mainReply() });
+    await say(ctx, "منوی اصلی شاه شاهان", main());
+  }
 });
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
