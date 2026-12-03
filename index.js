@@ -4865,7 +4865,7 @@ const intlAdminOnly = async (ctx) => {
   return true;
 };
 bot.callbackQuery(
-  /^(intlrequests|intlplayers|intlloans|intlresources|intlblock)$/,
+  /^(intlrequests|intlplayers|intlresources|intlblock)$/,
   async (ctx) => {
     if (!(await intlAdminOnly(ctx))) return;
     await ctx.answerCallbackQuery();
@@ -4954,13 +4954,6 @@ bot.callbackQuery(
         chunk += entry + "\n\n";
       }
       if (chunk.trim()) await ctx.reply(chunk, { parse_mode: "HTML", reply_markup: adminReply() });
-      return;
-    }
-    if (action === "intlloans") {
-      await ctx.reply(
-        "💳 بخش وام‌دهی هنوز در منطق بازی پیاده‌سازی نشده است؛ این دکمه اکنون به‌درستی به بخش مربوط وصل شده و خطای منوی قدیمی نمی‌دهد.",
-        { reply_markup: adminReply() },
-      );
       return;
     }
     if (action === "intlresources") {
