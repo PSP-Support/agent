@@ -1713,7 +1713,7 @@ bot.on("message:text", async (ctx) => {
     if (k === "diplomacy") {
       const incoming = (
         await pool.query(
-          "SELECT COUNT(*)::int AS n FROM game_relations WHERE other_id=$1 AND relation LIKE 'proposal_%'",
+          "SELECT COUNT(*)::int AS n FROM game_relations r JOIN game_players p ON p.telegram_id=r.player_id WHERE r.other_id=$1 AND r.relation LIKE 'proposal_%' AND p.approved=TRUE AND p.country_id IS NOT NULL",
           [ctx.from.id],
         )
       ).rows[0].n;
@@ -2582,7 +2582,7 @@ bot.callbackQuery(
     if (s === "diplomacy") {
       const incoming = (
         await pool.query(
-          "SELECT COUNT(*)::int AS n FROM game_relations WHERE other_id=$1 AND relation LIKE 'proposal_%'",
+          "SELECT COUNT(*)::int AS n FROM game_relations r JOIN game_players p ON p.telegram_id=r.player_id WHERE r.other_id=$1 AND r.relation LIKE 'proposal_%' AND p.approved=TRUE AND p.country_id IS NOT NULL",
           [ctx.from.id],
         )
       ).rows[0].n;
@@ -3781,7 +3781,7 @@ bot.callbackQuery(/^tc:view:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const x = (
     await pool.query(
-      "SELECT c.*,p.country_id,p.display_name FROM game_trade_contracts c JOIN game_players p ON p.telegram_id=c.proposer_id WHERE c.id=$1 AND c.recipient_id=$2 AND c.status='pending'",
+      "SELECT c.*,p.country_id,p.display_name FROM game_trade_contracts c JOIN game_players p ON p.telegram_id=c.proposer_id WHERE c.id=$1 AND c.recipient_id=$2 AND c.status='pending' AND p.approved=TRUE AND p.country_id IS NOT NULL",
       [Number(ctx.match[1]), ctx.from.id],
     )
   ).rows[0];
