@@ -176,9 +176,11 @@ bot.callbackQuery(/^intlgrant:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   const id = ctx.match[1];
+  const player = await get(id);
+  if (!player?.approved || !player.country_id) return say(ctx, "این بازیکن دیگر کشور فعالی ندارد. فهرست را دوباره باز کنید.");
   await edit(
     ctx,
-    "<b>📦 بسته‌ی منابع</b>\nکشور: " + (country((await get(id))?.country_id)?.[1] || "کشور") + "\nبازیکن: " + ((await get(id))?.display_name || id) + "\nمقدار بسته‌ی حمایتی را انتخاب کنید.",
+    "<b>📦 بسته‌ی منابع</b>\nکشور: " + (country(player.country_id)?.[1] || "کشور") + "\nبازیکن: " + player.display_name + "\nمقدار بسته‌ی حمایتی را انتخاب کنید.",
     K([
       [
         { text: "🌾 غله +10,000", callback_data: "intlresource:" + id + ":grain:10000" },
@@ -205,10 +207,11 @@ bot.callbackQuery(
       col = ctx.match[2],
       amount = Number(ctx.match[3]);
     if (!["grain", "coal", "iron", "cloth", "oil_stock", "electricity_stock"].includes(col)) return;
-    await pool.query(
-      "UPDATE game_players SET " + col + "=COALESCE(" + col + ",0)+$2 WHERE telegram_id=$1",
+    const granted = await pool.query(
+      "UPDATE game_players SET " + col + "=COALESCE(" + col + ",0)+$2 WHERE telegram_id=$1 AND approved=TRUE AND country_id IS NOT NULL",
       [id, amount],
     );
+    if (!granted.rowCount) return say(ctx, "این کشور دیگر فعال نیست؛ منبعی اضافه نشد.");
     await pool.query(
       "INSERT INTO game_international_audit(admin_id,target_id,action,details) VALUES($1,$2,'resource_grant',$3)",
       [ctx.from.id, id, col + " +" + amount],
