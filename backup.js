@@ -590,7 +590,7 @@ export function registerBackupFeatures(bot, opts) {
     });
   });
 
-  bot.callbackQuery(/^backup:format:(json|json\\.gz|sql|sql\\.gz)$/, async (ctx, next) => {
+  bot.callbackQuery(/^backup:format:(json|json\.gz|sql|sql\.gz)$/, async (ctx, next) => {
     if (!isAdmin(ctx)) return next();
     const format = ctx.match[1];
     const isSql = format.startsWith("sql");
@@ -600,7 +600,7 @@ export function registerBackupFeatures(bot, opts) {
       await ctx.reply("⏳ در حال تهیه فایل " + format + " …");
       const result = isSql
         ? await createSqlBackup(pool, { compress: compressed })
-        : await createBackup(pool, { passphrase: null, compress: compressed });
+        : await createBackup(pool, { passphrase, compress: compressed });
       const localSaved = dir
         ? (isSql ? saveSqlLocal(dir, keep, result.filename, result.buffer, log) : saveLocal(dir, keep, result.filename, result.buffer, log))
         : false;
@@ -620,9 +620,9 @@ export function registerBackupFeatures(bot, opts) {
       }
       await ctx.reply(
         (sent || localSaved ? "✅ فایل بکاپ آماده شد." : "⚠️ فایل ساخته شد اما ارسال/ذخیره نشد.") +
-          (sent ? "\\n📨 ارسال تلگرام: موفق" : "\\n📨 ارسال تلگرام: انجام نشد (محدودیت حجم)") +
-          (localSaved ? "\\n💽 ذخیره محلی: موفق" : "\\n💽 ذخیره محلی: انجام نشد") +
-          (dir ? "\\n📁 مسیر: " + dir : "\\n⚠️ برای نگهداری روی هاست، BACKUP_DIR را به Volume/فضای پایدار متصل کن.")
+          (sent ? "\n📨 ارسال تلگرام: موفق" : "\n📨 ارسال تلگرام: انجام نشد (محدودیت حجم)") +
+          (localSaved ? "\n💽 ذخیره محلی: موفق" : "\n💽 ذخیره محلی: انجام نشد") +
+          (dir ? "\n📁 مسیر: " + dir : "\n⚠️ برای نگهداری روی هاست، BACKUP_DIR را به Volume/فضای پایدار متصل کن.")
       );
     } catch (error) {
       log.error("Backup format generation failed:", error);
