@@ -1,3 +1,15 @@
+export const pendingLoanInputs = new Map();
+export async function handleLoanAdminText(ctx, { ownerTelegramId, money, getEconomyScale = () => 1 }) {
+ if (String(ctx.from?.id)!==String(ownerTelegramId)) return false;
+ const d=pendingLoanInputs.get(ctx.from.id); if(!d) return false;
+ const raw=String(ctx.message?.text||'').trim().replace(/[٬,\s]/g,''); const n=Number(raw);
+ if(!Number.isFinite(n)||n<0){await ctx.reply('عدد معتبر و غیرمنفی وارد کنید.');return true;}
+ if(d.step==='amount'){if(n<=0||n>1e9){await ctx.reply('مبلغ باید بیشتر از صفر باشد.');return true;}d.amount=Math.round(n*1e6*getEconomyScale());d.step='interest';await ctx.reply('درصد سود را وارد کنید (۰ تا ۱۰۰۰).');return true;}
+ if(d.step==='interest'){if(n>1000){await ctx.reply('حداکثر سود ۱۰۰۰ درصد است.');return true;}d.interestPct=n;d.step='days';await ctx.reply('مهلت بازپرداخت را به روز وارد کنید (۱ تا ۳۶۵۰).');return true;}
+ if(d.step==='days'){if(!Number.isInteger(n)||n<1||n>3650){await ctx.reply('مهلت باید بین ۱ تا ۳۶۵۰ روز باشد.');return true;}d.days=n;d.step='confirm';await ctx.reply('🔎 تأیید وام\n👤 '+d.playerName+' · '+d.playerId+'\n💵 اصل: '+money(d.amount)+'\n📈 سود: '+d.interestPct+'٪\n💰 بازپرداخت: '+money(Math.round(d.amount*(1+d.interestPct/100)))+'\n📅 مهلت: '+d.days+' روز',{reply_markup:{inline_keyboard:[[{text:'✅ ثبت وام',callback_data:'loan:admin:confirm'}],[{text:'❌ لغو',callback_data:'loan:admin:cancel'}]]}});return true;}
+ await ctx.reply('از دکمه‌های پیام تأیید استفاده کنید.');return true;
+}
+
 export function registerAdminHandlers({
   bot,
   pool,
@@ -132,88 +144,19 @@ bot.callbackQuery(/^intlplayer:(\d+)$/, async (ctx) => {
       (p.bot_blocked ? "بله" : "خیر") +
       "\n\nعملیات مدیریتی مستقل:",
     K([
-      [
-        { text: "💳 وام $100,000,000", callback_data: "intlloan:" + id + ":100000" },
-        { text: "💳 وام $500,000,000", callback_data: "intlloan:" + id + ":500000" },
-      ],
-      [{ text: "📦 بسته منابع", callback_data: "intlgrant:" + id }],
-      [{ text: "🚫 سلب کشور", callback_data: "intlremove:" + id }],
-      [
-        {
-          text: p.bot_blocked ? "🔓 رفع مسدودی" : "⛔ مسدودسازی ربات",
-          callback_data: "intlblock:" + id,
-        },
-      ],
+      [{ text: "💳 ثبت وام با مبلغ دلخواه", callback_data: "loan:admin:new:" + id }],
+
       [{ text: "↩️ فهرست", callback_data: "intlplayers" }],
     ]),
   );
 });
-bot.callbackQuery(/^intlloans$/, async (ctx) => {
-  await ctx.answerCallbackQuery();
-  if (!(await internationalAllowed(ctx))) return;
-  const r = await pool.query(
-    "SELECT p.telegram_id,p.display_name,COALESCE(SUM(l.amount),0) AS total FROM game_players p LEFT JOIN game_international_loans l ON l.player_id=p.telegram_id GROUP BY p.telegram_id,p.display_name ORDER BY p.display_name LIMIT 20",
-  );
-  const rows = r.rows.map((x) => [
-    {
-      text: x.display_name + " · وام ثبت‌شده " + money(x.total),
-      callback_data: "intlplayer:" + x.telegram_id,
-    },
-  ]);
-  rows.push([{ text: "↩️ سازمان بین‌الملل", callback_data: "intlhome" }]);
-  await edit(
-    ctx,
-    "<b>💳 دفتر وام‌های سازمان بین‌الملل</b>\nانتخاب بازیکن برای ثبت وام جدید:",
-    K(rows),
-  );
-});
-bot.callbackQuery(/^intlloan:(\d+):(\d+)$/, async (ctx) => {
-  await ctx.answerCallbackQuery();
-  if (!(await internationalAllowed(ctx))) return;
-  const id = ctx.match[1],
-    amount = Number(ctx.match[2]) * getEconomyScale(),
-    client = await pool.connect();
-  try {
-    await client.query("BEGIN");
-    const p = (
-      await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1 FOR UPDATE", [id])
-    ).rows[0];
-    if (!p) {
-      await client.query("ROLLBACK");
-      await say(ctx, "بازیکن پیدا نشد.");
-      return;
-    }
-    await client.query("UPDATE game_players SET treasury=treasury+$2 WHERE telegram_id=$1", [
-      id,
-      amount,
-    ]);
-    await client.query(
-      "INSERT INTO game_international_loans(player_id,admin_id,amount,reason) VALUES($1,$2,$3,'وام سازمان بین‌الملل')",
-      [id, ctx.from.id, amount],
-    );
-    await client.query(
-      "INSERT INTO game_international_audit(admin_id,target_id,action,details) VALUES($1,$2,'loan',$3)",
-      [ctx.from.id, id, String(amount)],
-    );
-    await client.query(
-      "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",
-      [id, "وام سازمان بین‌الملل", amount, Number(p.treasury) + amount],
-    );
-    await client.query("COMMIT");
-    await say(ctx, "✅ وام " + money(amount) + " ثبت و به خزانه‌ی بازیکن افزوده شد.");
-    try {
-      await bot.api.sendMessage(
-        id,
-        "🌐 سازمان بین‌الملل وام " + money(amount) + " به خزانه‌ی کشور شما افزود.",
-      );
-    } catch {}
-  } catch (e) {
-    await client.query("ROLLBACK");
-    throw e;
-  } finally {
-    client.release();
-  }
-});
+bot.callbackQuery(/^intlloans$/, async(ctx)=>{await ctx.answerCallbackQuery();if(!(await internationalAllowed(ctx)))return;const r=await pool.query("SELECT p.telegram_id,p.display_name,COALESCE(SUM(CASE WHEN l.status='active' AND l.forgiven_at IS NULL THEN GREATEST(0,l.amount+ROUND(l.amount*l.interest_pct/100)::BIGINT-l.paid_amount) ELSE 0 END),0) outstanding FROM game_players p LEFT JOIN game_international_loans l ON l.player_id=p.telegram_id GROUP BY p.telegram_id,p.display_name ORDER BY p.display_name LIMIT 30");const rows=r.rows.map(x=>[{text:x.display_name+" · مانده "+money(x.outstanding),callback_data:"intlplayer:"+x.telegram_id}]);if(!rows.length)rows.push([{text:"بازیکنی ثبت نشده",callback_data:"noop"}]);rows.push([{text:"↩️ سازمان بین‌الملل",callback_data:"intlhome"}]);await edit(ctx,"<b>💳 دفتر وام‌ها</b>\nبازیکن را انتخاب کنید:",K(rows));});
+bot.callbackQuery(/^loan:admin:new:(\d+)$/,async(ctx)=>{await ctx.answerCallbackQuery();if(!(await internationalAllowed(ctx)))return;const id=ctx.match[1],p=await get(id);if(!p)return say(ctx,"بازیکن یافت نشد.");pendingLoanInputs.set(ctx.from.id,{step:"amount",playerId:id,playerName:p.display_name});await say(ctx,"💳 مبلغ وام را به میلیون دلار وارد کنید؛ مثلاً ۷۵ یعنی ۷۵ میلیون دلار.");});
+bot.callbackQuery(/^loan:admin:confirm$/,async(ctx)=>{await ctx.answerCallbackQuery();if(!(await internationalAllowed(ctx)))return;const d=pendingLoanInputs.get(ctx.from.id);if(!d||d.step!=="confirm")return say(ctx,"پیش‌نویس وام منقضی شده است.");const client=await pool.connect();try{await client.query("BEGIN");const p=(await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1 FOR UPDATE",[d.playerId])).rows[0];if(!p)throw new Error("بازیکن یافت نشد");const due=new Date(Date.now()+d.days*86400000),balance=Number(p.treasury)+d.amount;const loan=(await client.query("INSERT INTO game_international_loans(player_id,admin_id,amount,reason,interest_pct,due_at,status) VALUES($1,$2,$3,'وام سازمان بین‌الملل',$4,$5,'active') RETURNING id",[d.playerId,ctx.from.id,d.amount,d.interestPct,due])).rows[0];await client.query("UPDATE game_players SET treasury=$2 WHERE telegram_id=$1",[d.playerId,balance]);await client.query("INSERT INTO game_international_audit(admin_id,target_id,action,details) VALUES($1,$2,'loan',$3)",[ctx.from.id,d.playerId,JSON.stringify({loanId:loan.id,amount:d.amount,interestPct:d.interestPct,days:d.days})]);await client.query("INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",[d.playerId,"وام سازمان بین‌الملل",d.amount,balance]);await client.query("COMMIT");pendingLoanInputs.delete(ctx.from.id);await say(ctx,"✅ وام ثبت شد. اصل: "+money(d.amount)+" · سود: "+d.interestPct+"٪ · بازپرداخت: "+money(Math.round(d.amount*(1+d.interestPct/100)))+" · سررسید: "+due.toLocaleDateString("fa-IR"));try{await bot.api.sendMessage(d.playerId,"🌐 وام سازمان بین‌الملل ثبت شد. مبلغ: "+money(d.amount)+"\nسود: "+d.interestPct+"٪\nبازپرداخت: "+money(Math.round(d.amount*(1+d.interestPct/100)))+"\nمهلت: "+d.days+" روز.");}catch{}}catch(e){await client.query("ROLLBACK");throw e;}finally{client.release();}});
+bot.callbackQuery(/^loan:admin:cancel$/,async(ctx)=>{await ctx.answerCallbackQuery();pendingLoanInputs.delete(ctx.from.id);await say(ctx,"ثبت وام لغو شد.");});
+bot.callbackQuery(/^loan:exempt:(\d+):(\d+)$/,async(ctx)=>{await ctx.answerCallbackQuery();if(!(await internationalAllowed(ctx)))return;const r=await pool.query("UPDATE game_international_loans SET exempt_until=NOW()+($2::TEXT||' days')::INTERVAL,updated_at=NOW() WHERE id=$1 AND status='active' RETURNING player_id",[ctx.match[1],Number(ctx.match[2])]);if(!r.rowCount)return say(ctx,"وام فعال یافت نشد.");await say(ctx,"✅ مهلت معافیت موقت تمدید شد.");});
+bot.callbackQuery(/^loan:forgive:(\d+)$/,async(ctx)=>{await ctx.answerCallbackQuery();if(!(await internationalAllowed(ctx)))return;const r=await pool.query("UPDATE game_international_loans SET forgiven_at=NOW(),status='forgiven',updated_at=NOW() WHERE id=$1 AND status='active' RETURNING player_id",[ctx.match[1]]);if(!r.rowCount)return say(ctx,"وام فعال یافت نشد.");await pool.query("INSERT INTO game_international_audit(admin_id,target_id,action,details) VALUES($1,$2,'loan_forgiven',$3)",[ctx.from.id,r.rows[0].player_id,"loan_id="+ctx.match[1]]);await say(ctx,"✅ بدهی به‌طور کامل بخشوده شد.");});
+bot.callbackQuery(/^loan:repay:(\d+)$/,async(ctx)=>{await ctx.answerCallbackQuery();const id=ctx.match[1],client=await pool.connect();try{await client.query("BEGIN");const l=(await client.query("SELECT * FROM game_international_loans WHERE id=$1 AND player_id=$2 AND status='active' AND forgiven_at IS NULL FOR UPDATE",[id,ctx.from.id])).rows[0];if(!l){await client.query("ROLLBACK");return say(ctx,"وام فعال پیدا نشد.");}const p=(await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1 FOR UPDATE",[ctx.from.id])).rows[0],due=Math.max(0,Math.round(Number(l.amount)*(1+Number(l.interest_pct)/100)-Number(l.paid_amount)));if(Number(p.treasury)<due){await client.query("ROLLBACK");return say(ctx,"موجودی خزانه کافی نیست. مبلغ لازم: "+money(due));}const balance=Number(p.treasury)-due;await client.query("UPDATE game_players SET treasury=$2 WHERE telegram_id=$1",[ctx.from.id,balance]);await client.query("UPDATE game_international_loans SET paid_amount=amount+ROUND(amount*interest_pct/100)::BIGINT,status='paid',updated_at=NOW() WHERE id=$1",[id]);await client.query("INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,'بازپرداخت وام سازمان بین‌الملل',$2,$3)",[ctx.from.id,-due,balance]);await client.query("COMMIT");await say(ctx,"✅ وام تسویه شد. پرداخت: "+money(due)+" · مانده خزانه: "+money(balance));}catch(e){await client.query("ROLLBACK");throw e;}finally{client.release();}});
 bot.callbackQuery(/^intlresources$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
