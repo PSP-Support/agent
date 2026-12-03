@@ -4931,7 +4931,7 @@ bot.callbackQuery(
           "SELECT p.telegram_id,p.display_name,p.country_id,p.approved, " +
             "(SELECT r.country_id FROM game_country_requests r WHERE r.telegram_id=p.telegram_id AND r.status='pending' ORDER BY r.id DESC LIMIT 1) AS pending_country_id, " +
             "EXISTS(SELECT 1 FROM game_country_requests r WHERE r.telegram_id=p.telegram_id AND r.status='pending') AS has_pending_request " +
-            "FROM game_players p ORDER BY p.approved DESC,p.display_name",
+            "FROM game_players p WHERE p.approved=TRUE AND p.country_id IS NOT NULL ORDER BY p.display_name",
         )
       ).rows;
       if (!rows.length) {
@@ -4987,7 +4987,7 @@ bot.callbackQuery(
     if (action === "intlblock") {
       const rows = (
         await pool.query(
-          "SELECT telegram_id,display_name,bot_blocked FROM game_players ORDER BY display_name LIMIT 30",
+          "SELECT telegram_id,display_name,bot_blocked FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL ORDER BY display_name LIMIT 30",
         )
       ).rows;
       if (!rows.length) {
