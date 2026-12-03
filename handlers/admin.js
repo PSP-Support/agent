@@ -71,7 +71,7 @@ bot.callbackQuery(/^intlhome$/, async (ctx) => {
       [{ text: "🔍 بازرسی", callback_data: "intlplayers" }],
       [{ text: "💳 وام", callback_data: "intlloans" }],
       [{ text: "📦 منابع", callback_data: "intlresources" }],
-      [{ text: "🚫 سلب کشور", callback_data: "intlremove" }],
+      [{ text: "🚫 سلب کشور", callback_data: "intlrevoke:list" }],
       [{ text: "⛔ مسدودسازی ربات", callback_data: "intlblock" }],
       [{ text: "💾 پشتیبان‌گیری و خروجی‌ها", callback_data: "backup:menu" }],
     ]),
@@ -276,7 +276,7 @@ bot.callbackQuery(
     } catch {}
   },
 );
-bot.callbackQuery(/^intlremove$/, async (ctx) => {
+bot.callbackQuery(/^(?:intlremove|intlrevoke:list)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   const r = await pool.query(
@@ -320,7 +320,7 @@ bot.callbackQuery(/^intlremove:country:([A-Za-z0-9_-]+)$/, async (ctx) => {
       p.telegram_id +
       "\n\nبا تأیید، فقط مالکیت کشور از این بازیکن گرفته می‌شود؛ دسترسی او به ربات مسدود نخواهد شد.",
     K([
-      [{ text: "↩️ بازگشت به فهرست کشورها", callback_data: "intlremove" }],
+      [{ text: "↩️ بازگشت به فهرست کشورها", callback_data: "intlrevoke:list" }],
       [{ text: "🚫 تأیید سلب کشور", callback_data: "intlremove:confirm:" + p.telegram_id }],
     ]),
   );
@@ -347,7 +347,7 @@ bot.callbackQuery(/^intlremove:(\d+)$/, async (ctx) => {
       p.telegram_id +
       "\n\nبا تأیید، فقط مالکیت کشور از این بازیکن گرفته می‌شود؛ دسترسی او به ربات مسدود نخواهد شد.",
     K([
-      [{ text: "↩️ بازگشت به فهرست کشورها", callback_data: "intlremove" }],
+      [{ text: "↩️ بازگشت به فهرست کشورها", callback_data: "intlrevoke:list" }],
       [{ text: "🚫 تأیید سلب کشور", callback_data: "intlremove:confirm:" + id }],
     ]),
   );
@@ -398,7 +398,7 @@ bot.callbackQuery(/^intlremove:confirm:(\d+)$/, async (ctx) => {
       player.display_name +
       " سلب شد.\nدسترسی بازیکن به ربات همچنان فعال است.",
     K([
-      [{ text: "↩️ بازگشت به فهرست کشورها", callback_data: "intlremove" }],
+      [{ text: "↩️ بازگشت به فهرست کشورها", callback_data: "intlrevoke:list" }],
       [{ text: "🌐 سازمان بین‌الملل", callback_data: "intlhome" }],
     ]),
   );
