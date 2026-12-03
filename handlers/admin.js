@@ -358,7 +358,7 @@ bot.callbackQuery(/^intlblock$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   const r = await pool.query(
-    "SELECT telegram_id,display_name,bot_blocked FROM game_players ORDER BY display_name LIMIT 25",
+    "SELECT telegram_id,display_name,bot_blocked FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL ORDER BY display_name LIMIT 25",
   );
   const rows = r.rows.map((x) => [
     {
