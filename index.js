@@ -5211,7 +5211,7 @@ async function showAdminPanel(ctx) {
       [{ text: "📦 افزودن منابع", callback_data: "intlresources" }],
       [{ text: "🚫 سلب کشور از بازیکن", callback_data: "intlremove" }],
       [{ text: "⛔ مسدودسازی بازیکن", callback_data: "intlblock" }],
-      [{ text: "💾 تهیه و ارسال بکاپ", callback_data: "backup:manual" }],
+      [{ text: "📦 بکاپ کامل (فشرده)", callback_data: "backup:manual" }],\n      [{ text: "🧾 دریافت بکاپ SQL", callback_data: "backup:sql" }],
     ]),
   });
   await ctx.reply("منوی اختصاصی سازمان بین‌الملل فعال شد.", { reply_markup: adminReply() });
