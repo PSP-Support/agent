@@ -73,7 +73,7 @@ bot.callbackQuery(/^intlhome$/, async (ctx) => {
       [{ text: "📦 منابع", callback_data: "intlresources" }],
       [{ text: "🚫 سلب کشور", callback_data: "intlremove" }],
       [{ text: "⛔ مسدودسازی ربات", callback_data: "intlblock" }],
-      [{ text: "💾 تهیه و ارسال بکاپ", callback_data: "backup:manual" }],
+      [{ text: "📦 بکاپ کامل (فشرده)", callback_data: "backup:manual" }],\n      [{ text: "🧾 دریافت بکاپ SQL", callback_data: "backup:sql" }],
     ]),
   );
 });
