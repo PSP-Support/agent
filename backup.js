@@ -569,6 +569,30 @@ export function registerBackupFeatures(bot, opts) {
     }
   });
 
+  bot.callbackQuery("backup:manual", async (ctx, next) => {
+    if (!isAdmin(ctx)) return next();
+    await ctx.answerCallbackQuery({ text: "در حال تهیه بکاپ…" });
+    try {
+      await ctx.reply("⏳ در حال ساخت و ارسال بکاپ دیتابیس…");
+      const result = await createBackup(pool, { passphrase });
+      const localSaved = dir ? saveLocal(dir, keep, result.filename, result.buffer, log) : false;
+      const sent = await sendBackup(bot, ctx.chat.id, result, " (از پنل مدیریت)");
+      if (sent || localSaved) {
+        await ctx.reply(
+          "✅ بکاپ آماده شد." +
+            (sent ? "\\n📨 ارسال به تلگرام: موفق" : "\\n📨 ارسال به تلگرام: ناموفق") +
+            (localSaved ? "\\n💽 ذخیره محلی: موفق" : "\\n💽 ذخیره محلی: انجام نشد") +
+            (dir ? "\\n📁 مسیر: " + dir : "\\n⚠️ مسیر ذخیره محلی تنظیم نشده است.")
+        );
+      } else {
+        await ctx.reply("❌ بکاپ ساخته شد اما نه به تلگرام ارسال شد و نه در فضای محلی ذخیره شد.");
+      }
+    } catch (error) {
+      log.error("Manual backup from admin menu failed:", error);
+      await ctx.reply("❌ تهیه بکاپ ناموفق بود: " + String(error.message).slice(0, 300));
+    }
+  });
+
   bot.on("message:document", async (ctx, next) => {
     const document = ctx.message.document;
     if (!isOwner(ctx) || !FILE_RE.test(document.file_name || "")) return next();
