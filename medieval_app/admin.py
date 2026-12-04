@@ -25,7 +25,7 @@ def create_app():
     app.secret_key = s.session_secret
     public_url = (os.getenv("PUBLIC_BASE_URL") or "").strip().lower()
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
-                      SESSION_COOKIE_SECURE=public_url.startswith("https://"),
+                      SESSION_COOKIE_SECURE=not public_url.startswith("http://"),
                       PERMANENT_SESSION_LIFETIME=timedelta(hours=8))
     app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
