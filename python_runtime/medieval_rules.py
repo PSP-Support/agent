@@ -7,6 +7,7 @@ player is initialized by importing this module.
 from __future__ import annotations
 
 from collections.abc import Mapping
+import json
 
 
 # Exact starter values from the reference project's asset_catalog.py.
@@ -198,10 +199,20 @@ def upgrade_building(conn, telegram_id: int, building_key: str) -> int:
         return int(row["level"] if isinstance(row, dict) else row[0])
 
 
-def apply_weekly_production(conn, telegram_id: int) -> dict[str, int]:
-    """Apply the reference game's weekly building output in one transaction."""
+def apply_weekly_production(conn, telegram_id: int, cycle_key: str) -> dict[str, int]:
+    """Apply weekly output once per player/cycle; retries are safe and idempotent."""
+    if not isinstance(cycle_key, str) or not cycle_key.strip() or len(cycle_key) > 64:
+        raise ValueError("cycle_key must be a non-empty string of at most 64 characters")
     produced: dict[str, int] = {}
     with conn.transaction():
+        claimed = conn.execute(
+            """INSERT INTO game_medieval_production_runs (telegram_id, cycle_key)
+               VALUES (%s, %s) ON CONFLICT (telegram_id, cycle_key) DO NOTHING
+               RETURNING telegram_id""",
+            (telegram_id, cycle_key),
+        ).fetchone()
+        if claimed is None:
+            return {}
         levels = conn.execute(
             """SELECT building_key, level FROM game_medieval_buildings
                WHERE telegram_id = %s AND level > 0""",
@@ -234,4 +245,9 @@ def apply_weekly_production(conn, telegram_id: int) -> dict[str, int]:
                     (telegram_id, target_key, amount),
                 )
             produced[target_key] = produced.get(target_key, 0) + amount
+        conn.execute(
+            """UPDATE game_medieval_production_runs SET produced = %s::jsonb
+               WHERE telegram_id = %s AND cycle_key = %s""",
+            (json.dumps(produced, ensure_ascii=False), telegram_id, cycle_key),
+        )
     return produced
