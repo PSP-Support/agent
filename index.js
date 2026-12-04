@@ -1609,17 +1609,17 @@ bot.on("message:text", async (ctx) => {
     pendingLetters.set(ctx.from.id, letterState);
     const preview =
       letterState.kind === "public"
-        ? "<b>پیش‌نمایش نامه سرگشاده</b>\\n\\n" +
-          "<b>خطاب:</b> سازمان بین‌الملل و همه کشورها\\n" +
+        ? "<b>پیش‌نمایش نامه سرگشاده</b>\n\n" +
+          "<b>خطاب:</b> سازمان بین‌الملل و همه کشورها\n" +
           "<b>فرستنده:</b> " +
           escapeNewsHtml(letterState.countryName) +
-          "\\n\\n<blockquote>" +
+          "\n\n<blockquote>" +
           escapeNewsHtml(text) +
           "</blockquote>"
-        : "<b>پیش‌نمایش پیام محرمانه دیپلماتیک</b>\\n\\n" +
+        : "<b>پیش‌نمایش پیام محرمانه دیپلماتیک</b>\n\n" +
           "<b>گیرنده:</b> " +
           escapeNewsHtml(letterState.targetCountry) +
-          "\\n\\n<blockquote>" +
+          "\n\n<blockquote>" +
           escapeNewsHtml(text) +
           "</blockquote>";
     await ctx.reply(preview, {
@@ -4681,12 +4681,12 @@ bot.callbackQuery(/^letter:confirm$/, async (ctx) => {
       heading: "📜 نامه سرگشاده به سازمان بین‌الملل",
       body:
         "<b>خطاب:</b> سازمان بین‌الملل و همه کشورهای جهان" +
-        "\\n<b>کشور فرستنده:</b> " +
+        "\n<b>کشور فرستنده:</b> " +
         escapeNewsHtml(state.countryName) +
-        "\\n\\n<blockquote>" +
+        "\n\n<blockquote>" +
         escapeNewsHtml(state.text) +
         "</blockquote>" +
-        "\\n<b>شناسه بازیکن:</b> <code>" +
+        "\n<b>شناسه بازیکن:</b> <code>" +
         escapeNewsHtml(ctx.from.id) +
         "</code>",
     });
@@ -4711,13 +4711,13 @@ bot.callbackQuery(/^letter:confirm$/, async (ctx) => {
     try {
       await bot.api.sendMessage(
         state.targetId,
-        "<b>♛ شاه شاهان | مکاتبه محرمانه دیپلماتیک</b>\\n━━━━━━━━━━━━━━━━━━" +
-          "\\n<b>از کشور:</b> " +
+        "<b>♛ شاه شاهان | مکاتبه محرمانه دیپلماتیک</b>\n━━━━━━━━━━━━━━━━━━" +
+          "\n<b>از کشور:</b> " +
           escapeNewsHtml(state.senderCountry) +
-          "\\n\\n<blockquote>" +
+          "\n\n<blockquote>" +
           escapeNewsHtml(state.text) +
           "</blockquote>" +
-          "\\n━━━━━━━━━━━━━━━━━━",
+          "\n━━━━━━━━━━━━━━━━━━",
         { parse_mode: "HTML" },
       );
       pendingLetters.delete(ctx.from.id);
