@@ -1641,7 +1641,7 @@ export async function executeWebAdminAction({
       if (!r.rowCount) throw new Error("سمت مدیریتی فعالی پیدا نشد.");
       await audit(client, actorId, "web_admin_role_revoked", target, { role: r.rows[0].role });
     } else if (action === "settings.maintenance") {
-      const enabled = Boolean(input.enabled);
+      const enabled = input.enabled === true || input.enabled === "true" || input.enabled === 1 || input.enabled === "1";
       if (!maintenance || typeof maintenance !== "object")
         throw new Error("وضعیت نگهداری در دسترس نیست.");
       maintenance.on = enabled;
