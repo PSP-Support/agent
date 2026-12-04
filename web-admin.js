@@ -1,7 +1,7 @@
 import crypto from "node:crypto";
 
 const MAX_BODY = 8192;
-const SESSION_SECONDS = 8 * 60 * 60;
+const SESSION_SECONDS = 2 * 60 * 60;
 const attempts = new Map();
 const json = (res, status, data, headers = {}) => {
   res.writeHead(status, {
@@ -20,14 +20,16 @@ const cookie = (req, name) =>
     ?.slice(name.length + 1) || "";
 const sign = (value, secret) =>
   crypto.createHmac("sha256", secret).update(value).digest("base64url");
-const session = (id, secret) => {
+const signedToken = (id, secret, seconds) => {
   const p = Buffer.from(
-    JSON.stringify({ id: String(id), exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS }),
+    JSON.stringify({ id: String(id), exp: Math.floor(Date.now() / 1000) + seconds }),
   ).toString("base64url");
   return p + "." + sign(p, secret);
 };
-const sessionId = (req, secret) => {
-  const [p, s] = decodeURIComponent(cookie(req, "shah_admin")).split(".");
+const session = (id, secret) => signedToken(id, secret, SESSION_SECONDS);
+const preAuth = (id, secret) => signedToken(id, secret, 5 * 60);
+const signedCookieId = (req, secret, name) => {
+  const [p, s] = decodeURIComponent(cookie(req, name)).split(".");
   if (!p || !s) return null;
   const expected = sign(p, secret),
     a = Buffer.from(s),
@@ -39,6 +41,14 @@ const sessionId = (req, secret) => {
   } catch {
     return null;
   }
+};
+const sessionId = (req, secret) => signedCookieId(req, secret, "shah_admin");
+const preAuthId = (req, secret) => signedCookieId(req, secret, "shah_pre");
+const digest = (value) => crypto.createHash("sha256").update(String(value)).digest("hex");
+const safeEqualHex = (left, right) => {
+  const a = Buffer.from(String(left || ""), "hex");
+  const b = Buffer.from(String(right || ""), "hex");
+  return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
 };
 const body = async (req) => {
   let raw = "";
@@ -54,7 +64,7 @@ const page = (
 <style>
 :root{color-scheme:dark;--bg:#071b16;--panel:#102820;--line:#29483b;--gold:#d8b45a;--muted:#9bb2a5;--text:#f2f5ef}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#173b2c,transparent 35%),var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif}.shell{min-height:100vh;display:grid;grid-template-columns:245px 1fr}.side{background:#091f19;border-left:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column;gap:22px}.brand{padding:10px;border-bottom:1px solid var(--line)}.brand b{display:block;color:var(--gold);font-size:21px;margin-bottom:8px}.brand small,.sub{color:var(--muted)}nav{display:grid;gap:8px}button{font:inherit;cursor:pointer}nav button,.logout{border:1px solid transparent;background:transparent;color:#dce7df;text-align:right;padding:13px;border-radius:12px}nav button.active,nav button:hover{background:#18392c;border-color:#41644e;color:var(--gold)}.logout{margin-top:auto;border-color:var(--line)}main{padding:30px;max-width:1450px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}h1{font-size:25px;margin:0 0 8px}.pill{border:1px solid #456b50;color:#b9d8bd;border-radius:99px;padding:8px 13px;font-size:12px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:20px 0}.card,.panel{background:linear-gradient(145deg,#132e24,#0e241d);border:1px solid var(--line);border-radius:17px;padding:19px}.card label{display:block;color:var(--muted);font-size:13px}.card strong{display:block;color:var(--gold);font-size:27px;margin-top:12px}.panel{margin-top:16px}.panel h2{font-size:17px;margin:0 0 16px}.toolbar{display:flex;gap:10px;margin-bottom:14px}input{background:#081d16;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px;min-width:220px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;padding:12px 9px;border-bottom:1px solid #294438}th{color:var(--gold)}td{color:#dce7df}.status{border-radius:99px;padding:5px 9px;background:#1d4634;color:#a8e0b8;font-size:11px}.off{background:#492b28;color:#ffc1b8}.notice{color:var(--muted);padding:22px;text-align:center}.login{min-height:100vh;display:grid;place-items:center;padding:20px}.loginbox{width:min(440px,100%);text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:38px 24px}.crown{font-size:44px;color:var(--gold)}.loginbox h1{color:var(--gold);margin:14px}.loginbox p{color:var(--muted);line-height:2}.widget{display:flex;justify-content:center;margin-top:24px}.hidden{display:none!important}@media(max-width:850px){.shell{grid-template-columns:1fr}.side{border:0;border-bottom:1px solid var(--line);padding:14px;gap:10px}nav{grid-template-columns:repeat(2,1fr)}.logout{margin:0}main{padding:17px}.cards{grid-template-columns:repeat(2,1fr)}}@media(max-width:520px){.top{align-items:flex-start;flex-direction:column;gap:12px}.card{padding:14px}.card strong{font-size:22px}.tablewrap{overflow:auto}table{min-width:620px}}
 </style></head><body>
-<div id="login" class="login"><div class="loginbox"><div class="crown">♛</div><h1>شاه شاهان</h1><p>دیوان عالی اداره امپراتوری‌ها<br>برای ورود امن با حساب تلگرام دارای دسترسی مدیریتی وارد شوید.</p><div class="widget" id="telegramWidget"><button type="button" id="retryTelegram" class="pill hidden" style="background:#168bd1;border:0;color:white;padding:12px 20px">تلاش مجدد برای بارگذاری ورود تلگرام</button></div><p id="widgetHelp" class="sub">در حال بارگذاری روش ورود امن تلگرام…</p><p id="loginmsg" class="sub"></p></div></div>
+<div id="login" class="login"><div class="loginbox"><div class="crown">♛</div><h1>شاه شاهان</h1><p>دیوان عالی اداره امپراتوری‌ها<br>ابتدا هویت تلگرام، سپس رمز پنل و کد یک‌بارمصرف را تأیید کنید.</p><div class="widget" id="telegramWidget"><button type="button" id="retryTelegram" class="pill hidden" style="background:#168bd1;border:0;color:white;padding:12px 20px">تلاش مجدد برای بارگذاری ورود تلگرام</button></div><p id="widgetHelp" class="sub">در حال بارگذاری روش ورود امن تلگرام…</p><div id="passwordStep" class="hidden"><input id="adminPassword" type="password" autocomplete="current-password" placeholder="رمز عبور پنل" style="width:100%;margin:12px 0"><button type="button" class="pill" id="verifyPassword">تأیید رمز و دریافت کد امنیتی</button><button type="button" class="pill" id="resetPassword" style="margin:10px">فراموشی / بازنشانی رمز</button></div><div id="otpStep" class="hidden"><input id="adminOtp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="کد ۶ رقمی تلگرام" style="width:100%;margin:12px 0"><button type="button" class="pill" id="verifyOtp">تأیید کد و ورود</button></div><p id="loginmsg" class="sub"></p></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><b>♛ شاه شاهان ♛</b><small>سازمان بین‌الملل · دیوان عالی</small></div><nav><button class="active" data-view="overview">◈ نمای کلی</button><button data-view="players">♟ بازیکنان و کشورها</button><button data-view="requests">▤ درخواست‌های کشور</button><button data-view="audit">▧ دفتر ثبت عملیات</button></nav><button class="logout" id="logout">خروج امن از پنل ↩</button></aside>
 <main><header class="top"><div><h1 id="heading">گزارش زنده دیوان</h1><div class="sub" id="welcome">سامانه مدیریت شاه شاهان</div></div><span class="pill">● اتصال امن · اطلاعات زنده</span></header>
 <section id="overview" class="view"><div class="cards"><div class="card"><label>بازیکنان تأییدشده</label><strong id="playersCount">—</strong></div><div class="card"><label>کشورهای فعال</label><strong id="countriesCount">—</strong></div><div class="card"><label>درخواست‌های در انتظار</label><strong id="requestsCount">—</strong></div><div class="card"><label>فصل‌های فعال</label><strong id="seasonsCount">—</strong></div></div><div class="panel"><h2>وضعیت سامانه</h2><p class="sub">آمار از پایگاه داده اصلی بازی خوانده می‌شود و سطح دسترسی در هر درخواست دوباره بررسی می‌شود.</p><div id="roleText" class="sub"></div></div></section>
@@ -66,7 +76,7 @@ const $=id=>document.getElementById(id),fmt=n=>Number(n||0).toLocaleString('fa-I
 function loadTelegramWidget(){const host=$('telegramWidget');host.querySelectorAll('script,iframe').forEach(x=>x.remove());$('retryTelegram').classList.add('hidden');$('widgetHelp').textContent='در حال دریافت دکمه رسمی ورود تلگرام…';const s=document.createElement('script');s.async=true;s.src='https://telegram.org/js/telegram-widget.js?22';s.setAttribute('data-telegram-login',${JSON.stringify(username)});s.setAttribute('data-size','large');s.setAttribute('data-userpic','false');s.setAttribute('data-request-access','write');s.setAttribute('data-onauth','onTelegramAuth(user)');s.onload=()=>{setTimeout(()=>{if(!host.querySelector('iframe')){$('widgetHelp').textContent='دکمه رسمی تلگرام بارگذاری نشد. دامنه ربات در BotFather و دسترسی به telegram.org را بررسی کنید.';$('retryTelegram').classList.remove('hidden')}else{$('widgetHelp').textContent='برای ورود، روی دکمه رسمی تلگرام که در بالا ظاهر شده کلیک کنید.'}},1200)};s.onerror=()=>{$('widgetHelp').textContent='ارتباط با تلگرام برقرار نشد. اتصال مرورگر یا مسدودکننده اسکریپت را بررسی کنید.';$('retryTelegram').classList.remove('hidden')};host.appendChild(s)}
 $('retryTelegram').addEventListener('click',loadTelegramWidget);loadTelegramWidget();
 async function api(path,opts={}){const r=await fetch('/api/admin'+path,{credentials:'same-origin',...opts,headers:{'content-type':'application/json',...(opts.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.error||'خطای ارتباط با سرور');return d}
-window.onTelegramAuth=async user=>{try{$('loginmsg').textContent='در حال بررسی هویت…';await api('/login',{method:'POST',body:JSON.stringify(user)});await boot()}catch(e){$('loginmsg').textContent=e.message}};
+let otpMode='login';window.onTelegramAuth=async user=>{try{$('loginmsg').textContent='در حال بررسی هویت تلگرام…';await api('/login',{method:'POST',body:JSON.stringify(user)});$('telegramWidget').classList.add('hidden');$('passwordStep').classList.remove('hidden');$('widgetHelp').textContent='هویت تلگرام تأیید شد. رمز پنل را وارد کنید.';$('loginmsg').textContent=''}catch(e){$('loginmsg').textContent=e.message}};$('verifyPassword').addEventListener('click',async()=>{try{await api('/password',{method:'POST',body:JSON.stringify({password:$('adminPassword').value})});otpMode='login';$('passwordStep').classList.add('hidden');$('otpStep').classList.remove('hidden');$('loginmsg').textContent='کد ۶ رقمی به تلگرام مدیر ارشد ارسال شد.'}catch(e){$('loginmsg').textContent=e.message}});$('resetPassword').addEventListener('click',async()=>{try{await api('/password/reset-request',{method:'POST',body:'{}'});otpMode='reset';$('passwordStep').classList.add('hidden');$('otpStep').classList.remove('hidden');$('verifyOtp').textContent='تأیید کد و بازنشانی رمز';$('loginmsg').textContent='کد بازنشانی به تلگرام ارسال شد.'}catch(e){$('loginmsg').textContent=e.message}});$('verifyOtp').addEventListener('click',async()=>{try{if(otpMode==='reset'){await api('/password/reset',{method:'POST',body:JSON.stringify({code:$('adminOtp').value})});$('otpStep').classList.add('hidden');$('telegramWidget').classList.remove('hidden');$('widgetHelp').textContent='رمز جدید در تلگرام ارسال شد. دوباره با رمز جدید وارد شوید.';$('verifyOtp').textContent='تأیید کد و ورود';$('adminPassword').value='';$('adminOtp').value='';otpMode='login';$('loginmsg').textContent='بازنشانی رمز موفق بود.'}else{await api('/otp',{method:'POST',body:JSON.stringify({code:$('adminOtp').value})});await boot()}}catch(e){$('loginmsg').textContent=e.message}});
 async function boot(){try{const me=await api('/me');$('login').classList.add('hidden');$('app').classList.remove('hidden');$('welcome').textContent=me.name+' · شناسه '+me.id;$('roleText').textContent='سطح دسترسی: '+me.role;await loadSummary()}catch(e){$('login').classList.remove('hidden');$('app').classList.add('hidden');$('loginmsg').textContent=e.message}}
 async function loadSummary(){const d=await api('/summary');$('playersCount').textContent=fmt(d.players);$('countriesCount').textContent=fmt(d.countries);$('requestsCount').textContent=fmt(d.requests);$('seasonsCount').textContent=fmt(d.seasons)}
 const titles={overview:'گزارش زنده دیوان',players:'بازیکنان و کشورها',requests:'درخواست‌های کشور',audit:'دفتر ثبت عملیات'};
@@ -112,12 +122,16 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
     return true;
   }
   const secure = req.headers["x-forwarded-proto"] === "https" || req.socket.encrypted;
-  const setCookie = (value, age) =>
-    "shah_admin=" +
+  const setCookie = (name, value, age) =>
+    name + "=" +
     encodeURIComponent(value) +
     "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" +
     age +
     (secure ? "; Secure" : "");
+  const clearAuthCookies = [
+    setCookie("shah_admin", "", 0),
+    setCookie("shah_pre", "", 0),
+  ];
   if (pathname === "/api/admin/login" && req.method === "POST") {
     const ip = String(
         req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown",
@@ -150,23 +164,21 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
         b = Buffer.from(expected, "hex");
       if (a.length !== b.length || !crypto.timingSafeEqual(a, b))
         throw new Error("امضای ورود تلگرام معتبر نیست.");
-      const id = String(auth.id),
-        allowed =
-          id === String(ownerTelegramId) ||
-          (
-            await pool.query(
-              "SELECT 1 FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",
-              [id],
-            )
-          ).rowCount > 0;
-      if (!allowed) throw new Error("این حساب تلگرام دسترسی مدیریتی ندارد.");
+      const id = String(auth.id);
+      if (id !== String(ownerTelegramId))
+        throw new Error("ورود پنل وب فقط برای حساب تلگرام مدیر ارشد مجاز است.");
+      const authRow = (
+        await pool.query(
+          "SELECT password_hash FROM game_web_admin_auth WHERE telegram_id=$1",
+          [id],
+        )
+      ).rows[0];
+      if (!authRow?.password_hash)
+        throw new Error("رمز پنل هنوز ساخته نشده است؛ از دکمه راه‌اندازی خودکار در ربات استفاده کنید.");
       attempts.delete(ip);
-      json(
-        res,
-        200,
-        { ok: true },
-        { "set-cookie": setCookie(session(id, secret), SESSION_SECONDS) },
-      );
+      json(res, 200, { ok: true, step: "password" }, {
+        "set-cookie": setCookie("shah_pre", preAuth(id, secret), 5 * 60),
+      });
     } catch (error) {
       attempt.count++;
       if (attempt.count >= 5) {
@@ -178,29 +190,228 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
     }
     return true;
   }
+  if (pathname === "/api/admin/password" && req.method === "POST") {
+    const id = preAuthId(req, secret);
+    if (id !== String(ownerTelegramId)) {
+      json(res, 401, { error: "مرحله تأیید تلگرام منقضی شده است؛ دوباره وارد شوید." });
+      return true;
+    }
+    try {
+      const input = await body(req);
+      const row = (
+        await pool.query("SELECT * FROM game_web_admin_auth WHERE telegram_id=$1", [id])
+      ).rows[0];
+      if (!row?.password_hash || !row.password_salt) throw new Error("رمز پنل تنظیم نشده است.");
+      if (row.password_locked_until && new Date(row.password_locked_until).getTime() > Date.now()) {
+        json(res, 429, { error: "به‌دلیل تلاش‌های ناموفق، ورود رمز برای ۱۵ دقیقه قفل شده است." });
+        return true;
+      }
+      const supplied = crypto.scryptSync(String(input.password || ""), row.password_salt, 64).toString("hex");
+      if (!safeEqualHex(supplied, row.password_hash)) {
+        const failed = await pool.query(
+          "UPDATE game_web_admin_auth SET password_failures=password_failures+1,password_locked_until=CASE WHEN password_failures+1>=3 THEN NOW()+INTERVAL '15 minutes' ELSE password_locked_until END,updated_at=NOW() WHERE telegram_id=$1 RETURNING password_failures",
+          [id],
+        );
+        await pool.query(
+          "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_password_failed',FALSE,$2::jsonb)",
+          [id, JSON.stringify({ attempts: failed.rows[0]?.password_failures || 1 })],
+        );
+        json(res, 401, { error: "رمز عبور نادرست است." });
+        return true;
+      }
+      const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+      await pool.query(
+        "UPDATE game_web_admin_auth SET password_failures=0,password_locked_until=NULL,otp_hash=$2,otp_purpose='login',otp_expires_at=NOW()+INTERVAL '3 minutes',otp_failures=0,otp_locked_until=NULL,updated_at=NOW() WHERE telegram_id=$1",
+        [id, digest(code)],
+      );
+      await bot.api.sendMessage(
+        Number(id),
+        "🔐 کد ورود پنل شاه شاهان: <code>" + code + "</code>\nاعتبار: ۳ دقیقه",
+        { parse_mode: "HTML" },
+      );
+      await pool.query(
+        "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_otp_issued',TRUE,'{}'::jsonb)",
+        [id],
+      );
+      json(res, 200, { ok: true, step: "otp" });
+    } catch (error) {
+      json(res, 400, { error: error.message || "بررسی رمز ناموفق بود." });
+    }
+    return true;
+  }
+  if (pathname === "/api/admin/otp" && req.method === "POST") {
+    const id = preAuthId(req, secret);
+    if (id !== String(ownerTelegramId)) {
+      json(res, 401, { error: "مرحله تأیید تلگرام منقضی شده است؛ دوباره وارد شوید." });
+      return true;
+    }
+    try {
+      const input = await body(req);
+      const row = (
+        await pool.query("SELECT * FROM game_web_admin_auth WHERE telegram_id=$1", [id])
+      ).rows[0];
+      if (row?.otp_locked_until && new Date(row.otp_locked_until).getTime() > Date.now()) {
+        json(res, 429, { error: "کد امنیتی به‌دلیل سه تلاش ناموفق برای ۱۵ دقیقه قفل شده است." });
+        return true;
+      }
+      if (!row?.otp_hash || row.otp_purpose !== "login" || !row.otp_expires_at || new Date(row.otp_expires_at).getTime() < Date.now()) {
+        json(res, 401, { error: "کد امنیتی منقضی شده یا درخواست ورود معتبر نیست." });
+        return true;
+      }
+      if (!safeEqualHex(digest(String(input.code || "")), row.otp_hash)) {
+        const failed = await pool.query(
+          "UPDATE game_web_admin_auth SET otp_failures=otp_failures+1,otp_locked_until=CASE WHEN otp_failures+1>=3 THEN NOW()+INTERVAL '15 minutes' ELSE otp_locked_until END,updated_at=NOW() WHERE telegram_id=$1 RETURNING otp_failures",
+          [id],
+        );
+        await pool.query(
+          "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_otp_failed',FALSE,$2::jsonb)",
+          [id, JSON.stringify({ attempts: failed.rows[0]?.otp_failures || 1 })],
+        );
+        json(res, 401, { error: "کد یک‌بارمصرف نادرست است." });
+        return true;
+      }
+      const value = session(id, secret);
+      await pool.query(
+        "UPDATE game_web_admin_auth SET otp_hash=NULL,otp_purpose=NULL,otp_expires_at=NULL,otp_failures=0,otp_locked_until=NULL,session_token_hash=$2,session_expires_at=NOW()+INTERVAL '2 hours',updated_at=NOW() WHERE telegram_id=$1",
+        [id, digest(value)],
+      );
+      await pool.query(
+        "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_login',TRUE,'{}'::jsonb)",
+        [id],
+      );
+      json(res, 200, { ok: true }, {
+        "set-cookie": [
+          setCookie("shah_admin", value, SESSION_SECONDS),
+          setCookie("shah_pre", "", 0),
+        ],
+      });
+    } catch (error) {
+      json(res, 400, { error: error.message || "تأیید کد ناموفق بود." });
+    }
+    return true;
+  }
+  if (pathname === "/api/admin/password/reset-request" && req.method === "POST") {
+    const id = preAuthId(req, secret);
+    if (id !== String(ownerTelegramId)) {
+      json(res, 401, { error: "ابتدا هویت تلگرام را تأیید کنید." });
+      return true;
+    }
+    try {
+      const row = (
+        await pool.query("SELECT otp_locked_until FROM game_web_admin_auth WHERE telegram_id=$1", [id])
+      ).rows[0];
+      if (row?.otp_locked_until && new Date(row.otp_locked_until).getTime() > Date.now()) {
+        json(res, 429, { error: "بازنشانی رمز موقتاً قفل شده است." });
+        return true;
+      }
+      const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+      await pool.query(
+        "UPDATE game_web_admin_auth SET otp_hash=$2,otp_purpose='reset',otp_expires_at=NOW()+INTERVAL '3 minutes',otp_failures=0,otp_locked_until=NULL,updated_at=NOW() WHERE telegram_id=$1",
+        [id, digest(code)],
+      );
+      await bot.api.sendMessage(
+        Number(id),
+        "🔐 کد بازنشانی رمز پنل شاه شاهان: <code>" + code + "</code>\nاعتبار: ۳ دقیقه",
+        { parse_mode: "HTML" },
+      );
+      await pool.query(
+        "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_password_reset_requested',TRUE,'{}'::jsonb)",
+        [id],
+      );
+      json(res, 200, { ok: true, step: "reset_otp" });
+    } catch (error) {
+      json(res, 400, { error: error.message || "ارسال کد بازنشانی ناموفق بود." });
+    }
+    return true;
+  }
+  if (pathname === "/api/admin/password/reset" && req.method === "POST") {
+    const id = preAuthId(req, secret);
+    if (id !== String(ownerTelegramId)) {
+      json(res, 401, { error: "مرحله تأیید تلگرام منقضی شده است." });
+      return true;
+    }
+    try {
+      const input = await body(req);
+      const row = (
+        await pool.query("SELECT * FROM game_web_admin_auth WHERE telegram_id=$1", [id])
+      ).rows[0];
+      if (row?.otp_locked_until && new Date(row.otp_locked_until).getTime() > Date.now()) {
+        json(res, 429, { error: "بازنشانی رمز برای ۱۵ دقیقه قفل شده است." });
+        return true;
+      }
+      if (!row?.otp_hash || row.otp_purpose !== "reset" || !row.otp_expires_at || new Date(row.otp_expires_at).getTime() < Date.now()) {
+        json(res, 401, { error: "کد بازنشانی منقضی شده است." });
+        return true;
+      }
+      if (!safeEqualHex(digest(String(input.code || "")), row.otp_hash)) {
+        const failed = await pool.query(
+          "UPDATE game_web_admin_auth SET otp_failures=otp_failures+1,otp_locked_until=CASE WHEN otp_failures+1>=3 THEN NOW()+INTERVAL '15 minutes' ELSE otp_locked_until END,updated_at=NOW() WHERE telegram_id=$1 RETURNING otp_failures",
+          [id],
+        );
+        await pool.query(
+          "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_password_reset_failed',FALSE,$2::jsonb)",
+          [id, JSON.stringify({ attempts: failed.rows[0]?.otp_failures || 1 })],
+        );
+        json(res, 401, { error: "کد بازنشانی نادرست است." });
+        return true;
+      }
+      const password = crypto.randomBytes(24).toString("base64url");
+      const salt = crypto.randomBytes(16).toString("hex");
+      const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+      await pool.query(
+        "UPDATE game_web_admin_auth SET password_salt=$2,password_hash=$3,password_failures=0,password_locked_until=NULL,otp_hash=NULL,otp_purpose=NULL,otp_expires_at=NULL,otp_failures=0,otp_locked_until=NULL,session_token_hash=NULL,session_expires_at=NULL,updated_at=NOW() WHERE telegram_id=$1",
+        [id, salt, hash],
+      );
+      await bot.api.sendMessage(
+        Number(id),
+        "🔐 <b>رمز جدید پنل شاه شاهان</b>\n\n<code>" + password + "</code>\n\nتمام نشست‌های قبلی بسته شدند.",
+        { parse_mode: "HTML" },
+      );
+      await pool.query(
+        "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_password_reset',TRUE,'{}'::jsonb)",
+        [id],
+      );
+      json(res, 200, { ok: true, reset: true }, { "set-cookie": setCookie("shah_pre", "", 0) });
+    } catch (error) {
+      json(res, 400, { error: error.message || "بازنشانی رمز ناموفق بود." });
+    }
+    return true;
+  }
   if (pathname === "/api/admin/logout" && req.method === "POST") {
-    json(res, 200, { ok: true }, { "set-cookie": setCookie("", 0) });
+    const id = sessionId(req, secret);
+    const value = decodeURIComponent(cookie(req, "shah_admin"));
+    if (id) {
+      await pool.query(
+        "UPDATE game_web_admin_auth SET session_token_hash=NULL,session_expires_at=NULL,updated_at=NOW() WHERE telegram_id=$1 AND session_token_hash=$2",
+        [id, digest(value)],
+      );
+      await pool.query(
+        "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_logout',TRUE,'{}'::jsonb)",
+        [id],
+      );
+    }
+    json(res, 200, { ok: true }, { "set-cookie": clearAuthCookies });
     return true;
   }
   const id = sessionId(req, secret);
-  if (!id) {
-    json(res, 401, { error: "ابتدا با حساب تلگرام وارد شوید." });
+  const sessionValue = decodeURIComponent(cookie(req, "shah_admin"));
+  if (!id || !sessionValue) {
+    json(res, 401, { error: "ابتدا با حساب تلگرام، رمز و کد امنیتی وارد شوید." });
     return true;
   }
-  const roleRow =
-    id === String(ownerTelegramId)
-      ? { role: "chief" }
-      : (
-          await pool.query(
-            "SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",
-            [id],
-          )
-        ).rows[0];
-  if (!roleRow) {
-    json(res, 403, { error: "دسترسی مدیریتی شما لغو شده است." });
+  const active = await pool.query(
+    "SELECT 1 FROM game_web_admin_auth WHERE telegram_id=$1 AND session_token_hash=$2 AND session_expires_at>NOW()",
+    [id, digest(sessionValue)],
+  );
+  if (!active.rowCount) {
+    json(res, 401, { error: "نشست پنل منقضی یا از دستگاه دیگری جایگزین شده است." }, { "set-cookie": clearAuthCookies });
     return true;
   }
-  const role = roleRow.role;
+  if (id !== String(ownerTelegramId)) {
+    json(res, 403, { error: "این پنل فقط در اختیار مدیر ارشد است." });
+    return true;
+  }
+  const role = "chief";
   try {
     if (pathname === "/api/admin/me" && req.method === "GET") {
       const p =
