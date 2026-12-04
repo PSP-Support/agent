@@ -113,15 +113,30 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
       checks.push(["اتصال پایگاه داده", false, error.message]);
     }
     try {
-      const required = ["game_players","game_country_requests","game_admin_roles","game_admin_audit","game_admin_security","game_seasons"];
+      const required = [
+        "game_players",
+        "game_country_requests",
+        "game_admin_roles",
+        "game_admin_audit",
+        "game_admin_security",
+        "game_seasons",
+      ];
       const result = await pool.query(
         "SELECT name, to_regclass('public.' || name) IS NOT NULL AS present FROM unnest($1::text[]) AS name",
         [required],
       );
       const missing = result.rows.filter((row) => !row.present).map((row) => row.name);
-      checks.push(["ساختار دیتابیس پنل", missing.length === 0, missing.length ? "جدول‌های ناقص: " + missing.join(", ") : "جداول اصلی موجودند"]);
+      checks.push([
+        "ساختار دیتابیس پنل",
+        missing.length === 0,
+        missing.length ? "جدول‌های ناقص: " + missing.join(", ") : "جداول اصلی موجودند",
+      ]);
       const migrations = await pool.query("SELECT version FROM schema_migrations ORDER BY version");
-      checks.push(["مهاجرت‌های دیتابیس", migrations.rows.length >= 7, "نسخه‌های ثبت‌شده: " + migrations.rows.map((row) => row.version).join(", ")]);
+      checks.push([
+        "مهاجرت‌های دیتابیس",
+        migrations.rows.length >= 7,
+        "نسخه‌های ثبت‌شده: " + migrations.rows.map((row) => row.version).join(", "),
+      ]);
     } catch (error) {
       checks.push(["ساختار دیتابیس پنل", false, error.message]);
     }
@@ -131,48 +146,94 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
     } catch (error) {
       checks.push(["اتصال ربات تلگرام", false, error.message]);
     }
-    const rawBase = process.env.PUBLIC_BASE_URL || process.env.RAILWAY_PUBLIC_DOMAIN || process.env.RAILWAY_STATIC_URL || process.env.RENDER_EXTERNAL_URL || "";
+    const rawBase =
+      process.env.PUBLIC_BASE_URL ||
+      process.env.RAILWAY_PUBLIC_DOMAIN ||
+      process.env.RAILWAY_STATIC_URL ||
+      process.env.RENDER_EXTERNAL_URL ||
+      "";
     if (rawBase) {
       try {
         const candidate = new URL(/^https?:\/\//i.test(rawBase) ? rawBase : "https://" + rawBase);
-        if (!["https:", "http:"].includes(candidate.protocol)) throw new Error("پروتکل آدرس معتبر نیست");
+        if (!["https:", "http:"].includes(candidate.protocol))
+          throw new Error("پروتکل آدرس معتبر نیست");
         baseUrl = candidate.origin;
         checks.push(["نشانی عمومی پنل", true, baseUrl]);
       } catch (error) {
         checks.push(["نشانی عمومی پنل", false, error.message]);
       }
-    } else checks.push(["نشانی عمومی پنل", false, "PUBLIC_BASE_URL یا دامنه عمومی Railway تنظیم نشده است"]);
+    } else
+      checks.push([
+        "نشانی عمومی پنل",
+        false,
+        "PUBLIC_BASE_URL یا دامنه عمومی Railway تنظیم نشده است",
+      ]);
     if (baseUrl) {
       try {
-        const response = await fetch(baseUrl + "/admin", { method: "GET", redirect: "manual", signal: AbortSignal.timeout(8000) });
+        const response = await fetch(baseUrl + "/admin", {
+          method: "GET",
+          redirect: "manual",
+          signal: AbortSignal.timeout(8000),
+        });
         checks.push(["دسترسی به صفحه ورود", response.status === 200, "HTTP " + response.status]);
       } catch (error) {
         checks.push(["دسترسی به صفحه ورود", false, "سرور از این محیط پاسخ نداد: " + error.message]);
       }
     }
     try {
-      await pool.query("DELETE FROM game_admin_audit WHERE created_at < NOW() - INTERVAL '30 days'");
-      checks.push(["پاک‌سازی سوابق منقضی", true, "فقط سوابق مدیریتی قدیمی‌تر از ۳۰ روز پاک‌سازی شدند"]);
+      await pool.query(
+        "DELETE FROM game_admin_audit WHERE created_at < NOW() - INTERVAL '30 days'",
+      );
+      checks.push([
+        "پاک‌سازی سوابق منقضی",
+        true,
+        "فقط سوابق مدیریتی قدیمی‌تر از ۳۰ روز پاک‌سازی شدند",
+      ]);
     } catch (error) {
       checks.push(["پاک‌سازی سوابق منقضی", false, error.message]);
     }
     try {
-      await audit(ctx.from.id, "web_panel_auto_setup_check", null, checks.every((item) => item[1]), {
-        checks: checks.map(([name, ok]) => ({ name, success: ok })),
-      });
+      await audit(
+        ctx.from.id,
+        "web_panel_auto_setup_check",
+        null,
+        checks.every((item) => item[1]),
+        {
+          checks: checks.map(([name, ok]) => ({ name, success: ok })),
+        },
+      );
     } catch (error) {
       checks.push(["ثبت گزارش امنیتی", false, error.message]);
     }
-    const lines = checks.map(([name, ok, detail]) =>
-      (ok ? "✅ " : "⚠️ ") + "<b>" + escapeHtml(name) + "</b>\n" + escapeHtml(detail)
+    const lines = checks.map(
+      ([name, ok, detail]) =>
+        (ok ? "✅ " : "⚠️ ") + "<b>" + escapeHtml(name) + "</b>\n" + escapeHtml(detail),
     );
     const ready = checks.every((item) => item[1]);
-    const authNotice = "🔐 <b>روش ورود فعلی:</b> ویجت رسمی تلگرام. ورود با رمز عبور + کد یک‌بارمصرف و نشست تک‌دستگاهی هنوز باید تکمیل شود؛ بنابراین این گزارش به‌تنهایی به معنی تکمیل امنیت نهایی نیست.";
-    const link = baseUrl ? "\n\n🔗 <b>نشانی پنل:</b> <a href=\"" + escapeHtml(baseUrl + "/admin") + "\">ورود به دیوان عالی</a>" : "";
-    const message = "<b>🚀 گزارش راه‌اندازی خودکار پنل شاه شاهان</b>\n━━━━━━━━━━━━━━━━━━\n" +
-      lines.join("\n\n") + "\n\n" + authNotice + link +
-      "\n\n" + (ready ? "🟢 بررسی‌های زیرساختی موفق بود." : "🟠 برخی مراحل نیازمند تنظیم یا تکمیل هستند؛ پنل را تکمیل‌شده تلقی نکنید.");
-    await ctx.reply(message, { parse_mode: "HTML", reply_markup: K([[{ text: "🔄 اجرای دوباره بررسی", callback_data: "adminpanel:web:setup" }], backRow("adminpanel:home")]) });
+    const authNotice =
+      "🔐 <b>روش ورود فعلی:</b> ویجت رسمی تلگرام. ورود با رمز عبور + کد یک‌بارمصرف و نشست تک‌دستگاهی هنوز باید تکمیل شود؛ بنابراین این گزارش به‌تنهایی به معنی تکمیل امنیت نهایی نیست.";
+    const link = baseUrl
+      ? '\n\n🔗 <b>نشانی پنل:</b> <a href="' +
+        escapeHtml(baseUrl + "/admin") +
+        '">ورود به دیوان عالی</a>'
+      : "";
+    const message =
+      "<b>🚀 گزارش راه‌اندازی خودکار پنل شاه شاهان</b>\n━━━━━━━━━━━━━━━━━━\n" +
+      lines.join("\n\n") +
+      "\n\n" +
+      authNotice +
+      link +
+      "\n\n" +
+      (ready
+        ? "🟢 بررسی‌های زیرساختی موفق بود."
+        : "🟠 برخی مراحل نیازمند تنظیم یا تکمیل هستند؛ پنل را تکمیل‌شده تلقی نکنید.");
+    await ctx.reply(message, {
+      parse_mode: "HTML",
+      reply_markup: K([
+        [{ text: "🔄 اجرای دوباره بررسی", callback_data: "adminpanel:web:setup" }],
+        backRow("adminpanel:home"),
+      ]),
+    });
   }
 
   async function renderHome(ctx, useEdit = true) {
