@@ -432,9 +432,7 @@ function renderActionTools(section){
   out.push(actionCard('پایان فصل فعال','پایان فصل، امتیازها و رتبه نهایی را محاسبه و در آرشیو ثبت می‌کند.',[actionField('شناسه فصل فعال','seasonId','شناسه فصل','number')],[['season.finish','محاسبه نتایج و پایان فصل']]));
   out.push(actionCard('انتشار خبر در کانال‌ها','خبر برای تمام کانال‌ها و گروه‌های فعال ثبت‌شده ارسال می‌شود.',[actionTextarea('متن خبر','message','متن خبر رسمی')],[['news.broadcast','انتشار خبر']]));
  }
- if(section==='requests'){
-  out.push(actionCard('رسیدگی به درخواست کشور','شناسه درخواست را از جدول درخواست‌ها وارد کنید.',[actionField('شناسه درخواست','requestId','شناسه','number')],[['request.approve','تأیید و واگذاری کشور'],['request.reject','رد درخواست']]));
- }
+ if(section==='requests') return '';
  if(section==='reports') return '';
  if(!out.length) return '';
  return '<div class="panel action-panel"><h2>عملیات اجرایی این بخش</h2><p class="sub">همه تغییرات در پایگاه داده اصلی ثبت و در دفتر عملیات مدیریتی گزارش می‌شوند. عملیات حساس را با دقت تأیید کنید.</p><div class="action-grid">'+out.join('')+'</div></div>';
