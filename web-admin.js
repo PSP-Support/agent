@@ -103,7 +103,7 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
         "x-content-type-options": "nosniff",
         "referrer-policy": "same-origin",
         "content-security-policy":
-          "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org https://oauth.telegram.org; style-src 'self' 'unsafe-inline'; frame-src https://oauth.telegram.org https://telegram.org; connect-src 'self' https://oauth.telegram.org; frame-ancestors 'none'",
+          "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://telegram.org https://oauth.telegram.org; style-src 'self' 'unsafe-inline'; frame-src https://oauth.telegram.org https://telegram.org; connect-src 'self' https://oauth.telegram.org; frame-ancestors 'none'",
       });
       res.end(page(username));
     } catch {
