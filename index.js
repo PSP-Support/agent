@@ -4686,7 +4686,7 @@ bot.callbackQuery(/^letter:confirm$/, async (ctx) => {
         "\n\n<blockquote>" +
         escapeNewsHtml(state.text) +
         "</blockquote>" +
-        "\n<b>شناسه بازیکن:</b> <code>" +
+        "\n━━━━━━━━━━━━━━━━━━\n<b>شناسه بازیکن:</b> <code>" +
         escapeNewsHtml(ctx.from.id) +
         "</code>",
     });
