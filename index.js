@@ -4783,6 +4783,7 @@ bot.callbackQuery(/^dip:(\d+)$/, async (ctx) => {
       [{ text: "🤝 پیشنهاد اتحاد", callback_data: "dipoffer:alliance:" + other }],
       [{ text: "🕊 پیشنهاد عدم تعرض", callback_data: "dipoffer:nonaggression:" + other }],
       [{ text: "📦 پیمان و قرارداد تجاری", callback_data: "dipcommerce:" + other }],
+      [{ text: "✉️ ارسال پیام محرمانه به این کشور", callback_data: "dipmsg:to:" + other }],
       [{ text: "🕊️ پیشنهاد آتش‌بس", callback_data: "dipoffer:ceasefire:" + other }],
       [{ text: "🧹 لغو پیمان", callback_data: "dipbreak:" + other }],
       [{ text: "⚔️ حمله به کشور", callback_data: "battlechoose:" + other }],
