@@ -37,18 +37,51 @@ const adjustments = {
   air_defense: [0, 100000000],
   morale: [0, 100],
 };
-const resourceColumns = new Set(["grain","coal","iron","cloth","oil_stock","gold_stock","fuel_stock","electricity_stock"]);
-const resourceShortages = (row,costs) => Object.entries(costs).filter(([field,amount])=>!resourceColumns.has(field)||Number(row?.[field]||0)<Number(amount));
-async function spendResources(client,target,costs,description){
-  const fields=Object.keys(costs);
-  if(fields.some(field=>!resourceColumns.has(field))) throw new Error("منبع نامعتبر است.");
-  const row=(await client.query("SELECT treasury,"+fields.join(",")+" FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[target])).rows[0];
-  if(!row) throw new Error("بازیکن فعال پیدا نشد.");
-  const short=resourceShortages(row,costs);
-  if(short.length) throw new Error("منابع کافی نیست: "+short.map(([field,amount])=>field+" نیاز "+amount+" · موجود "+Number(row[field]||0)).join("، "));
-  const assignments=fields.map((field,i)=>field+"="+field+"-$"+(i+2));
-  await client.query("UPDATE game_players SET "+assignments.join(",")+" WHERE telegram_id=$1",[target,...fields.map(field=>costs[field])]);
-  await client.query("INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,0,$3)",[target,description,Number(row.treasury)]);
+const resourceColumns = new Set([
+  "grain",
+  "coal",
+  "iron",
+  "cloth",
+  "oil_stock",
+  "gold_stock",
+  "fuel_stock",
+  "electricity_stock",
+]);
+const resourceShortages = (row, costs) =>
+  Object.entries(costs).filter(
+    ([field, amount]) => !resourceColumns.has(field) || Number(row?.[field] || 0) < Number(amount),
+  );
+async function spendResources(client, target, costs, description) {
+  const fields = Object.keys(costs);
+  if (fields.some((field) => !resourceColumns.has(field))) throw new Error("منبع نامعتبر است.");
+  const row = (
+    await client.query(
+      "SELECT treasury," +
+        fields.join(",") +
+        " FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",
+      [target],
+    )
+  ).rows[0];
+  if (!row) throw new Error("بازیکن فعال پیدا نشد.");
+  const short = resourceShortages(row, costs);
+  if (short.length)
+    throw new Error(
+      "منابع کافی نیست: " +
+        short
+          .map(
+            ([field, amount]) => field + " نیاز " + amount + " · موجود " + Number(row[field] || 0),
+          )
+          .join("، "),
+    );
+  const assignments = fields.map((field, i) => field + "=" + field + "-$" + (i + 2));
+  await client.query("UPDATE game_players SET " + assignments.join(",") + " WHERE telegram_id=$1", [
+    target,
+    ...fields.map((field) => costs[field]),
+  ]);
+  await client.query(
+    "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,0,$3)",
+    [target, description, Number(row.treasury)],
+  );
   return row;
 }
 const positiveId = (v) => {
@@ -386,13 +419,34 @@ export async function executeWebAdminAction({
       const target = positiveId(input.targetId),
         weapon = String(input.weaponKey || "");
       if (!/^[a-z0-9_]{1,60}$/.test(weapon)) throw new Error("شناسه تجهیزات معتبر نیست.");
-      const player=(await client.query("SELECT iron FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[target])).rows[0];
-      const stock=(await client.query("SELECT quantity,damaged FROM game_weapon_stock WHERE telegram_id=$1 AND weapon_key=$2 FOR UPDATE",[target,weapon])).rows[0];
-      if(!player||!stock||Number(stock.damaged)<1) throw new Error("بازیکن یا تجهیزات آسیب‌دیده پیدا نشد.");
-      if(Number(player.iron)<Number(strategicResourceCosts.repair.iron)) throw new Error("برای تعمیر هر واحد به ۵۰ آهن نیاز است.");
-      await client.query("UPDATE game_players SET iron=iron-$2 WHERE telegram_id=$1",[target,strategicResourceCosts.repair.iron]);
-      await client.query("UPDATE game_weapon_stock SET damaged=GREATEST(0,damaged-1) WHERE telegram_id=$1 AND weapon_key=$2",[target,weapon]);
-      await audit(client,actorId,"web_weapon_repaired",target,{weaponKey:weapon,ironSpent:50});
+      const player = (
+        await client.query(
+          "SELECT iron FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",
+          [target],
+        )
+      ).rows[0];
+      const stock = (
+        await client.query(
+          "SELECT quantity,damaged FROM game_weapon_stock WHERE telegram_id=$1 AND weapon_key=$2 FOR UPDATE",
+          [target, weapon],
+        )
+      ).rows[0];
+      if (!player || !stock || Number(stock.damaged) < 1)
+        throw new Error("بازیکن یا تجهیزات آسیب‌دیده پیدا نشد.");
+      if (Number(player.iron) < Number(strategicResourceCosts.repair.iron))
+        throw new Error("برای تعمیر هر واحد به ۵۰ آهن نیاز است.");
+      await client.query("UPDATE game_players SET iron=iron-$2 WHERE telegram_id=$1", [
+        target,
+        strategicResourceCosts.repair.iron,
+      ]);
+      await client.query(
+        "UPDATE game_weapon_stock SET damaged=GREATEST(0,damaged-1) WHERE telegram_id=$1 AND weapon_key=$2",
+        [target, weapon],
+      );
+      await audit(client, actorId, "web_weapon_repaired", target, {
+        weaponKey: weapon,
+        ironSpent: 50,
+      });
     } else if (action === "military.force") {
       const target = positiveId(input.targetId),
         field = String(input.force || "");
@@ -460,89 +514,249 @@ export async function executeWebAdminAction({
         );
       await audit(client, actorId, "web_building_level_set", target, { buildingKey: key, level });
     } else if (action === "player.build") {
-      const target=positiveId(input.targetId),key=String(input.buildingKey||"");
-      const item=storeItems().find(x=>x[0]===key);
-      if(!item) throw new Error("ساختمان در فروشگاه بازی وجود ندارد.");
-      await spendResources(client,target,item[3],"ساخت "+item[1]+" از پنل وب");
-      await client.query("INSERT INTO game_buildings(telegram_id,building_key,level) VALUES($1,$2,1) ON CONFLICT(telegram_id,building_key) DO UPDATE SET level=game_buildings.level+1",[target,key]);
-      await client.query("UPDATE game_players SET population=population+$2,infrastructure=infrastructure+$3 WHERE telegram_id=$1",[target,key==="housing"?1000:0,key==="highway"?2:key==="railway"?3:0]);
-      await audit(client,actorId,"web_building_constructed",target,{buildingKey:key,materials:item[3]});
+      const target = positiveId(input.targetId),
+        key = String(input.buildingKey || "");
+      const item = storeItems().find((x) => x[0] === key);
+      if (!item) throw new Error("ساختمان در فروشگاه بازی وجود ندارد.");
+      await spendResources(client, target, item[3], "ساخت " + item[1] + " از پنل وب");
+      await client.query(
+        "INSERT INTO game_buildings(telegram_id,building_key,level) VALUES($1,$2,1) ON CONFLICT(telegram_id,building_key) DO UPDATE SET level=game_buildings.level+1",
+        [target, key],
+      );
+      await client.query(
+        "UPDATE game_players SET population=population+$2,infrastructure=infrastructure+$3 WHERE telegram_id=$1",
+        [target, key === "housing" ? 1000 : 0, key === "highway" ? 2 : key === "railway" ? 3 : 0],
+      );
+      await audit(client, actorId, "web_building_constructed", target, {
+        buildingKey: key,
+        materials: item[3],
+      });
     } else if (action === "military.unit.add") {
-      const target=positiveId(input.targetId),type=String(input.force||"");
-      if(!["army","navy","air","defense"].includes(type)) throw new Error("شاخه نیرو معتبر نیست.");
-      const field={army:"army",navy:"navy",air:"air_force",defense:"air_defense"}[type],costs=militaryUnitResourceCosts[type];
-      await spendResources(client,target,costs,"تجهیز نیرو از پنل وب: "+field);
-      await client.query("UPDATE game_players SET "+field+"="+field+"+1 WHERE telegram_id=$1",[target]);
-      await audit(client,actorId,"web_military_unit_added",target,{force:field,costs});
+      const target = positiveId(input.targetId),
+        type = String(input.force || "");
+      if (!["army", "navy", "air", "defense"].includes(type))
+        throw new Error("شاخه نیرو معتبر نیست.");
+      const field = { army: "army", navy: "navy", air: "air_force", defense: "air_defense" }[type],
+        costs = militaryUnitResourceCosts[type];
+      await spendResources(client, target, costs, "تجهیز نیرو از پنل وب: " + field);
+      await client.query(
+        "UPDATE game_players SET " + field + "=" + field + "+1 WHERE telegram_id=$1",
+        [target],
+      );
+      await audit(client, actorId, "web_military_unit_added", target, { force: field, costs });
     } else if (action === "military.produce") {
-      const target=positiveId(input.targetId),key=String(input.weaponKey||"");
-      const player=(await client.query("SELECT country_id FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[target])).rows[0];
-      if(!player) throw new Error("بازیکن فعال پیدا نشد.");
-      const weapon=(countryWeapons[player.country_id]||[]).find(x=>x[0]===key);
-      if(!weapon) throw new Error("این سلاح در فهرست تولید بومی کشور انتخاب‌شده نیست.");
-      const costs=weaponResourceCosts(weapon);
-      await spendResources(client,target,costs,"تولید "+weapon[1]+" از پنل وب");
-      await client.query("INSERT INTO game_weapon_stock(telegram_id,weapon_key,quantity,damaged) VALUES($1,$2,1,0) ON CONFLICT(telegram_id,weapon_key) DO UPDATE SET quantity=game_weapon_stock.quantity+1",[target,key]);
-      await audit(client,actorId,"web_native_weapon_produced",target,{weaponKey:key,costs});
+      const target = positiveId(input.targetId),
+        key = String(input.weaponKey || "");
+      const player = (
+        await client.query(
+          "SELECT country_id FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",
+          [target],
+        )
+      ).rows[0];
+      if (!player) throw new Error("بازیکن فعال پیدا نشد.");
+      const weapon = (countryWeapons[player.country_id] || []).find((x) => x[0] === key);
+      if (!weapon) throw new Error("این سلاح در فهرست تولید بومی کشور انتخاب‌شده نیست.");
+      const costs = weaponResourceCosts(weapon);
+      await spendResources(client, target, costs, "تولید " + weapon[1] + " از پنل وب");
+      await client.query(
+        "INSERT INTO game_weapon_stock(telegram_id,weapon_key,quantity,damaged) VALUES($1,$2,1,0) ON CONFLICT(telegram_id,weapon_key) DO UPDATE SET quantity=game_weapon_stock.quantity+1",
+        [target, key],
+      );
+      await audit(client, actorId, "web_native_weapon_produced", target, { weaponKey: key, costs });
     } else if (action === "diplomacy.mission" || action === "diplomacy.embassy") {
-      const player=positiveId(input.playerId),other=positiveId(input.otherId);
-      if(player===other) throw new Error("کشور مقصد باید متفاوت باشد.");
-      const both=(await client.query("SELECT telegram_id FROM game_players WHERE telegram_id=ANY($1::bigint[]) AND approved=TRUE",[ [player,other] ])).rows;
-      if(both.length!==2) throw new Error("هر دو کشور باید بازیکن فعال داشته باشند.");
-      if(action==="diplomacy.mission"){
-        const costs=diplomacyResourceCosts.mission;
-        await spendResources(client,player,costs,"اعزام هیئت دیپلماتیک از پنل وب");
-        for(const [a,b] of [[player,other],[other,player]]) await client.query("INSERT INTO game_relations(player_id,other_id,relation,trust) VALUES($1,$2,'neutral',5) ON CONFLICT(player_id,other_id) DO UPDATE SET trust=LEAST(100,game_relations.trust+5)",[a,b]);
-        await client.query("INSERT INTO game_diplomacy_log(player_id,other_id,event,details) VALUES($1,$2,'mission','هیئت دیپلماتیک از پنل وب اعزام شد')",[player,other]);
-      }else{
-        const costs=diplomacyResourceCosts.embassy;
-        const embassy=(await client.query("SELECT level FROM game_embassies WHERE player_id=$1 AND other_id=$2 FOR UPDATE",[player,other])).rows[0];
-        const level=Number(embassy?.level||0);
-        if(level>=3) throw new Error("سفارت به حداکثر سطح ۳ رسیده است.");
-        await spendResources(client,player,costs,"ساخت یا ارتقای سفارت از پنل وب");
-        await client.query("INSERT INTO game_embassies(player_id,other_id,level) VALUES($1,$2,1) ON CONFLICT(player_id,other_id) DO UPDATE SET level=LEAST(3,game_embassies.level+1)",[player,other]);
-        await client.query("INSERT INTO game_relations(player_id,other_id,relation,trust) VALUES($1,$2,'neutral',8) ON CONFLICT(player_id,other_id) DO UPDATE SET trust=LEAST(100,game_relations.trust+8)",[player,other]);
-        await client.query("INSERT INTO game_diplomacy_log(player_id,other_id,event,details) VALUES($1,$2,'embassy',$3)",[player,other,"سفارت سطح "+(level+1)]);
-        result.level=level+1;
+      const player = positiveId(input.playerId),
+        other = positiveId(input.otherId);
+      if (player === other) throw new Error("کشور مقصد باید متفاوت باشد.");
+      const both = (
+        await client.query(
+          "SELECT telegram_id FROM game_players WHERE telegram_id=ANY($1::bigint[]) AND approved=TRUE",
+          [[player, other]],
+        )
+      ).rows;
+      if (both.length !== 2) throw new Error("هر دو کشور باید بازیکن فعال داشته باشند.");
+      if (action === "diplomacy.mission") {
+        const costs = diplomacyResourceCosts.mission;
+        await spendResources(client, player, costs, "اعزام هیئت دیپلماتیک از پنل وب");
+        for (const [a, b] of [
+          [player, other],
+          [other, player],
+        ])
+          await client.query(
+            "INSERT INTO game_relations(player_id,other_id,relation,trust) VALUES($1,$2,'neutral',5) ON CONFLICT(player_id,other_id) DO UPDATE SET trust=LEAST(100,game_relations.trust+5)",
+            [a, b],
+          );
+        await client.query(
+          "INSERT INTO game_diplomacy_log(player_id,other_id,event,details) VALUES($1,$2,'mission','هیئت دیپلماتیک از پنل وب اعزام شد')",
+          [player, other],
+        );
+      } else {
+        const costs = diplomacyResourceCosts.embassy;
+        const embassy = (
+          await client.query(
+            "SELECT level FROM game_embassies WHERE player_id=$1 AND other_id=$2 FOR UPDATE",
+            [player, other],
+          )
+        ).rows[0];
+        const level = Number(embassy?.level || 0);
+        if (level >= 3) throw new Error("سفارت به حداکثر سطح ۳ رسیده است.");
+        await spendResources(client, player, costs, "ساخت یا ارتقای سفارت از پنل وب");
+        await client.query(
+          "INSERT INTO game_embassies(player_id,other_id,level) VALUES($1,$2,1) ON CONFLICT(player_id,other_id) DO UPDATE SET level=LEAST(3,game_embassies.level+1)",
+          [player, other],
+        );
+        await client.query(
+          "INSERT INTO game_relations(player_id,other_id,relation,trust) VALUES($1,$2,'neutral',8) ON CONFLICT(player_id,other_id) DO UPDATE SET trust=LEAST(100,game_relations.trust+8)",
+          [player, other],
+        );
+        await client.query(
+          "INSERT INTO game_diplomacy_log(player_id,other_id,event,details) VALUES($1,$2,'embassy',$3)",
+          [player, other, "سفارت سطح " + (level + 1)],
+        );
+        result.level = level + 1;
       }
-      await audit(client,actorId,action==="diplomacy.mission"?"web_diplomatic_mission":"web_embassy_upgraded",other,{playerId:player});
+      await audit(
+        client,
+        actorId,
+        action === "diplomacy.mission" ? "web_diplomatic_mission" : "web_embassy_upgraded",
+        other,
+        { playerId: player },
+      );
     } else if (action === "strategic.exercise") {
-      const target=positiveId(input.targetId);
-      await client.query("INSERT INTO game_maneuver_stats(owner_id) VALUES($1) ON CONFLICT(owner_id) DO NOTHING",[target]);
-      const today=(await client.query("SELECT readiness,maneuvers_today,last_maneuver_date FROM game_maneuver_stats WHERE owner_id=$1 FOR UPDATE",[target])).rows[0];
-      const used=today?.last_maneuver_date&&new Date(today.last_maneuver_date).toISOString().slice(0,10)===new Date().toISOString().slice(0,10)?Number(today.maneuvers_today):0;
-      if(used>=1) throw new Error("سهمیه مانور امروز این کشور استفاده شده است.");
-      const costs=strategicResourceCosts.exercise;
-      await spendResources(client,target,costs,"اجرای مانور رزمی از پنل وب");
-      await client.query("UPDATE game_players SET morale=LEAST(100,morale+4),stability=LEAST(100,stability+2),legitimacy=LEAST(100,legitimacy+1) WHERE telegram_id=$1",[target]);
-      await client.query("UPDATE game_maneuver_stats SET readiness=LEAST(100,readiness+5),maneuvers_today=CASE WHEN last_maneuver_date=CURRENT_DATE THEN maneuvers_today+1 ELSE 1 END,last_maneuver_date=CURRENT_DATE WHERE owner_id=$1",[target]);
-      const countryId=(await client.query("SELECT country_id FROM game_players WHERE telegram_id=$1",[target])).rows[0]?.country_id;
-      await client.query("INSERT INTO game_maneuver_history(owner_id,country_id) VALUES($1,$2)",[target,countryId]);
-      await audit(client,actorId,"web_military_maneuver",target,{costs});
+      const target = positiveId(input.targetId);
+      await client.query(
+        "INSERT INTO game_maneuver_stats(owner_id) VALUES($1) ON CONFLICT(owner_id) DO NOTHING",
+        [target],
+      );
+      const today = (
+        await client.query(
+          "SELECT readiness,maneuvers_today,last_maneuver_date FROM game_maneuver_stats WHERE owner_id=$1 FOR UPDATE",
+          [target],
+        )
+      ).rows[0];
+      const used =
+        today?.last_maneuver_date &&
+        new Date(today.last_maneuver_date).toISOString().slice(0, 10) ===
+          new Date().toISOString().slice(0, 10)
+          ? Number(today.maneuvers_today)
+          : 0;
+      if (used >= 1) throw new Error("سهمیه مانور امروز این کشور استفاده شده است.");
+      const costs = strategicResourceCosts.exercise;
+      await spendResources(client, target, costs, "اجرای مانور رزمی از پنل وب");
+      await client.query(
+        "UPDATE game_players SET morale=LEAST(100,morale+4),stability=LEAST(100,stability+2),legitimacy=LEAST(100,legitimacy+1) WHERE telegram_id=$1",
+        [target],
+      );
+      await client.query(
+        "UPDATE game_maneuver_stats SET readiness=LEAST(100,readiness+5),maneuvers_today=CASE WHEN last_maneuver_date=CURRENT_DATE THEN maneuvers_today+1 ELSE 1 END,last_maneuver_date=CURRENT_DATE WHERE owner_id=$1",
+        [target],
+      );
+      const countryId = (
+        await client.query("SELECT country_id FROM game_players WHERE telegram_id=$1", [target])
+      ).rows[0]?.country_id;
+      await client.query("INSERT INTO game_maneuver_history(owner_id,country_id) VALUES($1,$2)", [
+        target,
+        countryId,
+      ]);
+      await audit(client, actorId, "web_military_maneuver", target, { costs });
     } else if (action === "market.trade") {
-      const target=positiveId(input.targetId),kind=String(input.kind||""),side=String(input.side||""),symbol=String(input.symbol||"").toUpperCase();
-      if(!["stock","commodity"].includes(kind)||!["buy","sell"].includes(side)||!/^[A-Z0-9_]{1,20}$/.test(symbol)) throw new Error("نوع معامله یا نماد معتبر نیست.");
-      const qty=Math.round(finite(input.quantity,"تعداد",1,100000000));
-      const table=kind==="stock"?"game_stocks":"game_commodities",holdings=kind==="stock"?"game_stock_holdings":"game_commodity_holdings",column=kind==="stock"?"shares":"units";
-      const asset=(await client.query("SELECT price,name FROM "+table+" WHERE symbol=$1 FOR UPDATE",[symbol])).rows[0];
-      if(!asset) throw new Error("نماد بازار پیدا نشد.");
-      const player=(await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[target])).rows[0];
-      if(!player) throw new Error("بازیکن فعال پیدا نشد.");
-      const total=Number(asset.price)*qty;
-      if(side==="buy"){
-        if(Number(player.treasury)<total) throw new Error("خزانه برای خرید کافی نیست.");
-        await client.query("UPDATE game_players SET treasury=treasury-$2 WHERE telegram_id=$1",[target,total]);
-        await client.query("INSERT INTO "+holdings+"(telegram_id,symbol,"+column+") VALUES($1,$2,$3) ON CONFLICT(telegram_id,symbol) DO UPDATE SET "+column+"="+holdings+"."+column+"+EXCLUDED."+column,[target,symbol,qty]);
-      }else{
-        const holding=(await client.query("SELECT "+column+" FROM "+holdings+" WHERE telegram_id=$1 AND symbol=$2 FOR UPDATE",[target,symbol])).rows[0];
-        if(!holding||Number(holding[column])<qty) throw new Error("موجودی این دارایی برای فروش کافی نیست.");
-        await client.query("UPDATE "+holdings+" SET "+column+"="+column+"-$3 WHERE telegram_id=$1 AND symbol=$2",[target,symbol,qty]);
-        await client.query("UPDATE game_players SET treasury=treasury+$2 WHERE telegram_id=$1",[target,total]);
+      const target = positiveId(input.targetId),
+        kind = String(input.kind || ""),
+        side = String(input.side || ""),
+        symbol = String(input.symbol || "").toUpperCase();
+      if (
+        !["stock", "commodity"].includes(kind) ||
+        !["buy", "sell"].includes(side) ||
+        !/^[A-Z0-9_]{1,20}$/.test(symbol)
+      )
+        throw new Error("نوع معامله یا نماد معتبر نیست.");
+      const qty = Math.round(finite(input.quantity, "تعداد", 1, 100000000));
+      const table = kind === "stock" ? "game_stocks" : "game_commodities",
+        holdings = kind === "stock" ? "game_stock_holdings" : "game_commodity_holdings",
+        column = kind === "stock" ? "shares" : "units";
+      const asset = (
+        await client.query("SELECT price,name FROM " + table + " WHERE symbol=$1 FOR UPDATE", [
+          symbol,
+        ])
+      ).rows[0];
+      if (!asset) throw new Error("نماد بازار پیدا نشد.");
+      const player = (
+        await client.query(
+          "SELECT treasury FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",
+          [target],
+        )
+      ).rows[0];
+      if (!player) throw new Error("بازیکن فعال پیدا نشد.");
+      const total = Number(asset.price) * qty;
+      if (side === "buy") {
+        if (Number(player.treasury) < total) throw new Error("خزانه برای خرید کافی نیست.");
+        await client.query("UPDATE game_players SET treasury=treasury-$2 WHERE telegram_id=$1", [
+          target,
+          total,
+        ]);
+        await client.query(
+          "INSERT INTO " +
+            holdings +
+            "(telegram_id,symbol," +
+            column +
+            ") VALUES($1,$2,$3) ON CONFLICT(telegram_id,symbol) DO UPDATE SET " +
+            column +
+            "=" +
+            holdings +
+            "." +
+            column +
+            "+EXCLUDED." +
+            column,
+          [target, symbol, qty],
+        );
+      } else {
+        const holding = (
+          await client.query(
+            "SELECT " +
+              column +
+              " FROM " +
+              holdings +
+              " WHERE telegram_id=$1 AND symbol=$2 FOR UPDATE",
+            [target, symbol],
+          )
+        ).rows[0];
+        if (!holding || Number(holding[column]) < qty)
+          throw new Error("موجودی این دارایی برای فروش کافی نیست.");
+        await client.query(
+          "UPDATE " +
+            holdings +
+            " SET " +
+            column +
+            "=" +
+            column +
+            "-$3 WHERE telegram_id=$1 AND symbol=$2",
+          [target, symbol, qty],
+        );
+        await client.query("UPDATE game_players SET treasury=treasury+$2 WHERE telegram_id=$1", [
+          target,
+          total,
+        ]);
       }
-      const balance=Number((await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1",[target])).rows[0].treasury);
-      await client.query("INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",[target,(side==="buy"?"خرید ":"فروش ")+asset.name,side==="buy"?-total:total,balance]);
-      await audit(client,actorId,"web_market_trade",target,{kind,side,symbol,quantity:qty,total});
-      result={ok:true,total,balance};
+      const balance = Number(
+        (await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1", [target]))
+          .rows[0].treasury,
+      );
+      await client.query(
+        "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",
+        [
+          target,
+          (side === "buy" ? "خرید " : "فروش ") + asset.name,
+          side === "buy" ? -total : total,
+          balance,
+        ],
+      );
+      await audit(client, actorId, "web_market_trade", target, {
+        kind,
+        side,
+        symbol,
+        quantity: qty,
+        total,
+      });
+      result = { ok: true, total, balance };
     } else if (action === "market.price") {
       const kind = String(input.kind || ""),
         symbol = String(input.symbol || "").toUpperCase();
