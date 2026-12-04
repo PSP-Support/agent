@@ -695,7 +695,7 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
     }
     const rows = (
       await pool.query(
-        "SELECT actor_telegram_id,action,target_telegram_id,success,created_at,details FROM game_admin_audit ORDER BY id DESC LIMIT 15",
+        "SELECT a.actor_telegram_id,a.action,a.target_telegram_id,a.success,a.created_at,a.details,actor.username AS actor_username,target.username AS target_username FROM game_admin_audit a LEFT JOIN game_players actor ON actor.telegram_id=a.actor_telegram_id LEFT JOIN game_players target ON target.telegram_id=a.target_telegram_id ORDER BY a.id DESC LIMIT 15",
       )
     ).rows;
     const lines = rows.map((r) => {
@@ -709,9 +709,9 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
         "• " +
         escapeHtml(r.action) +
         " | مدیر " +
-        r.actor_telegram_id +
+        (r.actor_username ? "@" + r.actor_username : "نام کاربری ثبت نشده") +
         " | هدف " +
-        (r.target_telegram_id || "—") +
+        (r.target_username ? "@" + r.target_username : "—") +
         " | " +
         (r.success ? "موفق" : "ناموفق") +
         " | " +
