@@ -4,28 +4,53 @@ const MAX_BODY = 8192;
 const SESSION_SECONDS = 8 * 60 * 60;
 const attempts = new Map();
 const json = (res, status, data, headers = {}) => {
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", ...headers });
+  res.writeHead(status, {
+    "content-type": "application/json; charset=utf-8",
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    ...headers,
+  });
   res.end(JSON.stringify(data));
 };
-const cookie = (req, name) => String(req.headers.cookie || "").split(";").map(x => x.trim()).find(x => x.startsWith(name + "="))?.slice(name.length + 1) || "";
-const sign = (value, secret) => crypto.createHmac("sha256", secret).update(value).digest("base64url");
+const cookie = (req, name) =>
+  String(req.headers.cookie || "")
+    .split(";")
+    .map((x) => x.trim())
+    .find((x) => x.startsWith(name + "="))
+    ?.slice(name.length + 1) || "";
+const sign = (value, secret) =>
+  crypto.createHmac("sha256", secret).update(value).digest("base64url");
 const session = (id, secret) => {
-  const p = Buffer.from(JSON.stringify({ id: String(id), exp: Math.floor(Date.now()/1000) + SESSION_SECONDS })).toString("base64url");
+  const p = Buffer.from(
+    JSON.stringify({ id: String(id), exp: Math.floor(Date.now() / 1000) + SESSION_SECONDS }),
+  ).toString("base64url");
   return p + "." + sign(p, secret);
 };
 const sessionId = (req, secret) => {
   const [p, s] = decodeURIComponent(cookie(req, "shah_admin")).split(".");
   if (!p || !s) return null;
-  const expected = sign(p, secret), a = Buffer.from(s), b = Buffer.from(expected);
-  if (a.length !== b.length || !crypto.timingSafeEqual(a,b)) return null;
-  try { const data = JSON.parse(Buffer.from(p,"base64url").toString()); return data.exp >= Math.floor(Date.now()/1000) ? String(data.id) : null; } catch { return null; }
+  const expected = sign(p, secret),
+    a = Buffer.from(s),
+    b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  try {
+    const data = JSON.parse(Buffer.from(p, "base64url").toString());
+    return data.exp >= Math.floor(Date.now() / 1000) ? String(data.id) : null;
+  } catch {
+    return null;
+  }
 };
-const body = async req => {
+const body = async (req) => {
   let raw = "";
-  for await (const chunk of req) { raw += chunk; if (raw.length > MAX_BODY) throw new Error("درخواست بیش از حد بزرگ است."); }
+  for await (const chunk of req) {
+    raw += chunk;
+    if (raw.length > MAX_BODY) throw new Error("درخواست بیش از حد بزرگ است.");
+  }
   return raw ? JSON.parse(raw) : {};
 };
-const page = username => String.raw`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071b16"><title>دیوان عالی | شاه شاهان</title>
+const page = (
+  username,
+) => String.raw`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071b16"><title>دیوان عالی | شاه شاهان</title>
 <style>
 :root{color-scheme:dark;--bg:#071b16;--panel:#102820;--line:#29483b;--gold:#d8b45a;--muted:#9bb2a5;--text:#f2f5ef}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0,#173b2c,transparent 35%),var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif}.shell{min-height:100vh;display:grid;grid-template-columns:245px 1fr}.side{background:#091f19;border-left:1px solid var(--line);padding:24px 16px;display:flex;flex-direction:column;gap:22px}.brand{padding:10px;border-bottom:1px solid var(--line)}.brand b{display:block;color:var(--gold);font-size:21px;margin-bottom:8px}.brand small,.sub{color:var(--muted)}nav{display:grid;gap:8px}button{font:inherit;cursor:pointer}nav button,.logout{border:1px solid transparent;background:transparent;color:#dce7df;text-align:right;padding:13px;border-radius:12px}nav button.active,nav button:hover{background:#18392c;border-color:#41644e;color:var(--gold)}.logout{margin-top:auto;border-color:var(--line)}main{padding:30px;max-width:1450px;width:100%;margin:auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px}h1{font-size:25px;margin:0 0 8px}.pill{border:1px solid #456b50;color:#b9d8bd;border-radius:99px;padding:8px 13px;font-size:12px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:20px 0}.card,.panel{background:linear-gradient(145deg,#132e24,#0e241d);border:1px solid var(--line);border-radius:17px;padding:19px}.card label{display:block;color:var(--muted);font-size:13px}.card strong{display:block;color:var(--gold);font-size:27px;margin-top:12px}.panel{margin-top:16px}.panel h2{font-size:17px;margin:0 0 16px}.toolbar{display:flex;gap:10px;margin-bottom:14px}input{background:#081d16;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px;min-width:220px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;padding:12px 9px;border-bottom:1px solid #294438}th{color:var(--gold)}td{color:#dce7df}.status{border-radius:99px;padding:5px 9px;background:#1d4634;color:#a8e0b8;font-size:11px}.off{background:#492b28;color:#ffc1b8}.notice{color:var(--muted);padding:22px;text-align:center}.login{min-height:100vh;display:grid;place-items:center;padding:20px}.loginbox{width:min(440px,100%);text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:38px 24px}.crown{font-size:44px;color:var(--gold)}.loginbox h1{color:var(--gold);margin:14px}.loginbox p{color:var(--muted);line-height:2}.widget{display:flex;justify-content:center;margin-top:24px}.hidden{display:none!important}@media(max-width:850px){.shell{grid-template-columns:1fr}.side{border:0;border-bottom:1px solid var(--line);padding:14px;gap:10px}nav{grid-template-columns:repeat(2,1fr)}.logout{margin:0}main{padding:17px}.cards{grid-template-columns:repeat(2,1fr)}}@media(max-width:520px){.top{align-items:flex-start;flex-direction:column;gap:12px}.card{padding:14px}.card strong{font-size:22px}.tablewrap{overflow:auto}table{min-width:620px}}
 </style></head><body>
@@ -57,60 +82,187 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
   const pathname = new URL(req.url, "http://localhost").pathname;
   if (pathname !== "/admin" && !pathname.startsWith("/api/admin")) return false;
   const secret = process.env.WEB_ADMIN_SESSION_SECRET || botToken;
-  if (!secret || secret.length < 32) { json(res,503,{error:"کلید امن پنل تنظیم نشده است."}); return true; }
-  if (pathname === "/admin" || pathname === "/admin/") {
-    try {
-      const me = await bot.api.getMe(), username = process.env.BOT_USERNAME || me.username;
-      res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"same-origin","content-security-policy":"default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; frame-src https://oauth.telegram.org; connect-src 'self'; frame-ancestors 'none'"});
-      res.end(page(username));
-    } catch { json(res,503,{error:"دریافت اطلاعات ربات برای ورود تلگرام ممکن نشد."}); }
+  if (!secret || secret.length < 32) {
+    json(res, 503, { error: "کلید امن پنل تنظیم نشده است." });
     return true;
   }
-  const secure = req.headers["x-forwarded-proto"] === "https" || req.socket.encrypted;
-  const setCookie = (value, age) => "shah_admin="+encodeURIComponent(value)+"; Path=/; HttpOnly; SameSite=Strict; Max-Age="+age+(secure?"; Secure":"");
-  if (pathname === "/api/admin/login" && req.method === "POST") {
-    const ip = String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown").split(",")[0], now=Date.now();
-    const attempt=attempts.get(ip)||{count:0,until:0};
-    if(attempt.until>now){json(res,429,{error:"تلاش ورود موقتاً محدود شده است."});return true;}
+  if (pathname === "/admin" || pathname === "/admin/") {
     try {
-      const auth=await body(req), hash=String(auth.hash||""), authDate=Number(auth.auth_date||0);
-      if(!/^[a-f0-9]{64}$/i.test(hash)||!auth.id||!authDate||Math.abs(now/1000-authDate)>300) throw new Error("اطلاعات ورود تلگرام نامعتبر یا منقضی است.");
-      const check=Object.keys(auth).filter(k=>k!=="hash").sort().map(k=>k+"="+auth[k]).join("\n");
-      const telegramSecret=crypto.createHash("sha256").update(botToken).digest(), expected=crypto.createHmac("sha256",telegramSecret).update(check).digest("hex");
-      const a=Buffer.from(hash,"hex"),b=Buffer.from(expected,"hex");
-      if(a.length!==b.length||!crypto.timingSafeEqual(a,b)) throw new Error("امضای ورود تلگرام معتبر نیست.");
-      const id=String(auth.id), allowed=id===String(ownerTelegramId)||(await pool.query("SELECT 1 FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",[id])).rowCount>0;
-      if(!allowed) throw new Error("این حساب تلگرام دسترسی مدیریتی ندارد.");
-      attempts.delete(ip);json(res,200,{ok:true},{"set-cookie":setCookie(session(id,secret),SESSION_SECONDS)});
-    } catch(error) {
-      attempt.count++;if(attempt.count>=5){attempt.count=0;attempt.until=Date.now()+600000;}attempts.set(ip,attempt);
-      json(res,401,{error:error.message||"ورود ناموفق بود."});
+      const me = await bot.api.getMe(),
+        username = process.env.BOT_USERNAME || me.username;
+      res.writeHead(200, {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "same-origin",
+        "content-security-policy":
+          "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; frame-src https://oauth.telegram.org; connect-src 'self'; frame-ancestors 'none'",
+      });
+      res.end(page(username));
+    } catch {
+      json(res, 503, { error: "دریافت اطلاعات ربات برای ورود تلگرام ممکن نشد." });
     }
     return true;
   }
-  if(pathname==="/api/admin/logout"&&req.method==="POST"){json(res,200,{ok:true},{"set-cookie":setCookie("",0)});return true;}
-  const id=sessionId(req,secret);
-  if(!id){json(res,401,{error:"ابتدا با حساب تلگرام وارد شوید."});return true;}
-  const roleRow=id===String(ownerTelegramId)?{role:"chief"}:(await pool.query("SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",[id])).rows[0];
-  if(!roleRow){json(res,403,{error:"دسترسی مدیریتی شما لغو شده است."});return true;}
-  const role=roleRow.role;
+  const secure = req.headers["x-forwarded-proto"] === "https" || req.socket.encrypted;
+  const setCookie = (value, age) =>
+    "shah_admin=" +
+    encodeURIComponent(value) +
+    "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" +
+    age +
+    (secure ? "; Secure" : "");
+  if (pathname === "/api/admin/login" && req.method === "POST") {
+    const ip = String(
+        req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown",
+      ).split(",")[0],
+      now = Date.now();
+    const attempt = attempts.get(ip) || { count: 0, until: 0 };
+    if (attempt.until > now) {
+      json(res, 429, { error: "تلاش ورود موقتاً محدود شده است." });
+      return true;
+    }
+    try {
+      const auth = await body(req),
+        hash = String(auth.hash || ""),
+        authDate = Number(auth.auth_date || 0);
+      if (
+        !/^[a-f0-9]{64}$/i.test(hash) ||
+        !auth.id ||
+        !authDate ||
+        Math.abs(now / 1000 - authDate) > 300
+      )
+        throw new Error("اطلاعات ورود تلگرام نامعتبر یا منقضی است.");
+      const check = Object.keys(auth)
+        .filter((k) => k !== "hash")
+        .sort()
+        .map((k) => k + "=" + auth[k])
+        .join("\n");
+      const telegramSecret = crypto.createHash("sha256").update(botToken).digest(),
+        expected = crypto.createHmac("sha256", telegramSecret).update(check).digest("hex");
+      const a = Buffer.from(hash, "hex"),
+        b = Buffer.from(expected, "hex");
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b))
+        throw new Error("امضای ورود تلگرام معتبر نیست.");
+      const id = String(auth.id),
+        allowed =
+          id === String(ownerTelegramId) ||
+          (
+            await pool.query(
+              "SELECT 1 FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",
+              [id],
+            )
+          ).rowCount > 0;
+      if (!allowed) throw new Error("این حساب تلگرام دسترسی مدیریتی ندارد.");
+      attempts.delete(ip);
+      json(
+        res,
+        200,
+        { ok: true },
+        { "set-cookie": setCookie(session(id, secret), SESSION_SECONDS) },
+      );
+    } catch (error) {
+      attempt.count++;
+      if (attempt.count >= 5) {
+        attempt.count = 0;
+        attempt.until = Date.now() + 600000;
+      }
+      attempts.set(ip, attempt);
+      json(res, 401, { error: error.message || "ورود ناموفق بود." });
+    }
+    return true;
+  }
+  if (pathname === "/api/admin/logout" && req.method === "POST") {
+    json(res, 200, { ok: true }, { "set-cookie": setCookie("", 0) });
+    return true;
+  }
+  const id = sessionId(req, secret);
+  if (!id) {
+    json(res, 401, { error: "ابتدا با حساب تلگرام وارد شوید." });
+    return true;
+  }
+  const roleRow =
+    id === String(ownerTelegramId)
+      ? { role: "chief" }
+      : (
+          await pool.query(
+            "SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",
+            [id],
+          )
+        ).rows[0];
+  if (!roleRow) {
+    json(res, 403, { error: "دسترسی مدیریتی شما لغو شده است." });
+    return true;
+  }
+  const role = roleRow.role;
   try {
-    if(pathname==="/api/admin/me"&&req.method==="GET"){
-      const p=id===String(ownerTelegramId)?null:(await pool.query("SELECT display_name,username FROM game_players WHERE telegram_id=$1",[id])).rows[0];
-      json(res,200,{id,role:role==="chief"?"مدیر ارشد":role==="executive"?"مدیر اجرایی":"ناظر",name:id===String(ownerTelegramId)?"مدیر ارشد":p?.display_name||(p?.username?"@"+p.username:"مدیر")});
-    } else if(pathname==="/api/admin/summary"&&req.method==="GET"){
-      const [p,c,r,s]=await Promise.all([pool.query("SELECT COUNT(*)::int AS count FROM game_players WHERE approved=TRUE"),pool.query("SELECT COUNT(DISTINCT country_id)::int AS count FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL"),pool.query("SELECT COUNT(*)::int AS count FROM game_country_requests WHERE status='pending'"),pool.query("SELECT COUNT(*)::int AS count FROM game_seasons WHERE status='active'")]);
-      json(res,200,{players:p.rows[0].count,countries:c.rows[0].count,requests:r.rows[0].count,seasons:s.rows[0].count});
-    } else if(pathname==="/api/admin/players"&&req.method==="GET"){
-      const q=String(new URL(req.url,"http://localhost").searchParams.get("q")||"").trim().slice(0,80);
-      const r=await pool.query("SELECT telegram_id,display_name,username,country_id,treasury,stability,COALESCE(bot_blocked,FALSE) AS blocked FROM game_players WHERE approved=TRUE AND ($1='' OR display_name ILIKE $2 OR username ILIKE $2 OR telegram_id::text LIKE $3 OR country_id ILIKE $2) ORDER BY display_name NULLS LAST LIMIT 100",[q,"%"+q+"%","%"+q+"%"]);
-      json(res,200,{rows:r.rows.map(p=>({...p,name:p.display_name||(p.username?"@"+p.username:"بازیکن")}))});
-    } else if(pathname==="/api/admin/requests"&&req.method==="GET"){
-      const r=await pool.query("SELECT r.id,r.telegram_id,r.country_id,r.status,r.created_at,p.display_name,p.username FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id ORDER BY CASE WHEN r.status='pending' THEN 0 ELSE 1 END,r.created_at DESC LIMIT 100");
-      json(res,200,{rows:r.rows.map(p=>({...p,name:p.display_name||(p.username?"@"+p.username:"بازیکن")}))});
-    } else if(pathname==="/api/admin/audit"&&req.method==="GET"){
-      const r=await pool.query("SELECT actor_telegram_id,action,target_telegram_id,success,details,created_at FROM game_admin_audit ORDER BY id DESC LIMIT 100");json(res,200,{rows:r.rows});
-    } else json(res,404,{error:"مسیر موردنظر پیدا نشد."});
-  } catch(error){console.error("Web admin request failed:",error);json(res,500,{error:"خطای داخلی در دریافت اطلاعات پنل رخ داد."});}
+    if (pathname === "/api/admin/me" && req.method === "GET") {
+      const p =
+        id === String(ownerTelegramId)
+          ? null
+          : (
+              await pool.query(
+                "SELECT display_name,username FROM game_players WHERE telegram_id=$1",
+                [id],
+              )
+            ).rows[0];
+      json(res, 200, {
+        id,
+        role: role === "chief" ? "مدیر ارشد" : role === "executive" ? "مدیر اجرایی" : "ناظر",
+        name:
+          id === String(ownerTelegramId)
+            ? "مدیر ارشد"
+            : p?.display_name || (p?.username ? "@" + p.username : "مدیر"),
+      });
+    } else if (pathname === "/api/admin/summary" && req.method === "GET") {
+      const [p, c, r, s] = await Promise.all([
+        pool.query("SELECT COUNT(*)::int AS count FROM game_players WHERE approved=TRUE"),
+        pool.query(
+          "SELECT COUNT(DISTINCT country_id)::int AS count FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL",
+        ),
+        pool.query(
+          "SELECT COUNT(*)::int AS count FROM game_country_requests WHERE status='pending'",
+        ),
+        pool.query("SELECT COUNT(*)::int AS count FROM game_seasons WHERE status='active'"),
+      ]);
+      json(res, 200, {
+        players: p.rows[0].count,
+        countries: c.rows[0].count,
+        requests: r.rows[0].count,
+        seasons: s.rows[0].count,
+      });
+    } else if (pathname === "/api/admin/players" && req.method === "GET") {
+      const q = String(new URL(req.url, "http://localhost").searchParams.get("q") || "")
+        .trim()
+        .slice(0, 80);
+      const r = await pool.query(
+        "SELECT telegram_id,display_name,username,country_id,treasury,stability,COALESCE(bot_blocked,FALSE) AS blocked FROM game_players WHERE approved=TRUE AND ($1='' OR display_name ILIKE $2 OR username ILIKE $2 OR telegram_id::text LIKE $3 OR country_id ILIKE $2) ORDER BY display_name NULLS LAST LIMIT 100",
+        [q, "%" + q + "%", "%" + q + "%"],
+      );
+      json(res, 200, {
+        rows: r.rows.map((p) => ({
+          ...p,
+          name: p.display_name || (p.username ? "@" + p.username : "بازیکن"),
+        })),
+      });
+    } else if (pathname === "/api/admin/requests" && req.method === "GET") {
+      const r = await pool.query(
+        "SELECT r.id,r.telegram_id,r.country_id,r.status,r.created_at,p.display_name,p.username FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id ORDER BY CASE WHEN r.status='pending' THEN 0 ELSE 1 END,r.created_at DESC LIMIT 100",
+      );
+      json(res, 200, {
+        rows: r.rows.map((p) => ({
+          ...p,
+          name: p.display_name || (p.username ? "@" + p.username : "بازیکن"),
+        })),
+      });
+    } else if (pathname === "/api/admin/audit" && req.method === "GET") {
+      const r = await pool.query(
+        "SELECT actor_telegram_id,action,target_telegram_id,success,details,created_at FROM game_admin_audit ORDER BY id DESC LIMIT 100",
+      );
+      json(res, 200, { rows: r.rows });
+    } else json(res, 404, { error: "مسیر موردنظر پیدا نشد." });
+  } catch (error) {
+    console.error("Web admin request failed:", error);
+    json(res, 500, { error: "خطای داخلی در دریافت اطلاعات پنل رخ داد." });
+  }
   return true;
 }
