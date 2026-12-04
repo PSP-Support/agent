@@ -1258,21 +1258,45 @@ export async function handleWebAdminRequest(
         });
       }
     } else if (/^\/api\/admin\/requests\/\d+$/.test(pathname) && req.method === "GET") {
-      const requestId=pathname.split("/").pop();
-      const request=(await pool.query(
-        "SELECT r.id,r.telegram_id::text,r.country_id,r.status,r.created_at,p.display_name,p.username,p.approved,p.bot_blocked,p.country_id AS current_country_id,p.ruler,p.government,p.treasury,p.population FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.id=$1",
-        [requestId]
-      )).rows[0];
-      if(!request){json(res,404,{error:"درخواست پیدا نشد."});return true;}
-      const countryInfo=countries.find(c=>c[0]===request.country_id)||null;
-      let membership="قابل بررسی نیست";
-      if(gameChannelId&&bot?.api){
-        try{
-          const member=await bot.api.getChatMember(gameChannelId,Number(request.telegram_id));
-          membership=["creator","administrator","member"].includes(member.status)||(member.status==="restricted"&&member.is_member)?"عضو کانال بازی است":"عضو کانال بازی نیست";
-        }catch{membership="بررسی عضویت ممکن نشد؛ دسترسی ربات به کانال را بررسی کنید."}
-      }else membership="شناسه کانال بازی تنظیم نشده است";
-      json(res,200,{request,country:countryInfo?{id:countryInfo[0],name:countryInfo[1],ruler:countryInfo[2],capital:countryInfo[3],population:countryInfo[4],treasury:countryInfo[5]}:null,membership});
+      const requestId = pathname.split("/").pop();
+      const request = (
+        await pool.query(
+          "SELECT r.id,r.telegram_id::text,r.country_id,r.status,r.created_at,p.display_name,p.username,p.approved,p.bot_blocked,p.country_id AS current_country_id,p.ruler,p.government,p.treasury,p.population FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.id=$1",
+          [requestId],
+        )
+      ).rows[0];
+      if (!request) {
+        json(res, 404, { error: "درخواست پیدا نشد." });
+        return true;
+      }
+      const countryInfo = countries.find((c) => c[0] === request.country_id) || null;
+      let membership = "قابل بررسی نیست";
+      if (gameChannelId && bot?.api) {
+        try {
+          const member = await bot.api.getChatMember(gameChannelId, Number(request.telegram_id));
+          membership =
+            ["creator", "administrator", "member"].includes(member.status) ||
+            (member.status === "restricted" && member.is_member)
+              ? "عضو کانال بازی است"
+              : "عضو کانال بازی نیست";
+        } catch {
+          membership = "بررسی عضویت ممکن نشد؛ دسترسی ربات به کانال را بررسی کنید.";
+        }
+      } else membership = "شناسه کانال بازی تنظیم نشده است";
+      json(res, 200, {
+        request,
+        country: countryInfo
+          ? {
+              id: countryInfo[0],
+              name: countryInfo[1],
+              ruler: countryInfo[2],
+              capital: countryInfo[3],
+              population: countryInfo[4],
+              treasury: countryInfo[5],
+            }
+          : null,
+        membership,
+      });
     } else if (pathname === "/api/admin/requests" && req.method === "GET") {
       const r = await pool.query(
         "SELECT r.id,r.telegram_id,r.country_id,r.status,r.created_at,p.display_name,p.username FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id ORDER BY CASE WHEN r.status='pending' THEN 0 ELSE 1 END,r.created_at DESC LIMIT 100",

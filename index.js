@@ -6403,7 +6403,11 @@ const server = http.createServer((req, res) => {
       oilField,
       oilStartingStock,
       settleOne,
-      gameChannelId: process.env.GAME_CHANNEL_ID || process.env.REQUIRED_CHANNEL_ID || process.env.CHANNEL_ID || null,
+      gameChannelId:
+        process.env.GAME_CHANNEL_ID ||
+        process.env.REQUIRED_CHANNEL_ID ||
+        process.env.CHANNEL_ID ||
+        null,
     }).catch((error) => {
       console.error("Web admin server error:", error);
       if (!res.headersSent) {
