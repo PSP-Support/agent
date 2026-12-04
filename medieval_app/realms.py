@@ -15,7 +15,7 @@ CONTINENTS = [
 # id, continent, region, Persian name, polity type, capital, historical overlord/status
 _ROWS = [
 ("abyssinia","africa","east","امپراتوری حبشه","امپراتوری","دربار سیار (ناحیه شیوا)","مستقل"),
-("ad al","africa","west","امپراتوری مالی","امپراتوری","نیانی","مستقل"),
+("mali","africa","west","امپراتوری مالی","امپراتوری","نیانی","مستقل"),
 ("kanem","africa","central","امپراتوری کانم","امپراتوری","نجیمی","مستقل"),
 ("bornu","africa","central","پادشاهی بورنو","پادشاهی","نگازارگامو","مستقل"),
 ("hafsid","africa","north","سلطنت حفصیان","سلطنت","تونس","مستقل"),
@@ -125,3 +125,12 @@ def regions_for(continent):
     return [(k,REGION_NAMES[continent][k]) for k in found]
 def realms_for(continent, region):
     return sorted((x for x in REALMS if x["continent"]==continent and x["region"]==region), key=lambda x:x["name"])
+
+# Historically attested names offered as inspiration; these are optional suggestions,
+# not a forced assignment of the actual 1400 ruler to a player's character.
+RULER_SUGGESTIONS = {
+    "africa": ["مانسا موسی", "سوننی علی", "علی بن عثمان"],
+    "asia": ["تیمور", "بایزید", "یونگ‌له"],
+    "europe": ["هانری", "شارل", "زیگیسموند"],
+    "americas": ["اویتزوتل", "نتساهوال‌کویوتل", "یاوار واکاک"],
+}
