@@ -342,10 +342,14 @@ export function registerAdminHandlers({
         (x.enabled ? "فعال" : "غیرفعال"),
       K([
         ...(x.chat_type === "channel" && x.enabled
-          ? [[{
-              text: x.is_news_channel ? "📰 کانال خبری فعلی" : "📰 انتخاب به‌عنوان کانال خبری",
-              callback_data: "intlchat:news:" + x.chat_id,
-            }]]
+          ? [
+              [
+                {
+                  text: x.is_news_channel ? "📰 کانال خبری فعلی" : "📰 انتخاب به‌عنوان کانال خبری",
+                  callback_data: "intlchat:news:" + x.chat_id,
+                },
+              ],
+            ]
           : []),
         [
           {
@@ -379,7 +383,9 @@ export function registerAdminHandlers({
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
-      await client.query("UPDATE game_managed_chats SET is_news_channel=FALSE WHERE is_news_channel=TRUE");
+      await client.query(
+        "UPDATE game_managed_chats SET is_news_channel=FALSE WHERE is_news_channel=TRUE",
+      );
       await client.query(
         "UPDATE game_managed_chats SET is_news_channel=TRUE,updated_at=NOW() WHERE chat_id=$1",
         [chatId],
@@ -393,9 +399,15 @@ export function registerAdminHandlers({
     }
     await edit(
       ctx,
-      "✅ کانال خبری شاه شاهان تعیین شد.\n\n📢 " + escapeAdminHtml(target.title) +
-        "\n🆔 <code>" + escapeAdminHtml(chatId) + "</code>\n\nنامه‌های سرگشاده و اطلاعیه‌های خودکار رویدادهای بازی به این کانال ارسال خواهند شد.",
-      K([[{ text: "⚙️ تنظیمات کانال", callback_data: "intlchat:open:" + chatId }], [{ text: "↩️ فهرست کانال‌ها", callback_data: "intlchats" }]]),
+      "✅ کانال خبری شاه شاهان تعیین شد.\n\n📢 " +
+        escapeAdminHtml(target.title) +
+        "\n🆔 <code>" +
+        escapeAdminHtml(chatId) +
+        "</code>\n\nنامه‌های سرگشاده و اطلاعیه‌های خودکار رویدادهای بازی به این کانال ارسال خواهند شد.",
+      K([
+        [{ text: "⚙️ تنظیمات کانال", callback_data: "intlchat:open:" + chatId }],
+        [{ text: "↩️ فهرست کانال‌ها", callback_data: "intlchats" }],
+      ]),
     );
   });
   bot.callbackQuery(/^intlchat:mandatory:(-?\d+)$/, async (ctx) => {
@@ -474,9 +486,15 @@ export function registerAdminHandlers({
     await ctx.answerCallbackQuery();
     if (!(await internationalAllowed(ctx))) return;
     const count = (
-      await pool.query("SELECT COUNT(*)::int AS n FROM game_managed_chats WHERE enabled=TRUE AND is_news_channel=TRUE AND chat_type='channel'")
+      await pool.query(
+        "SELECT COUNT(*)::int AS n FROM game_managed_chats WHERE enabled=TRUE AND is_news_channel=TRUE AND chat_type='channel'",
+      )
     ).rows[0].n;
-    if (!count) return say(ctx, "ابتدا از بخش مدیریت کانال‌ها، یک کانال فعال را به‌عنوان کانال خبری شاه شاهان انتخاب کنید.");
+    if (!count)
+      return say(
+        ctx,
+        "ابتدا از بخش مدیریت کانال‌ها، یک کانال فعال را به‌عنوان کانال خبری شاه شاهان انتخاب کنید.",
+      );
     pendingChannelActions.set(ctx.from.id, { step: "news" });
     await say(
       ctx,
