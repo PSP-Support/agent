@@ -236,7 +236,7 @@ const countryFlagCodes = {
   syria: "SY",
   lebanon: "LB",
   palestine: "PS",
-  kurdistan: "",
+  kurdistan: "IQ",
 };
 const countryFlag = (code) =>
   code ? String.fromCodePoint(...[...code].map((ch) => 127397 + ch.charCodeAt(0))) : "🏳️";
