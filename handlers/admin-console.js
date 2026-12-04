@@ -313,7 +313,8 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
       "دیوان عالی اداره امپراتوری‌ها",
       "━━━━━━━━━━━━━━━━━━",
       "👑 سمت: " + role,
-      "🔗 نام کاربری تلگرام: " + (ctx.from.username ? "@" + ctx.from.username : "نام کاربری ثبت نشده"),
+      "🔗 نام کاربری تلگرام: " +
+        (ctx.from.username ? "@" + ctx.from.username : "نام کاربری ثبت نشده"),
       "🟢 وضعیت دسترسی: فعال",
       "━━━━━━━━━━━━━━━━━━",
       "📊 <b>گزارش زنده دیوان</b>",
@@ -620,7 +621,9 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
     if (!(await requireChief(ctx))) return;
     const role = ctx.match[1],
       targetId = ctx.match[2];
-    const target = (await pool.query("SELECT username FROM game_players WHERE telegram_id=$1", [targetId])).rows[0];
+    const target = (
+      await pool.query("SELECT username FROM game_players WHERE telegram_id=$1", [targetId])
+    ).rows[0];
     pendingOtp.set(ctx.from.id, { step: "confirm", operation: { type: "assign", targetId, role } });
     await edit(
       ctx,
@@ -641,9 +644,10 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
     if (!(await requireChief(ctx))) return;
     const targetId = ctx.match[1];
     const role = (
-      await pool.query("SELECT r.role,p.username FROM game_admin_roles r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.telegram_id=$1 AND r.active=TRUE", [
-        targetId,
-      ])
+      await pool.query(
+        "SELECT r.role,p.username FROM game_admin_roles r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.telegram_id=$1 AND r.active=TRUE",
+        [targetId],
+      )
     ).rows[0];
     if (!role) {
       await edit(ctx, "این مدیر فعال نیست.", K([backRow()]));
