@@ -302,7 +302,7 @@ def register(bot, owner_id):
             if key in ("realm","stats"):
                 r=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
                 u=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
-                txt=f"🏰 <b>{html.escape(p['realm'])}</b>\n👑 {html.escape(p['display_name'])}\n\n💰 منابع:\n"+"\n".join(f"• {x['key']}: {x['amount']:,}" for x in r)+"\n\n⚔️ سپاه:\n"+"\n".join(f"• {x['key']}: {x['amount']:,}" for x in u)
+                txt=f"🏰 <b>{html.escape(p['realm'])}</b>\n👑 {html.escape(p['display_name'])}\n👥 جمعیت برآوردی: {p['population']:,} نفر\n\n💰 منابع:\n"+"\n".join(f"• {x['key']}: {x['amount']:,}" for x in r)+"\n\n⚔️ سپاه:\n"+"\n".join(f"• {x['key']}: {x['amount']:,}" for x in u)
             elif key=="build":
                 kb=types.InlineKeyboardMarkup(row_width=2)
                 for b in BUILDINGS: kb.add(types.InlineKeyboardButton(b.replace("_"," ").title(),callback_data="up:"+b))
