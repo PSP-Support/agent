@@ -5237,7 +5237,6 @@ async function showAdminPanel(ctx) {
       [{ text: "🚫 سلب کشور از بازیکن", callback_data: "intlrevoke:list" }],
       [{ text: "⛔ مسدودسازی بازیکن", callback_data: "intlblock" }],
       [{ text: "📢 مدیریت کانال‌ها و گروه‌ها", callback_data: "intlchats" }],
-      [{ text: "📰 ایجاد خبر در کانال", callback_data: "intlnews:new" }],
       [{ text: "💾 پشتیبان‌گیری و خروجی‌ها", callback_data: "backup:menu" }],
     ]),
   });
