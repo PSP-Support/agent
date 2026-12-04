@@ -95,8 +95,8 @@ def register(bot, owner_id):
                     return
                 resources=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
                 units=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
-            resource_lines="\n".join(f"• {html.escape(x['key'])}: {x['amount']:,}" for x in resources) or "ثبت نشده"
-            unit_lines="\n".join(f"• {html.escape(x['key'])}: {x['amount']:,}" for x in units) or "ثبت نشده"
+            resource_lines="\n".join(f"• {html.escape(resource_label(x['key']))}: {x['amount']:,}" for x in resources) or "ثبت نشده"
+            unit_lines="\n".join(f"• {html.escape(unit_label(x['key']))}: {x['amount']:,}" for x in units) or "ثبت نشده"
             bot.send_message(m.chat.id,
                 f"📊 <b>وضعیت فرمانروایی</b>\n🏰 قلمرو: {html.escape(p['realm'])}\n👑 فرمانروا: {html.escape(p['display_name'])}\n👥 جمعیت برآوردی: {p['population']:,} نفر\n\n💰 <b>منابع</b>\n{resource_lines}\n\n⚔️ <b>نیروها</b>\n{unit_lines}",
                 parse_mode="HTML")
