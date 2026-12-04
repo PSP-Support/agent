@@ -130,7 +130,19 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
     age +
     (secure ? "; Secure" : "");
   const clearAuthCookies = [setCookie("shah_admin", "", 0), setCookie("shah_pre", "", 0)];
+  if (req.method === "POST" && req.headers.origin) {
+    try {
+      if (new URL(String(req.headers.origin)).host !== String(req.headers.host || "")) {
+        json(res, 403, { error: "درخواست از مبدأ نامعتبر پذیرفته نشد." });
+        return true;
+      }
+    } catch {
+      json(res, 403, { error: "مبدأ درخواست معتبر نیست." });
+      return true;
+    }
+  }
   if (pathname === "/api/admin/login" && req.method === "POST") {
+    let attemptedId = null;
     const ip = String(
         req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown",
       ).split(",")[0],
@@ -144,6 +156,7 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
       const auth = await body(req),
         hash = String(auth.hash || ""),
         authDate = Number(auth.auth_date || 0);
+      if (/^\d{5,20}$/.test(String(auth.id || ""))) attemptedId = String(auth.id);
       if (
         !/^[a-f0-9]{64}$/i.test(hash) ||
         !auth.id ||
@@ -188,6 +201,12 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
         attempt.until = Date.now() + 600000;
       }
       attempts.set(ip, attempt);
+      try {
+        await pool.query(
+          "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_telegram_login_failed',FALSE,$2::jsonb)",
+          [attemptedId || ownerTelegramId, JSON.stringify({ reason: String(error.message || "login failed").slice(0, 160) })],
+        );
+      } catch {}
       json(res, 401, { error: error.message || "ورود ناموفق بود." });
     }
     return true;
