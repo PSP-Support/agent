@@ -619,7 +619,7 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
     pendingOtp.set(ctx.from.id, { step: "confirm", operation: { type: "assign", targetId, role } });
     await edit(
       ctx,
-      "🔎 تأیید اعطای سمت\nشناسه: <code>" +
+      "🔎 تأیید اعطای سمت\nآیدی تلگرام: <code>" +
         targetId +
         "</code>\nسمت: " +
         roleTitle(role) +
@@ -650,7 +650,7 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
     });
     await edit(
       ctx,
-      "⚠️ لغو کامل دسترسی مدیریتی\nشناسه: <code>" +
+      "⚠️ لغو کامل دسترسی مدیریتی\nآیدی تلگرام: <code>" +
         targetId +
         "</code>\nسمت فعلی: " +
         roleTitle(role.role) +
