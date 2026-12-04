@@ -471,7 +471,7 @@ let previousPending=null;function toast(message){$('toast').textContent=message;
 export async function handleWebAdminRequest(
   req,
   res,
-  { pool, ownerTelegramId, bot, botToken, oilField, oilStartingStock },
+  { pool, ownerTelegramId, bot, botToken, oilField, oilStartingStock, settleOne },
 ) {
   const pathname = new URL(req.url, "http://localhost").pathname;
   if (pathname !== "/admin" && !pathname.startsWith("/api/admin")) return false;
@@ -939,6 +939,7 @@ export async function handleWebAdminRequest(
         countries,
         oilField,
         oilStartingStock,
+        settleOne,
       });
       json(res, 200, result);
     } else if (pathname === "/api/admin/backup/status" && req.method === "GET") {
