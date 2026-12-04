@@ -122,7 +122,7 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
         "game_seasons",
       ];
       const result = await pool.query(
-        "SELECT name, to_regclass('public.' || name) IS NOT NULL AS present FROM unnest($1::text[]) AS name",
+        "SELECT name, to_regclass('public.' || name) IS NOT NULL AS present FROM unnest($1::text[]) AS t(name)",
         [required],
       );
       const missing = result.rows.filter((row) => !row.present).map((row) => row.name);
@@ -132,10 +132,15 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
         missing.length ? "جدول‌های ناقص: " + missing.join(", ") : "جداول اصلی موجودند",
       ]);
       const migrations = await pool.query("SELECT version FROM schema_migrations ORDER BY version");
+      const applied = new Set(migrations.rows.map((row) => row.version));
+      const requiredVersions = ["001", "003", "004", "005", "006", "007"];
+      const missingVersions = requiredVersions.filter((version) => !applied.has(version));
       checks.push([
         "مهاجرت‌های دیتابیس",
-        migrations.rows.length >= 7,
-        "نسخه‌های ثبت‌شده: " + migrations.rows.map((row) => row.version).join(", "),
+        missingVersions.length === 0,
+        missingVersions.length
+          ? "نسخه‌های ضروری اجرا نشده: " + missingVersions.join(", ")
+          : "مهاجرت‌های ضروری موجودند؛ مهاجرت ۰۰۲ در صورت عدم تأیید مقیاس اقتصادی عمداً اختیاری است",
       ]);
     } catch (error) {
       checks.push(["ساختار دیتابیس پنل", false, error.message]);
