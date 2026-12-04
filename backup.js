@@ -577,17 +577,20 @@ export function registerBackupFeatures(bot, opts) {
   bot.callbackQuery("backup:menu", async (ctx, next) => {
     if (!isAdmin(ctx)) return next();
     await ctx.answerCallbackQuery();
-    await ctx.reply("💾 <b>مرکز پشتیبان‌گیری شاه شاهان</b>\nیکی از قالب‌های قابل دریافت را انتخاب کن:", {
-      parse_mode: "HTML",
-      reply_markup: new InlineKeyboard()
-        .text("🧾 SQL استاندارد (.sql)", "backup:format:sql")
-        .row()
-        .text("🗜 SQL فشرده (.sql.gz)", "backup:format:sql.gz")
-        .row()
-        .text("📄 JSON خام (.json)", "backup:format:json")
-        .row()
-        .text("📦 JSON فشرده (.json.gz)", "backup:format:json.gz"),
-    });
+    await ctx.reply(
+      "💾 <b>مرکز پشتیبان‌گیری شاه شاهان</b>\nیکی از قالب‌های قابل دریافت را انتخاب کن:",
+      {
+        parse_mode: "HTML",
+        reply_markup: new InlineKeyboard()
+          .text("🧾 SQL استاندارد (.sql)", "backup:format:sql")
+          .row()
+          .text("🗜 SQL فشرده (.sql.gz)", "backup:format:sql.gz")
+          .row()
+          .text("📄 JSON خام (.json)", "backup:format:json")
+          .row()
+          .text("📦 JSON فشرده (.json.gz)", "backup:format:json.gz"),
+      },
+    );
   });
 
   bot.callbackQuery(/^backup:format:(json|json\.gz|sql|sql\.gz)$/, async (ctx, next) => {
@@ -602,7 +605,9 @@ export function registerBackupFeatures(bot, opts) {
         ? await createSqlBackup(pool, { compress: compressed })
         : await createBackup(pool, { passphrase, compress: compressed });
       const localSaved = dir
-        ? (isSql ? saveSqlLocal(dir, keep, result.filename, result.buffer, log) : saveLocal(dir, keep, result.filename, result.buffer, log))
+        ? isSql
+          ? saveSqlLocal(dir, keep, result.filename, result.buffer, log)
+          : saveLocal(dir, keep, result.filename, result.buffer, log)
         : false;
       let sent = false;
       if (result.buffer.length <= SEND_LIMIT) {
@@ -622,7 +627,9 @@ export function registerBackupFeatures(bot, opts) {
         (sent || localSaved ? "✅ فایل بکاپ آماده شد." : "⚠️ فایل ساخته شد اما ارسال/ذخیره نشد.") +
           (sent ? "\n📨 ارسال تلگرام: موفق" : "\n📨 ارسال تلگرام: انجام نشد (محدودیت حجم)") +
           (localSaved ? "\n💽 ذخیره محلی: موفق" : "\n💽 ذخیره محلی: انجام نشد") +
-          (dir ? "\n📁 مسیر: " + dir : "\n⚠️ برای نگهداری روی هاست، BACKUP_DIR را به Volume/فضای پایدار متصل کن.")
+          (dir
+            ? "\n📁 مسیر: " + dir
+            : "\n⚠️ برای نگهداری روی هاست، BACKUP_DIR را به Volume/فضای پایدار متصل کن."),
       );
     } catch (error) {
       log.error("Backup format generation failed:", error);
@@ -648,10 +655,14 @@ export function registerBackupFeatures(bot, opts) {
         sent = true;
       }
       await ctx.reply(
-        (sent || localSaved ? "✅ خروجی SQL آماده شد." : "⚠️ فایل SQL ساخته شد اما ارسال/ذخیره نشد.") +
-          (sent ? "\n📨 ارسال به تلگرام: موفق" : "\n📨 ارسال به تلگرام: انجام نشد (محدودیت حجم یا خطا)") +
+        (sent || localSaved
+          ? "✅ خروجی SQL آماده شد."
+          : "⚠️ فایل SQL ساخته شد اما ارسال/ذخیره نشد.") +
+          (sent
+            ? "\n📨 ارسال به تلگرام: موفق"
+            : "\n📨 ارسال به تلگرام: انجام نشد (محدودیت حجم یا خطا)") +
           (localSaved ? "\n💽 ذخیره محلی: موفق" : "\n💽 ذخیره محلی: انجام نشد") +
-          (dir ? "\n📁 مسیر: " + dir : "\n⚠️ مسیر ذخیره محلی تنظیم نشده است.")
+          (dir ? "\n📁 مسیر: " + dir : "\n⚠️ مسیر ذخیره محلی تنظیم نشده است."),
       );
     } catch (error) {
       log.error("SQL backup from admin menu failed:", error);
@@ -672,7 +683,7 @@ export function registerBackupFeatures(bot, opts) {
           "✅ بکاپ آماده شد." +
             (sent ? "\n📨 ارسال به تلگرام: موفق" : "\n📨 ارسال به تلگرام: ناموفق") +
             (localSaved ? "\n💽 ذخیره محلی: موفق" : "\n💽 ذخیره محلی: انجام نشد") +
-            (dir ? "\n📁 مسیر: " + dir : "\n⚠️ مسیر ذخیره محلی تنظیم نشده است.")
+            (dir ? "\n📁 مسیر: " + dir : "\n⚠️ مسیر ذخیره محلی تنظیم نشده است."),
         );
       } else {
         await ctx.reply("❌ بکاپ ساخته شد اما نه به تلگرام ارسال شد و نه در فضای محلی ذخیره شد.");

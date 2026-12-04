@@ -6,7 +6,11 @@ import { countryWeapons, weaponResourceCosts } from "./data/weapons.js";
 import { initDb } from "./db.js";
 import { createCallbackGuard } from "./handlers/callback-guard.js";
 import { registerAiWriter } from "./handlers/ai-writer.js";
-import { registerAdminHandlers, handleLoanAdminText, handleChannelAdminText } from "./handlers/admin.js";
+import {
+  registerAdminHandlers,
+  handleLoanAdminText,
+  handleChannelAdminText,
+} from "./handlers/admin.js";
 import { createAdminConsole } from "./handlers/admin-console.js";
 import { registerSeasonHandlers } from "./handlers/seasons.js";
 import { registerMarketHandlers } from "./handlers/market.js";
@@ -103,7 +107,10 @@ bot.use(async (ctx, next) => {
   const data = String(ctx.callbackQuery?.data || "");
   if (!data) return next();
   const isOwner = String(ctx.from?.id) === String(ownerTelegramId);
-  const adminAction = /^(adminpanel:|intl|approve_country:|reject_country:|reject_country_reason:|season:|backup:)/.test(data);
+  const adminAction =
+    /^(adminpanel:|intl|approve_country:|reject_country:|reject_country_reason:|season:|backup:)/.test(
+      data,
+    );
   if (!adminAction) return next();
   if (!isOwner) {
     const roleResult = await pool.query(
@@ -112,25 +119,58 @@ bot.use(async (ctx, next) => {
     );
     const role = roleResult.rows[0]?.role || null;
     let permission = "chief";
-    if (/^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlhome$|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlblock$|intlchats$|intlchat:open:)/.test(data)) permission = "read";
-    if (/^(intlresources$|intlgrant|intlchat:(?!open:)|intlnews:|approve_country:|reject_country:|reject_country_reason:|intlremove:country:|intlblock:\\d+$|intlblockplayer:\\d+$)/.test(data)) permission = "execute";
-    if (/^adminpanel:roles/.test(data) || /^backup:/.test(data) || /^intlloans/.test(data) ||
-        /^season:(?!home$|rankings:\\d+$|rank:(activity|governance|diplomacy|development|defense|economy|operations|total):\\d+$|player:\\d+:\\d+$|archive$)/.test(data)) permission = "chief";
-    const allowed = role === "executive" && ["read", "execute"].includes(permission) ||
-      role === "observer" && permission === "read";
+    if (
+      /^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlhome$|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlblock$|intlchats$|intlchat:open:)/.test(
+        data,
+      )
+    )
+      permission = "read";
+    if (
+      /^(intlresources$|intlgrant|intlchat:(?!open:)|intlnews:|approve_country:|reject_country:|reject_country_reason:|intlremove:country:|intlblock:\\d+$|intlblockplayer:\\d+$)/.test(
+        data,
+      )
+    )
+      permission = "execute";
+    if (
+      /^adminpanel:roles/.test(data) ||
+      /^backup:/.test(data) ||
+      /^intlloans/.test(data) ||
+      /^season:(?!home$|rankings:\\d+$|rank:(activity|governance|diplomacy|development|defense|economy|operations|total):\\d+$|player:\\d+:\\d+$|archive$)/.test(
+        data,
+      )
+    )
+      permission = "chief";
+    const allowed =
+      (role === "executive" && ["read", "execute"].includes(permission)) ||
+      (role === "observer" && permission === "read");
     if (!allowed) {
-      await ctx.answerCallbackQuery({ text: "سطح دسترسی شما برای این عملیات کافی نیست.", show_alert: true });
+      await ctx.answerCallbackQuery({
+        text: "سطح دسترسی شما برای این عملیات کافی نیست.",
+        show_alert: true,
+      });
       return;
     }
   }
-  const mutation = /^(intlgrantconfirm|intlblock:\\d+$|intlblockplayer:\\d+$|intlremove:country:|intlchat:(?!open:)|intlnews:publish|season:start|season:finish:confirm:|backup:restore)/.test(data);
+  const mutation =
+    /^(intlgrantconfirm|intlblock:\\d+$|intlblockplayer:\\d+$|intlremove:country:|intlchat:(?!open:)|intlnews:publish|season:start|season:finish:confirm:|backup:restore)/.test(
+      data,
+    );
   try {
     await next();
     if (mutation) {
-      const target = data.match(/^(?:intlblock|intlblockplayer|intlgrantpick):(\\d+)$/)?.[1] || null;
+      const target =
+        data.match(/^(?:intlblock|intlblockplayer|intlgrantpick):(\\d+)$/)?.[1] || null;
       await pool.query(
         "INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,success,details) VALUES($1,$2,$3,TRUE,$4::jsonb)",
-        [ctx.from.id, "admin_callback:" + data.split(":")[0], target, JSON.stringify({ callbackData: data, messageId: ctx.callbackQuery?.message?.message_id || null })],
+        [
+          ctx.from.id,
+          "admin_callback:" + data.split(":")[0],
+          target,
+          JSON.stringify({
+            callbackData: data,
+            messageId: ctx.callbackQuery?.message?.message_id || null,
+          }),
+        ],
       );
     }
   } catch (error) {
@@ -138,7 +178,14 @@ bot.use(async (ctx, next) => {
       try {
         await pool.query(
           "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,$2,FALSE,$3::jsonb)",
-          [ctx.from.id, "admin_callback:" + data.split(":")[0], JSON.stringify({ callbackData: data, error: String(error.message || error).slice(0, 300) })],
+          [
+            ctx.from.id,
+            "admin_callback:" + data.split(":")[0],
+            JSON.stringify({
+              callbackData: data,
+              error: String(error.message || error).slice(0, 300),
+            }),
+          ],
         );
       } catch (auditError) {
         console.error("Admin audit write failed:", auditError.message);
@@ -165,35 +212,70 @@ bot.use(async (ctx, next) => {
 
     const callbackData = String(ctx.callbackQuery?.data || "");
     if (callbackData === "channel:check") {
-      const requiredChats = (await pool.query("SELECT chat_id,title,username,invite_link FROM game_managed_chats WHERE enabled=TRUE AND mandatory=TRUE ORDER BY title")).rows;
+      const requiredChats = (
+        await pool.query(
+          "SELECT chat_id,title,username,invite_link FROM game_managed_chats WHERE enabled=TRUE AND mandatory=TRUE ORDER BY title",
+        )
+      ).rows;
       const missing = [];
       for (const chat of requiredChats) {
         try {
           const member = await bot.api.getChatMember(chat.chat_id, ctx.from.id);
-          if (!["creator", "administrator", "member"].includes(member.status) && !(member.status === "restricted" && member.is_member)) missing.push(chat);
-        } catch { missing.push(chat); }
+          if (
+            !["creator", "administrator", "member"].includes(member.status) &&
+            !(member.status === "restricted" && member.is_member)
+          )
+            missing.push(chat);
+        } catch {
+          missing.push(chat);
+        }
       }
       if (missing.length) {
-        await ctx.answerCallbackQuery({ text: "هنوز عضویت شما در همه مقصدهای اجباری تأیید نشده است.", show_alert: true });
+        await ctx.answerCallbackQuery({
+          text: "هنوز عضویت شما در همه مقصدهای اجباری تأیید نشده است.",
+          show_alert: true,
+        });
         return;
       }
       return next();
     }
-    const requiredChats = (await pool.query("SELECT chat_id,title,username,invite_link FROM game_managed_chats WHERE enabled=TRUE AND mandatory=TRUE ORDER BY title")).rows;
+    const requiredChats = (
+      await pool.query(
+        "SELECT chat_id,title,username,invite_link FROM game_managed_chats WHERE enabled=TRUE AND mandatory=TRUE ORDER BY title",
+      )
+    ).rows;
     if (requiredChats.length) {
       const missing = [];
       for (const chat of requiredChats) {
         try {
           const member = await bot.api.getChatMember(chat.chat_id, ctx.from.id);
-          if (!["creator", "administrator", "member"].includes(member.status) && !(member.status === "restricted" && member.is_member)) missing.push(chat);
-        } catch { missing.push(chat); }
+          if (
+            !["creator", "administrator", "member"].includes(member.status) &&
+            !(member.status === "restricted" && member.is_member)
+          )
+            missing.push(chat);
+        } catch {
+          missing.push(chat);
+        }
       }
       if (missing.length) {
-        const rows = missing.map((chat) => [{ text: "📢 عضویت در " + chat.title, url: chat.username ? "https://t.me/" + chat.username : chat.invite_link }]).filter((row) => row[0].url);
+        const rows = missing
+          .map((chat) => [
+            {
+              text: "📢 عضویت در " + chat.title,
+              url: chat.username ? "https://t.me/" + chat.username : chat.invite_link,
+            },
+          ])
+          .filter((row) => row[0].url);
         rows.push([{ text: "🔄 بررسی عضویت", callback_data: "channel:check" }]);
-        const text = "🔒 برای استفاده از شاه شاهان، ابتدا در کانال‌ها و گروه‌های زیر عضو شوید و سپس «بررسی عضویت» را بزنید.\n\n" + missing.map((x) => "• " + x.title).join("\n");
+        const text =
+          "🔒 برای استفاده از شاه شاهان، ابتدا در کانال‌ها و گروه‌های زیر عضو شوید و سپس «بررسی عضویت» را بزنید.\n\n" +
+          missing.map((x) => "• " + x.title).join("\n");
         if (ctx.callbackQuery) {
-          await ctx.answerCallbackQuery({ text: "ابتدا عضویت اجباری را تکمیل کنید.", show_alert: true });
+          await ctx.answerCallbackQuery({
+            text: "ابتدا عضویت اجباری را تکمیل کنید.",
+            show_alert: true,
+          });
           await ctx.reply(text, { reply_markup: K(rows) });
         } else if (ctx.message) {
           await ctx.reply(text, { reply_markup: K(rows) });
@@ -205,17 +287,35 @@ bot.use(async (ctx, next) => {
     if (p?.approved) {
       const isRepayment = /^loan:repay:\\d+$/.test(String(ctx.callbackQuery?.data || ""));
       if (!isRepayment) {
-        const overdue = (await pool.query(
-          "SELECT id,amount,interest_pct,paid_amount FROM game_international_loans WHERE player_id=$1 AND status='active' AND forgiven_at IS NULL AND due_at<=NOW() AND (exempt_until IS NULL OR exempt_until<=NOW()) ORDER BY due_at",
-          [ctx.from.id],
-        )).rows;
+        const overdue = (
+          await pool.query(
+            "SELECT id,amount,interest_pct,paid_amount FROM game_international_loans WHERE player_id=$1 AND status='active' AND forgiven_at IS NULL AND due_at<=NOW() AND (exempt_until IS NULL OR exempt_until<=NOW()) ORDER BY due_at",
+            [ctx.from.id],
+          )
+        ).rows;
         if (overdue.length) {
           const rows = overdue.map((loan) => {
-            const due = Math.max(0, Math.round(Number(loan.amount) * (1 + Number(loan.interest_pct) / 100) - Number(loan.paid_amount)));
-            return [{ text: "💳 پرداخت بدهی " + money(due), callback_data: "loan:repay:" + loan.id }];
+            const due = Math.max(
+              0,
+              Math.round(
+                Number(loan.amount) * (1 + Number(loan.interest_pct) / 100) -
+                  Number(loan.paid_amount),
+              ),
+            );
+            return [
+              { text: "💳 پرداخت بدهی " + money(due), callback_data: "loan:repay:" + loan.id },
+            ];
           });
-          if (ctx.callbackQuery) await ctx.answerCallbackQuery({ text: "برای ادامه ابتدا وام را تسویه کنید.", show_alert: true });
-          else if (ctx.message) await ctx.reply("⛔️ امکانات بازی شما تا تسویه وام سررسیدشده موقتاً قفل است. فقط بازپرداخت بدهی فعال است.", { reply_markup: K(rows) });
+          if (ctx.callbackQuery)
+            await ctx.answerCallbackQuery({
+              text: "برای ادامه ابتدا وام را تسویه کنید.",
+              show_alert: true,
+            });
+          else if (ctx.message)
+            await ctx.reply(
+              "⛔️ امکانات بازی شما تا تسویه وام سررسیدشده موقتاً قفل است. فقط بازپرداخت بدهی فعال است.",
+              { reply_markup: K(rows) },
+            );
           return;
         }
       }
@@ -248,10 +348,7 @@ const mainReply = () =>
     .row()
     .text("✍️ دبیرخانه هوشمند")
     .resized();
-const adminReply = () =>
-  new Keyboard()
-    .text("🌐 پنل سازمان بین‌الملل")
-    .resized();
+const adminReply = () => new Keyboard().text("🌐 پنل سازمان بین‌الملل").resized();
 const nationReply = () =>
   new Keyboard()
     .text("🏛️ دربار و کشور")
@@ -1496,14 +1593,22 @@ bot.command("cancel", async (ctx) => {
 bot.on("message:text", async (ctx) => {
   const rejection = pendingRejectNotes.get(ctx.from.id);
   if (rejection) {
-    const note = String(ctx.message.text || "").trim().slice(0, 500);
-    if (!note) { await ctx.reply("توضیح خالی است؛ لطفاً توضیح کوتاهی ارسال کنید."); return; }
+    const note = String(ctx.message.text || "")
+      .trim()
+      .slice(0, 500);
+    if (!note) {
+      await ctx.reply("توضیح خالی است؛ لطفاً توضیح کوتاهی ارسال کنید.");
+      return;
+    }
     pendingRejectNotes.delete(ctx.from.id);
     await finalizeCountryRejection(ctx, rejection.requestId, rejection.reason, note);
     return;
   }
   if (await handleChannelAdminText(ctx, { ownerTelegramId, pool, bot })) return;
-  if (await handleLoanAdminText(ctx, { ownerTelegramId, money, getEconomyScale: () => economyScale })) return;
+  if (
+    await handleLoanAdminText(ctx, { ownerTelegramId, money, getEconomyScale: () => economyScale })
+  )
+    return;
   const menuText = ctx.message.text.trim();
   if (String(ctx.from.id) === String(ownerTelegramId)) {
     const grant = pendingAdminGrant.get(ctx.from.id);
@@ -2385,7 +2490,12 @@ bot.callbackQuery(/^approve_country:(\d+)$/, async (ctx) => {
       );
       await client.query(
         "INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,target_country_id,success,details) VALUES($1,'country_request_auto_rejected',$2,$3,TRUE,$4::jsonb)",
-        [ctx.from.id, req.telegram_id, req.country_id, JSON.stringify({ reason: "country_already_assigned" })],
+        [
+          ctx.from.id,
+          req.telegram_id,
+          req.country_id,
+          JSON.stringify({ reason: "country_already_assigned" }),
+        ],
       );
       await client.query("COMMIT");
       try {
@@ -2434,7 +2544,10 @@ bot.callbackQuery(/^approve_country:(\d+)$/, async (ctx) => {
     await edit(
       ctx,
       "✅ درخواست تأیید شد و کشور واگذار شد.",
-      K([[{ text: "↩️ بازگشت به فهرست درخواست‌ها", callback_data: "intlrequests" }],[{ text: "🌐 سازمان بین‌الملل", callback_data: "intlhome" }]]),
+      K([
+        [{ text: "↩️ بازگشت به فهرست درخواست‌ها", callback_data: "intlrequests" }],
+        [{ text: "🌐 سازمان بین‌الملل", callback_data: "intlhome" }],
+      ]),
     );
   } catch (e) {
     await client.query("ROLLBACK");
@@ -2454,38 +2567,59 @@ bot.callbackQuery(/^reject_country:(\d+)$/, async (ctx) => {
     ["5", "درخواست تکراری است"],
     ["6", "سایر موارد (ثبت توضیح مدیر)"],
   ];
-  const rows = reasons.map(([code, label]) => [{ text: label, callback_data: "reject_country_reason:" + id + ":" + code }]);
+  const rows = reasons.map(([code, label]) => [
+    { text: label, callback_data: "reject_country_reason:" + id + ":" + code },
+  ]);
   rows.push([{ text: "↩️ بازگشت به مشخصات درخواست", callback_data: "intlrequest:" + id }]);
-  await edit(ctx, "<b>❌ علت رد درخواست را انتخاب کنید</b>\nبازیکن علت رد را به‌صورت شخصی‌سازی‌شده دریافت می‌کند.", K(rows));
+  await edit(
+    ctx,
+    "<b>❌ علت رد درخواست را انتخاب کنید</b>\nبازیکن علت رد را به‌صورت شخصی‌سازی‌شده دریافت می‌کند.",
+    K(rows),
+  );
 });
 bot.callbackQuery(/^reject_country_reason:(\d+):([1-6])$/, async (ctx) => {
   await ctx.answerCallbackQuery();
-  const id = Number(ctx.match[1]), code = ctx.match[2];
+  const id = Number(ctx.match[1]),
+    code = ctx.match[2];
   const labels = {
-    "1": "کشور قبلاً به بازیکن دیگری واگذار شده است",
-    "2": "عضویت در کانال رسمی بازی تأیید نشده است",
-    "3": "اطلاعات درخواست ناقص یا نامعتبر است",
-    "4": "شرایط ورود بازیکن احراز نشده است",
-    "5": "درخواست تکراری است",
-    "6": "سایر موارد",
+    1: "کشور قبلاً به بازیکن دیگری واگذار شده است",
+    2: "عضویت در کانال رسمی بازی تأیید نشده است",
+    3: "اطلاعات درخواست ناقص یا نامعتبر است",
+    4: "شرایط ورود بازیکن احراز نشده است",
+    5: "درخواست تکراری است",
+    6: "سایر موارد",
   };
   if (code === "6") {
     pendingRejectNotes.set(ctx.from.id, { requestId: id, reason: labels[code] });
-    await edit(ctx, "توضیح تکمیلی علت رد را ارسال کنید. برای لغو به فهرست درخواست‌ها بازگردید.", K([[{ text: "↩️ بازگشت به درخواست", callback_data: "intlrequest:" + id }]]));
+    await edit(
+      ctx,
+      "توضیح تکمیلی علت رد را ارسال کنید. برای لغو به فهرست درخواست‌ها بازگردید.",
+      K([[{ text: "↩️ بازگشت به درخواست", callback_data: "intlrequest:" + id }]]),
+    );
     return;
   }
   await finalizeCountryRejection(ctx, id, labels[code], "");
 });
 async function finalizeCountryRejection(ctx, id, reason, note) {
-  const req = (await pool.query(
-    "UPDATE game_country_requests SET status='rejected',processed_at=NOW() WHERE id=$1 AND status='pending' RETURNING telegram_id,country_id",
-    [id],
-  )).rows[0];
+  const req = (
+    await pool.query(
+      "UPDATE game_country_requests SET status='rejected',processed_at=NOW() WHERE id=$1 AND status='pending' RETURNING telegram_id,country_id",
+      [id],
+    )
+  ).rows[0];
   if (!req) {
-    await edit(ctx, "این درخواست قبلاً بررسی شده یا وجود ندارد.", K([[{ text: "↩️ فهرست درخواست‌ها", callback_data: "intlrequests" }]]));
+    await edit(
+      ctx,
+      "این درخواست قبلاً بررسی شده یا وجود ندارد.",
+      K([[{ text: "↩️ فهرست درخواست‌ها", callback_data: "intlrequests" }]]),
+    );
     return;
   }
-  const player = (await pool.query("SELECT display_name,username FROM game_players WHERE telegram_id=$1", [req.telegram_id])).rows[0];
+  const player = (
+    await pool.query("SELECT display_name,username FROM game_players WHERE telegram_id=$1", [
+      req.telegram_id,
+    ])
+  ).rows[0];
   const countryName = country(req.country_id)?.[1] || req.country_id;
   await pool.query(
     "INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,target_country_id,success,details) VALUES($1,'country_request_rejected',$2,$3,TRUE,$4::jsonb)",
@@ -2494,22 +2628,35 @@ async function finalizeCountryRejection(ctx, id, reason, note) {
   try {
     await bot.api.sendMessage(
       req.telegram_id,
-      "❌ نتیجه بررسی درخواست کشور\n\n👤 بازیکن: " + (player?.display_name || (player?.username ? "@" + player.username : "فرمانروا")) +
-      "\n🌍 کشور درخواستی: " + countryName + "\n📋 علت رد: " + reason +
-      (note ? "\n📝 توضیح سازمان: " + note : "") +
-      "\n\nمی‌توانید پس از رفع مورد اعلام‌شده، کشور دیگری را انتخاب و درخواست جدید ثبت کنید.",
+      "❌ نتیجه بررسی درخواست کشور\n\n👤 بازیکن: " +
+        (player?.display_name || (player?.username ? "@" + player.username : "فرمانروا")) +
+        "\n🌍 کشور درخواستی: " +
+        countryName +
+        "\n📋 علت رد: " +
+        reason +
+        (note ? "\n📝 توضیح سازمان: " + note : "") +
+        "\n\nمی‌توانید پس از رفع مورد اعلام‌شده، کشور دیگری را انتخاب و درخواست جدید ثبت کنید.",
       { reply_markup: K([[{ text: "🌍 انتخاب کشور دیگر", callback_data: "start" }]]) },
     );
   } catch (error) {
     await pool.query(
       "INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,target_country_id,success,details) VALUES($1,'country_rejection_notification_failed',$2,$3,FALSE,$4::jsonb)",
-      [ctx.from.id, req.telegram_id, req.country_id, JSON.stringify({ error: String(error.message || error).slice(0, 300) })],
+      [
+        ctx.from.id,
+        req.telegram_id,
+        req.country_id,
+        JSON.stringify({ error: String(error.message || error).slice(0, 300) }),
+      ],
     );
   }
-  await edit(ctx, "❌ درخواست رد شد و نتیجه برای بازیکن ارسال شد.", K([
-    [{ text: "↩️ بازگشت به فهرست درخواست‌ها", callback_data: "intlrequests" }],
-    [{ text: "🌐 بازگشت به سازمان بین‌الملل", callback_data: "intlhome" }],
-  ]));
+  await edit(
+    ctx,
+    "❌ درخواست رد شد و نتیجه برای بازیکن ارسال شد.",
+    K([
+      [{ text: "↩️ بازگشت به فهرست درخواست‌ها", callback_data: "intlrequests" }],
+      [{ text: "🌐 بازگشت به سازمان بین‌الملل", callback_data: "intlhome" }],
+    ]),
+  );
 }
 bot.callbackQuery(/^n:status$/, async (ctx) => {
   try {
@@ -2821,86 +2968,286 @@ bot.callbackQuery("n:internal", async (ctx) => {
   await ctx.answerCallbackQuery();
   const p = await ready(ctx);
   if (!p) return;
-  await edit(ctx, "<b>🏛️ سیاست داخلی و اداره کشور</b>\n━━━━━━━━━━━━━━━━━━\nبخش موردنظر را انتخاب کنید.", K([
-    [{ text: "👥 ساختار جمعیت", callback_data: "internal:population" }, { text: "💰 سیاست مالیاتی", callback_data: "internal:tax" }],
-    [{ text: "📊 افکار عمومی", callback_data: "internal:opinion" }, { text: "🚨 بحران‌های داخلی", callback_data: "internal:crises" }],
-    [{ text: "⚒️ فرمان‌های فوق‌العاده", callback_data: "internal:emergency" }, { text: "🏛️ نهادهای حکومتی", callback_data: "internal:institutions" }],
-    [{ text: "🗺️ ایالات و ولایات", callback_data: "internal:provinces" }, { text: "🏥 سلامت همگانی", callback_data: "internal:health" }],
-    [{ text: "🛡️ آمادگی ملی", callback_data: "internal:readiness" }, { text: "📈 شاخص‌های ملی", callback_data: "internal:indicators" }],
-    [{ text: "📜 وقایع و رویدادها", callback_data: "internal:history" }],
-    [{ text: "📒 دفتر کل خزانه", callback_data: "internal:ledger" }, { text: "💹 گزارش جریان مالی", callback_data: "internal:finance" }],
-    [{ text: "↩️ بازگشت به دربار", callback_data: "m:n" }]
-  ]));
+  await edit(
+    ctx,
+    "<b>🏛️ سیاست داخلی و اداره کشور</b>\n━━━━━━━━━━━━━━━━━━\nبخش موردنظر را انتخاب کنید.",
+    K([
+      [
+        { text: "👥 ساختار جمعیت", callback_data: "internal:population" },
+        { text: "💰 سیاست مالیاتی", callback_data: "internal:tax" },
+      ],
+      [
+        { text: "📊 افکار عمومی", callback_data: "internal:opinion" },
+        { text: "🚨 بحران‌های داخلی", callback_data: "internal:crises" },
+      ],
+      [
+        { text: "⚒️ فرمان‌های فوق‌العاده", callback_data: "internal:emergency" },
+        { text: "🏛️ نهادهای حکومتی", callback_data: "internal:institutions" },
+      ],
+      [
+        { text: "🗺️ ایالات و ولایات", callback_data: "internal:provinces" },
+        { text: "🏥 سلامت همگانی", callback_data: "internal:health" },
+      ],
+      [
+        { text: "🛡️ آمادگی ملی", callback_data: "internal:readiness" },
+        { text: "📈 شاخص‌های ملی", callback_data: "internal:indicators" },
+      ],
+      [{ text: "📜 وقایع و رویدادها", callback_data: "internal:history" }],
+      [
+        { text: "📒 دفتر کل خزانه", callback_data: "internal:ledger" },
+        { text: "💹 گزارش جریان مالی", callback_data: "internal:finance" },
+      ],
+      [{ text: "↩️ بازگشت به دربار", callback_data: "m:n" }],
+    ]),
+  );
 });
-bot.callbackQuery(/^internal:(population|tax|opinion|crises|emergency|institutions|provinces|health|readiness|indicators|history|ledger|finance)$/, async (ctx) => {
-  await ctx.answerCallbackQuery();
-  const p = await ready(ctx);
-  if (!p) return;
-  const key = ctx.match[1], d = calcEconomy(p, economyScale);
-  const names = { population:"👥 ساختار جمعیت", tax:"💰 سیاست مالیاتی", opinion:"📊 افکار عمومی", crises:"🚨 بحران‌های داخلی", emergency:"⚒️ فرمان‌های فوق‌العاده", institutions:"🏛️ نهادهای حکومتی", provinces:"🗺️ ایالات و ولایات", health:"🏥 سلامت همگانی", readiness:"🛡️ آمادگی ملی", indicators:"📈 شاخص‌های ملی", history:"📜 وقایع و رویدادها", ledger:"📒 دفتر کل خزانه", finance:"💹 گزارش جریان مالی" };
-  let body = "<b>" + names[key] + "</b>\n", rows = [];
-  if (key === "population") {
-    body += "جمعیت: " + fmt(p.population) + "\nآموزش: " + fmt(p.education) + "\nسلامت: " + fmt(p.health) + "\nحقوق متوسط: " + money(p.wage) + "\nاعتبارات خدمات عمومی: " + money(p.service_budget);
-    rows.push([{text:"➖ حقوق",callback_data:"adj:wage:-10"},{text:"➕ حقوق",callback_data:"adj:wage:10"}],[{text:"➖ خدمات",callback_data:"adj:service_budget:-100"},{text:"➕ خدمات",callback_data:"adj:service_budget:100"}]);
-  } else if (key === "tax") {
-    body += "مالیات: " + fmt(p.tax_rate) + "٪\nتعرفه: " + fmt(p.tariff) + "٪\nافزایش مالیات درآمد را بالا می‌برد اما ثبات و مشروعیت را کاهش می‌دهد.";
-    rows.push([{text:"➖ مالیات",callback_data:"adj:tax:-1"},{text:"➕ مالیات",callback_data:"adj:tax:1"}],[{text:"➖ تعرفه",callback_data:"adj:tariff:-1"},{text:"➕ تعرفه",callback_data:"adj:tariff:1"}]);
-  } else if (key === "opinion") {
-    body += "ثبات: " + fmt(p.stability) + "٪\nمشروعیت: " + fmt(p.legitimacy) + "٪\nروحیه: " + fmt(p.morale) + "٪";
-  } else if (key === "crises") {
-    const c = [];
-    if (p.stability < 30) c.push("🔴 ناآرامی گسترده: ثبات بسیار پایین");
-    else if (p.stability < 50) c.push("🟠 تنش اجتماعی: ثبات پایین");
-    if (p.legitimacy < 35) c.push("🟠 بحران مشروعیت");
-    if (p.health < 35) c.push("🟠 بحران بهداشت عمومی");
-    if (p.grain <= 0) c.push("🔴 کمبود غله");
-    body += c.length ? c.join("\n") : "🟢 بر اساس شاخص‌های موجود بحران فعالی شناسایی نشد.";
-  } else if (key === "emergency") {
-    body += "فرمان آرام‌سازی و آشتی ملی هزینه‌بر است و ثبات و مشروعیت را بهبود می‌دهد.\nهزینه: ۰٫۲۵ میلیون دلار.";
-    rows.push([{text:"🕊️ اجرای فرمان آرام‌سازی",callback_data:"internal:action:stability"}]);
-  } else if (key === "institutions") {
-    body += "آموزش: " + fmt(p.education) + "\nسلامت: " + fmt(p.health) + "\nزیرساخت: " + fmt(p.infrastructure) + "\nصنعت: " + fmt(p.industry) + "\nکشاورزی: " + fmt(p.agriculture) + "\nاین شاخص‌ها نمایانگر ظرفیت نهادهای عمومی هستند.";
-  } else if (key === "provinces") {
-    body += "در نسخه فعلی داده تفکیکی استان‌ها/ولایات در پایگاه داده وجود ندارد؛ برای جلوگیری از نمایش اطلاعات ساختگی، فقط آمار ملی ارائه می‌شود.";
-  } else if (key === "health") {
-    body += "سلامت عمومی: " + fmt(p.health) + " از ۱۰۰\nهزینه کارزار بهداشت عمومی: ۰٫۱۵ میلیون دلار.";
-    rows.push([{text:"💉 اجرای کارزار بهداشت عمومی",callback_data:"internal:action:health"}]);
-  } else if (key === "readiness") {
-    const m = (await pool.query("SELECT readiness,CASE WHEN last_maneuver_date=CURRENT_DATE THEN maneuvers_today ELSE 0 END AS maneuvers_today FROM game_maneuver_stats WHERE owner_id=$1",[ctx.from.id])).rows[0];
-    body += "ثبات: " + fmt(p.stability) + "٪\nروحیه: " + fmt(p.morale) + "٪\nآمادگی رزمی: " + fmt(m?.readiness || 0) + "٪\nمانورهای امروز: " + Number(m?.maneuvers_today || 0);
-  } else if (key === "indicators") {
-    body += "ثبات: " + fmt(p.stability) + "٪\nمشروعیت: " + fmt(p.legitimacy) + "٪\nجمعیت: " + fmt(p.population) + "\nآموزش: " + fmt(p.education) + "\nسلامت: " + fmt(p.health) + "\nصنعت: " + fmt(p.industry) + "\nکشاورزی: " + fmt(p.agriculture) + "\nزیرساخت: " + fmt(p.infrastructure);
-  } else if (key === "history" || key === "ledger") {
-    const r = await pool.query("SELECT description,amount,balance FROM game_ledger WHERE telegram_id=$1 ORDER BY id DESC LIMIT 15",[ctx.from.id]);
-    body += r.rows.length ? r.rows.map(x => "• " + x.description + " — " + (Number(x.amount)>=0?"+":"") + money(x.amount) + (key==="ledger" ? " | مانده: "+money(x.balance) : "")).join("\n") : "هنوز رویدادی در دفتر ثبت نشده است.";
-  } else if (key === "finance") {
-    body += "درآمد روزانه: " + money(d.income) + "\nمالیات: " + money(d.tax) + "\nتولید و تعرفه: " + money(d.production+d.tariff) + "\nموجودی خزانه: " + money(p.treasury) + "\nهزینه نقدی روزانه ثابت اعمال نمی‌شود.";
-  }
-  rows.push([{text:"↩️ بازگشت به سیاست داخلی",callback_data:"n:internal"}],[{text:"🏛️ بازگشت به دربار",callback_data:"m:n"}]);
-  await edit(ctx, body, K(rows));
-});
+bot.callbackQuery(
+  /^internal:(population|tax|opinion|crises|emergency|institutions|provinces|health|readiness|indicators|history|ledger|finance)$/,
+  async (ctx) => {
+    await ctx.answerCallbackQuery();
+    const p = await ready(ctx);
+    if (!p) return;
+    const key = ctx.match[1],
+      d = calcEconomy(p, economyScale);
+    const names = {
+      population: "👥 ساختار جمعیت",
+      tax: "💰 سیاست مالیاتی",
+      opinion: "📊 افکار عمومی",
+      crises: "🚨 بحران‌های داخلی",
+      emergency: "⚒️ فرمان‌های فوق‌العاده",
+      institutions: "🏛️ نهادهای حکومتی",
+      provinces: "🗺️ ایالات و ولایات",
+      health: "🏥 سلامت همگانی",
+      readiness: "🛡️ آمادگی ملی",
+      indicators: "📈 شاخص‌های ملی",
+      history: "📜 وقایع و رویدادها",
+      ledger: "📒 دفتر کل خزانه",
+      finance: "💹 گزارش جریان مالی",
+    };
+    let body = "<b>" + names[key] + "</b>\n",
+      rows = [];
+    if (key === "population") {
+      body +=
+        "جمعیت: " +
+        fmt(p.population) +
+        "\nآموزش: " +
+        fmt(p.education) +
+        "\nسلامت: " +
+        fmt(p.health) +
+        "\nحقوق متوسط: " +
+        money(p.wage) +
+        "\nاعتبارات خدمات عمومی: " +
+        money(p.service_budget);
+      rows.push(
+        [
+          { text: "➖ حقوق", callback_data: "adj:wage:-10" },
+          { text: "➕ حقوق", callback_data: "adj:wage:10" },
+        ],
+        [
+          { text: "➖ خدمات", callback_data: "adj:service_budget:-100" },
+          { text: "➕ خدمات", callback_data: "adj:service_budget:100" },
+        ],
+      );
+    } else if (key === "tax") {
+      body +=
+        "مالیات: " +
+        fmt(p.tax_rate) +
+        "٪\nتعرفه: " +
+        fmt(p.tariff) +
+        "٪\nافزایش مالیات درآمد را بالا می‌برد اما ثبات و مشروعیت را کاهش می‌دهد.";
+      rows.push(
+        [
+          { text: "➖ مالیات", callback_data: "adj:tax:-1" },
+          { text: "➕ مالیات", callback_data: "adj:tax:1" },
+        ],
+        [
+          { text: "➖ تعرفه", callback_data: "adj:tariff:-1" },
+          { text: "➕ تعرفه", callback_data: "adj:tariff:1" },
+        ],
+      );
+    } else if (key === "opinion") {
+      body +=
+        "ثبات: " +
+        fmt(p.stability) +
+        "٪\nمشروعیت: " +
+        fmt(p.legitimacy) +
+        "٪\nروحیه: " +
+        fmt(p.morale) +
+        "٪";
+    } else if (key === "crises") {
+      const c = [];
+      if (p.stability < 30) c.push("🔴 ناآرامی گسترده: ثبات بسیار پایین");
+      else if (p.stability < 50) c.push("🟠 تنش اجتماعی: ثبات پایین");
+      if (p.legitimacy < 35) c.push("🟠 بحران مشروعیت");
+      if (p.health < 35) c.push("🟠 بحران بهداشت عمومی");
+      if (p.grain <= 0) c.push("🔴 کمبود غله");
+      body += c.length ? c.join("\n") : "🟢 بر اساس شاخص‌های موجود بحران فعالی شناسایی نشد.";
+    } else if (key === "emergency") {
+      body +=
+        "فرمان آرام‌سازی و آشتی ملی هزینه‌بر است و ثبات و مشروعیت را بهبود می‌دهد.\nهزینه: ۰٫۲۵ میلیون دلار.";
+      rows.push([{ text: "🕊️ اجرای فرمان آرام‌سازی", callback_data: "internal:action:stability" }]);
+    } else if (key === "institutions") {
+      body +=
+        "آموزش: " +
+        fmt(p.education) +
+        "\nسلامت: " +
+        fmt(p.health) +
+        "\nزیرساخت: " +
+        fmt(p.infrastructure) +
+        "\nصنعت: " +
+        fmt(p.industry) +
+        "\nکشاورزی: " +
+        fmt(p.agriculture) +
+        "\nاین شاخص‌ها نمایانگر ظرفیت نهادهای عمومی هستند.";
+    } else if (key === "provinces") {
+      body +=
+        "در نسخه فعلی داده تفکیکی استان‌ها/ولایات در پایگاه داده وجود ندارد؛ برای جلوگیری از نمایش اطلاعات ساختگی، فقط آمار ملی ارائه می‌شود.";
+    } else if (key === "health") {
+      body +=
+        "سلامت عمومی: " + fmt(p.health) + " از ۱۰۰\nهزینه کارزار بهداشت عمومی: ۰٫۱۵ میلیون دلار.";
+      rows.push([
+        { text: "💉 اجرای کارزار بهداشت عمومی", callback_data: "internal:action:health" },
+      ]);
+    } else if (key === "readiness") {
+      const m = (
+        await pool.query(
+          "SELECT readiness,CASE WHEN last_maneuver_date=CURRENT_DATE THEN maneuvers_today ELSE 0 END AS maneuvers_today FROM game_maneuver_stats WHERE owner_id=$1",
+          [ctx.from.id],
+        )
+      ).rows[0];
+      body +=
+        "ثبات: " +
+        fmt(p.stability) +
+        "٪\nروحیه: " +
+        fmt(p.morale) +
+        "٪\nآمادگی رزمی: " +
+        fmt(m?.readiness || 0) +
+        "٪\nمانورهای امروز: " +
+        Number(m?.maneuvers_today || 0);
+    } else if (key === "indicators") {
+      body +=
+        "ثبات: " +
+        fmt(p.stability) +
+        "٪\nمشروعیت: " +
+        fmt(p.legitimacy) +
+        "٪\nجمعیت: " +
+        fmt(p.population) +
+        "\nآموزش: " +
+        fmt(p.education) +
+        "\nسلامت: " +
+        fmt(p.health) +
+        "\nصنعت: " +
+        fmt(p.industry) +
+        "\nکشاورزی: " +
+        fmt(p.agriculture) +
+        "\nزیرساخت: " +
+        fmt(p.infrastructure);
+    } else if (key === "history" || key === "ledger") {
+      const r = await pool.query(
+        "SELECT description,amount,balance FROM game_ledger WHERE telegram_id=$1 ORDER BY id DESC LIMIT 15",
+        [ctx.from.id],
+      );
+      body += r.rows.length
+        ? r.rows
+            .map(
+              (x) =>
+                "• " +
+                x.description +
+                " — " +
+                (Number(x.amount) >= 0 ? "+" : "") +
+                money(x.amount) +
+                (key === "ledger" ? " | مانده: " + money(x.balance) : ""),
+            )
+            .join("\n")
+        : "هنوز رویدادی در دفتر ثبت نشده است.";
+    } else if (key === "finance") {
+      body +=
+        "درآمد روزانه: " +
+        money(d.income) +
+        "\nمالیات: " +
+        money(d.tax) +
+        "\nتولید و تعرفه: " +
+        money(d.production + d.tariff) +
+        "\nموجودی خزانه: " +
+        money(p.treasury) +
+        "\nهزینه نقدی روزانه ثابت اعمال نمی‌شود.";
+    }
+    rows.push(
+      [{ text: "↩️ بازگشت به سیاست داخلی", callback_data: "n:internal" }],
+      [{ text: "🏛️ بازگشت به دربار", callback_data: "m:n" }],
+    );
+    await edit(ctx, body, K(rows));
+  },
+);
 bot.callbackQuery(/^internal:action:(stability|health)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const p = await ready(ctx);
   if (!p) return;
-  const action = ctx.match[1], cost = (action === "stability" ? 250000 : 150000) * economyScale;
+  const action = ctx.match[1],
+    cost = (action === "stability" ? 250000 : 150000) * economyScale;
   const c = await pool.connect();
   try {
     await c.query("BEGIN");
-    const row = (await c.query("SELECT treasury FROM game_players WHERE telegram_id=$1 FOR UPDATE",[ctx.from.id])).rows[0];
+    const row = (
+      await c.query("SELECT treasury FROM game_players WHERE telegram_id=$1 FOR UPDATE", [
+        ctx.from.id,
+      ])
+    ).rows[0];
     if (!row || Number(row.treasury) < cost) {
       await c.query("ROLLBACK");
-      await edit(ctx,"❌ خزانه کافی نیست. هزینه: "+money(cost),K([[{text:"↩️ بازگشت",callback_data:"n:internal"}]]));
+      await edit(
+        ctx,
+        "❌ خزانه کافی نیست. هزینه: " + money(cost),
+        K([[{ text: "↩️ بازگشت", callback_data: "n:internal" }]]),
+      );
       return;
     }
-    if (action === "stability") await c.query("UPDATE game_players SET treasury=treasury-$2,stability=LEAST(100,stability+5),legitimacy=LEAST(100,legitimacy+2) WHERE telegram_id=$1",[ctx.from.id,cost]);
-    else await c.query("UPDATE game_players SET treasury=treasury-$2,health=LEAST(100,health+5) WHERE telegram_id=$1",[ctx.from.id,cost]);
-    const fresh = (await c.query("SELECT treasury FROM game_players WHERE telegram_id=$1",[ctx.from.id])).rows[0];
-    await c.query("INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",[ctx.from.id,action==="stability"?"فرمان آرام‌سازی و آشتی ملی":"کارزار بهداشت عمومی",-cost,fresh.treasury]);
+    if (action === "stability")
+      await c.query(
+        "UPDATE game_players SET treasury=treasury-$2,stability=LEAST(100,stability+5),legitimacy=LEAST(100,legitimacy+2) WHERE telegram_id=$1",
+        [ctx.from.id, cost],
+      );
+    else
+      await c.query(
+        "UPDATE game_players SET treasury=treasury-$2,health=LEAST(100,health+5) WHERE telegram_id=$1",
+        [ctx.from.id, cost],
+      );
+    const fresh = (
+      await c.query("SELECT treasury FROM game_players WHERE telegram_id=$1", [ctx.from.id])
+    ).rows[0];
+    await c.query(
+      "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",
+      [
+        ctx.from.id,
+        action === "stability" ? "فرمان آرام‌سازی و آشتی ملی" : "کارزار بهداشت عمومی",
+        -cost,
+        fresh.treasury,
+      ],
+    );
     await c.query("COMMIT");
-  } catch (e) { await c.query("ROLLBACK"); throw e; } finally { c.release(); }
+  } catch (e) {
+    await c.query("ROLLBACK");
+    throw e;
+  } finally {
+    c.release();
+  }
   const fresh = await get(ctx.from.id);
-  await edit(ctx,"✅ فرمان اجرا شد.\nخزانه: "+money(fresh.treasury)+"\nثبات: "+fmt(fresh.stability)+"٪ | مشروعیت: "+fmt(fresh.legitimacy)+"٪ | سلامت: "+fmt(fresh.health)+"٪",K([[{text:"🏛️ سیاست داخلی",callback_data:"n:internal"}],[{text:"🏛️ دربار",callback_data:"m:n"}]]));
+  await edit(
+    ctx,
+    "✅ فرمان اجرا شد.\nخزانه: " +
+      money(fresh.treasury) +
+      "\nثبات: " +
+      fmt(fresh.stability) +
+      "٪ | مشروعیت: " +
+      fmt(fresh.legitimacy) +
+      "٪ | سلامت: " +
+      fmt(fresh.health) +
+      "٪",
+    K([
+      [{ text: "🏛️ سیاست داخلی", callback_data: "n:internal" }],
+      [{ text: "🏛️ دربار", callback_data: "m:n" }],
+    ]),
+  );
 });
 bot.callbackQuery(/^commodity:([A-Z]+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
@@ -5035,143 +5382,173 @@ async function internationalAllowed(ctx) {
 const intlAdminOnly = async (ctx, permission = "execute") => {
   const role = await adminRole(ctx);
   const readPermissions = ["read"];
-  const executivePermissions = ["read", "execute", "requests", "resources", "country", "block", "channels", "reports"];
-  const allowed = role === "chief" ||
+  const executivePermissions = [
+    "read",
+    "execute",
+    "requests",
+    "resources",
+    "country",
+    "block",
+    "channels",
+    "reports",
+  ];
+  const allowed =
+    role === "chief" ||
     (role === "observer" && readPermissions.includes(permission)) ||
     (role === "executive" && executivePermissions.includes(permission));
   if (!allowed) {
-    await ctx.answerCallbackQuery({ text: "سطح دسترسی شما برای این عملیات کافی نیست.", show_alert: true });
+    await ctx.answerCallbackQuery({
+      text: "سطح دسترسی شما برای این عملیات کافی نیست.",
+      show_alert: true,
+    });
     return false;
   }
   return true;
 };
-bot.callbackQuery(
-  /^(intlrequests|intlplayers|intlresources|intlblock)$/,
-  async (ctx) => {
-    const action = ctx.callbackQuery.data;
-    const permission = action === "intlrequests" || action === "intlplayers" ? "read" :
-      action === "intlresources" ? "resources" : "block";
-    if (!(await intlAdminOnly(ctx, permission))) return;
-    await ctx.answerCallbackQuery();
-    if (action === "intlrequests") {
-      const rows = (
-        await pool.query(
-          "SELECT r.id,r.telegram_id,r.country_id,r.created_at,p.display_name,p.username FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.status='pending' ORDER BY r.created_at DESC,r.id DESC LIMIT 50",
-        )
-      ).rows;
-      const buttons = rows.map((r) => [{
-        text: "👤 " + (r.display_name || (r.username ? "@" + r.username : "بازیکن")) + " · " + r.telegram_id,
+bot.callbackQuery(/^(intlrequests|intlplayers|intlresources|intlblock)$/, async (ctx) => {
+  const action = ctx.callbackQuery.data;
+  const permission =
+    action === "intlrequests" || action === "intlplayers"
+      ? "read"
+      : action === "intlresources"
+        ? "resources"
+        : "block";
+  if (!(await intlAdminOnly(ctx, permission))) return;
+  await ctx.answerCallbackQuery();
+  if (action === "intlrequests") {
+    const rows = (
+      await pool.query(
+        "SELECT r.id,r.telegram_id,r.country_id,r.created_at,p.display_name,p.username FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.status='pending' ORDER BY r.created_at DESC,r.id DESC LIMIT 50",
+      )
+    ).rows;
+    const buttons = rows.map((r) => [
+      {
+        text:
+          "👤 " +
+          (r.display_name || (r.username ? "@" + r.username : "بازیکن")) +
+          " · " +
+          r.telegram_id,
         callback_data: "intlrequest:" + r.id,
-      }]);
-      if (!buttons.length) buttons.push([{ text: "درخواست در انتظاری وجود ندارد", callback_data: "noop" }]);
-      buttons.push([{ text: "↩️ بازگشت به سازمان بین‌الملل", callback_data: "intlhome" }]);
-      await edit(
-        ctx,
-        "<b>🪪 فهرست درخواست‌های کشور</b>\nبرای مشاهده مشخصات، روی نام بازیکن بزنید.\n📨 درخواست‌های در انتظار: " + rows.length,
-        K(buttons),
-      );
+      },
+    ]);
+    if (!buttons.length)
+      buttons.push([{ text: "درخواست در انتظاری وجود ندارد", callback_data: "noop" }]);
+    buttons.push([{ text: "↩️ بازگشت به سازمان بین‌الملل", callback_data: "intlhome" }]);
+    await edit(
+      ctx,
+      "<b>🪪 فهرست درخواست‌های کشور</b>\nبرای مشاهده مشخصات، روی نام بازیکن بزنید.\n📨 درخواست‌های در انتظار: " +
+        rows.length,
+      K(buttons),
+    );
+    return;
+  }
+  if (action === "intlplayers") {
+    const rows = (
+      await pool.query(
+        "SELECT p.telegram_id,p.display_name,p.country_id,p.approved, " +
+          "(SELECT r.country_id FROM game_country_requests r WHERE r.telegram_id=p.telegram_id AND r.status='pending' ORDER BY r.id DESC LIMIT 1) AS pending_country_id, " +
+          "EXISTS(SELECT 1 FROM game_country_requests r WHERE r.telegram_id=p.telegram_id AND r.status='pending') AS has_pending_request " +
+          "FROM game_players p WHERE p.approved=TRUE AND p.country_id IS NOT NULL ORDER BY p.display_name",
+      )
+    ).rows;
+    if (!rows.length) {
+      await ctx.reply("بازیکنی ثبت نشده است.", { reply_markup: adminReply() });
       return;
     }
-    if (action === "intlplayers") {
-      const rows = (
-        await pool.query(
-          "SELECT p.telegram_id,p.display_name,p.country_id,p.approved, " +
-            "(SELECT r.country_id FROM game_country_requests r WHERE r.telegram_id=p.telegram_id AND r.status='pending' ORDER BY r.id DESC LIMIT 1) AS pending_country_id, " +
-            "EXISTS(SELECT 1 FROM game_country_requests r WHERE r.telegram_id=p.telegram_id AND r.status='pending') AS has_pending_request " +
-            "FROM game_players p WHERE p.approved=TRUE AND p.country_id IS NOT NULL ORDER BY p.display_name",
-        )
-      ).rows;
-      if (!rows.length) {
-        await ctx.reply("بازیکنی ثبت نشده است.", { reply_markup: adminReply() });
-        return;
+    const header = "🔍 <b>فهرست بازیکنان شاه شاهان</b>\n👥 تعداد کل: " + rows.length + "\n\n";
+    const entries = rows.map((p, index) => {
+      const c = country(p.country_id);
+      return (
+        index +
+        1 +
+        ") 👤 " +
+        (p.display_name || "بازیکن") +
+        "\n🆔 " +
+        p.telegram_id +
+        "\n🌐 " +
+        (c?.[1] ||
+          (p.pending_country_id
+            ? country(p.pending_country_id)?.[1] || "کشور درخواستی"
+            : "بدون کشور")) +
+        "\n📌 وضعیت: " +
+        (p.approved
+          ? "فعال"
+          : p.has_pending_request
+            ? "در انتظار تأیید درخواست کشور"
+            : "بدون درخواست فعال") +
+        "\n━━━━━━━━━━━━━━"
+      );
+    });
+    // Send a consolidated list, splitting only if Telegram's message length limit requires it.
+    let chunk = header;
+    let chunkNo = 1;
+    for (const entry of entries) {
+      if (chunk.length + entry.length + 2 > 3800) {
+        await ctx.reply(chunk, { parse_mode: "HTML" });
+        chunkNo++;
+        chunk = "🔍 <b>فهرست بازیکنان — ادامه " + chunkNo + "</b>\n\n";
       }
-      const header = "🔍 <b>فهرست بازیکنان شاه شاهان</b>\n👥 تعداد کل: " + rows.length + "\n\n";
-      const entries = rows.map((p, index) => {
-        const c = country(p.country_id);
-        return (
-          index +
-          1 +
-          ") 👤 " +
+      chunk += entry + "\n\n";
+    }
+    if (chunk.trim()) await ctx.reply(chunk, { parse_mode: "HTML", reply_markup: adminReply() });
+    return;
+  }
+  if (action === "intlresources") {
+    const activePlayers = (
+      await pool.query(
+        "SELECT DISTINCT ON (country_id) telegram_id,country_id FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL ORDER BY country_id,telegram_id LIMIT 100",
+      )
+    ).rows;
+    const rows = activePlayers.map((p) => [
+      {
+        text: "🌍 " + (country(p.country_id)?.[1] || "کشور"),
+        callback_data: "intlgrantpick:" + p.telegram_id,
+      },
+    ]);
+    if (!rows.length)
+      rows.push([{ text: "کشور فعالی برای اعطای منابع وجود ندارد.", callback_data: "noop" }]);
+    rows.push([{ text: "❌ لغو عملیات", callback_data: "intlgrantcancel" }]);
+    await ctx.reply(
+      "📦 <b>اعطای منابع از سازمان بین‌الملل</b>\nابتدا کشور موردنظر را انتخاب کنید:",
+      {
+        parse_mode: "HTML",
+        reply_markup: K(rows),
+      },
+    );
+    return;
+  }
+  if (action === "intlblock") {
+    const rows = (
+      await pool.query(
+        "SELECT telegram_id,display_name,bot_blocked FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL ORDER BY display_name LIMIT 30",
+      )
+    ).rows;
+    if (!rows.length) {
+      await ctx.reply("بازیکنی ثبت نشده است.", { reply_markup: adminReply() });
+      return;
+    }
+    for (const p of rows) {
+      await ctx.reply(
+        "⛔ " +
           (p.display_name || "بازیکن") +
           "\n🆔 " +
           p.telegram_id +
-          "\n🌐 " +
-          (c?.[1] ||
-            (p.pending_country_id
-              ? country(p.pending_country_id)?.[1] || "کشور درخواستی"
-              : "بدون کشور")) +
-          "\n📌 وضعیت: " +
-          (p.approved
-            ? "فعال"
-            : p.has_pending_request
-              ? "در انتظار تأیید درخواست کشور"
-              : "بدون درخواست فعال") +
-          "\n━━━━━━━━━━━━━━"
-        );
-      });
-      // Send a consolidated list, splitting only if Telegram's message length limit requires it.
-      let chunk = header;
-      let chunkNo = 1;
-      for (const entry of entries) {
-        if (chunk.length + entry.length + 2 > 3800) {
-          await ctx.reply(chunk, { parse_mode: "HTML" });
-          chunkNo++;
-          chunk = "🔍 <b>فهرست بازیکنان — ادامه " + chunkNo + "</b>\n\n";
-        }
-        chunk += entry + "\n\n";
-      }
-      if (chunk.trim()) await ctx.reply(chunk, { parse_mode: "HTML", reply_markup: adminReply() });
-      return;
+          "\nوضعیت: " +
+          (p.bot_blocked ? "مسدود" : "آزاد"),
+        {
+          reply_markup: K([
+            [
+              {
+                text: p.bot_blocked ? "رفع مسدودی" : "مسدود کردن",
+                callback_data: "intlblockplayer:" + p.telegram_id,
+              },
+            ],
+          ]),
+        },
+      );
     }
-    if (action === "intlresources") {
-      const activePlayers = (await pool.query(
-        "SELECT DISTINCT ON (country_id) telegram_id,country_id FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL ORDER BY country_id,telegram_id LIMIT 100",
-      )).rows;
-      const rows = activePlayers.map((p) => [{
-        text: "🌍 " + (country(p.country_id)?.[1] || "کشور"),
-        callback_data: "intlgrantpick:" + p.telegram_id,
-      }]);
-      if (!rows.length) rows.push([{ text: "کشور فعالی برای اعطای منابع وجود ندارد.", callback_data: "noop" }]);
-      rows.push([{ text: "❌ لغو عملیات", callback_data: "intlgrantcancel" }]);
-      await ctx.reply("📦 <b>اعطای منابع از سازمان بین‌الملل</b>\nابتدا کشور موردنظر را انتخاب کنید:", {
-        parse_mode: "HTML",
-        reply_markup: K(rows),
-      });
-      return;
-    }
-    if (action === "intlblock") {
-      const rows = (
-        await pool.query(
-          "SELECT telegram_id,display_name,bot_blocked FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL ORDER BY display_name LIMIT 30",
-        )
-      ).rows;
-      if (!rows.length) {
-        await ctx.reply("بازیکنی ثبت نشده است.", { reply_markup: adminReply() });
-        return;
-      }
-      for (const p of rows) {
-        await ctx.reply(
-          "⛔ " +
-            (p.display_name || "بازیکن") +
-            "\n🆔 " +
-            p.telegram_id +
-            "\nوضعیت: " +
-            (p.bot_blocked ? "مسدود" : "آزاد"),
-          {
-            reply_markup: K([
-              [
-                {
-                  text: p.bot_blocked ? "رفع مسدودی" : "مسدود کردن",
-                  callback_data: "intlblockplayer:" + p.telegram_id,
-                },
-              ],
-            ]),
-          },
-        );
-      }
-    }
-  },
-);
+  }
+});
 const adminGrantResources = {
   grain: { column: "grain", label: "غله", unit: "تن", divisor: 1000 },
   coal: { column: "coal", label: "زغال‌سنگ", unit: "تن", divisor: 1000 },
@@ -5196,31 +5573,54 @@ const adminGrantResources = {
 bot.callbackQuery(/^intlgrantpick:(\d+)$/, async (ctx) => {
   if (!(await intlAdminOnly(ctx, "resources"))) return;
   const id = ctx.match[1];
-  const p = (await pool.query(
-    "SELECT telegram_id,display_name,country_id FROM game_players WHERE telegram_id=$1 AND approved=TRUE AND country_id IS NOT NULL",
-    [id],
-  )).rows[0];
+  const p = (
+    await pool.query(
+      "SELECT telegram_id,display_name,country_id FROM game_players WHERE telegram_id=$1 AND approved=TRUE AND country_id IS NOT NULL",
+      [id],
+    )
+  ).rows[0];
   if (!p) {
-    await ctx.answerCallbackQuery({ text: "این کشور دیگر فعال نیست؛ فهرست را دوباره باز کنید.", show_alert: true });
+    await ctx.answerCallbackQuery({
+      text: "این کشور دیگر فعال نیست؛ فهرست را دوباره باز کنید.",
+      show_alert: true,
+    });
     return;
   }
   await ctx.answerCallbackQuery();
   pendingAdminGrant.set(ctx.from.id, {
-    step: "resource", targetId: String(p.telegram_id),
-    targetName: p.display_name || String(p.telegram_id), countryId: p.country_id,
+    step: "resource",
+    targetId: String(p.telegram_id),
+    targetName: p.display_name || String(p.telegram_id),
+    countryId: p.country_id,
   });
   await ctx.reply(
-    "📦 کشور انتخاب‌شده: " + (country(p.country_id)?.[1] || "کشور") +
-    "\n👤 بازیکن: " + (p.display_name || p.telegram_id) +
-    "\nنوع منبع موردنظر را انتخاب کنید:",
-    { reply_markup: K([
-      [{ text: "🌾 غله", callback_data: "intlgrantresource:grain" }, { text: "🪨 زغال‌سنگ", callback_data: "intlgrantresource:coal" }],
-      [{ text: "⛓️ آهن", callback_data: "intlgrantresource:iron" }, { text: "🧵 پارچه", callback_data: "intlgrantresource:cloth" }],
-      [{ text: "🛢️ نفت", callback_data: "intlgrantresource:oil_stock" }, { text: "🥇 طلا", callback_data: "intlgrantresource:gold_stock" }],
-      [{ text: "⚡ برق", callback_data: "intlgrantresource:electricity_stock" }, { text: "⛽ سوخت", callback_data: "intlgrantresource:fuel_stock" }],
-      [{ text: "💵 خزانه (میلیون دلار)", callback_data: "intlgrantresource:cash" }],
-      [{ text: "❌ لغو عملیات", callback_data: "intlgrantcancel" }],
-    ]) },
+    "📦 کشور انتخاب‌شده: " +
+      (country(p.country_id)?.[1] || "کشور") +
+      "\n👤 بازیکن: " +
+      (p.display_name || p.telegram_id) +
+      "\nنوع منبع موردنظر را انتخاب کنید:",
+    {
+      reply_markup: K([
+        [
+          { text: "🌾 غله", callback_data: "intlgrantresource:grain" },
+          { text: "🪨 زغال‌سنگ", callback_data: "intlgrantresource:coal" },
+        ],
+        [
+          { text: "⛓️ آهن", callback_data: "intlgrantresource:iron" },
+          { text: "🧵 پارچه", callback_data: "intlgrantresource:cloth" },
+        ],
+        [
+          { text: "🛢️ نفت", callback_data: "intlgrantresource:oil_stock" },
+          { text: "🥇 طلا", callback_data: "intlgrantresource:gold_stock" },
+        ],
+        [
+          { text: "⚡ برق", callback_data: "intlgrantresource:electricity_stock" },
+          { text: "⛽ سوخت", callback_data: "intlgrantresource:fuel_stock" },
+        ],
+        [{ text: "💵 خزانه (میلیون دلار)", callback_data: "intlgrantresource:cash" }],
+        [{ text: "❌ لغو عملیات", callback_data: "intlgrantcancel" }],
+      ]),
+    },
   );
 });
 bot.callbackQuery(
@@ -6040,18 +6440,23 @@ if (!isTest) {
       if (releaseNotice.scope === "admin") {
         recipients = [{ telegram_id: ownerTelegramId }];
       } else if (releaseNotice.scope === "country") {
-        recipients = (await pool.query(
-          "SELECT telegram_id FROM game_players WHERE approved=TRUE AND country_id=$1 AND COALESCE(bot_blocked,FALSE)=FALSE",
-          [releaseNotice.countryId],
-        )).rows;
+        recipients = (
+          await pool.query(
+            "SELECT telegram_id FROM game_players WHERE approved=TRUE AND country_id=$1 AND COALESCE(bot_blocked,FALSE)=FALSE",
+            [releaseNotice.countryId],
+          )
+        ).rows;
       } else {
-        recipients = (await pool.query(
-          "SELECT telegram_id FROM game_players WHERE COALESCE(bot_blocked,FALSE)=FALSE",
-        )).rows;
+        recipients = (
+          await pool.query(
+            "SELECT telegram_id FROM game_players WHERE COALESCE(bot_blocked,FALSE)=FALSE",
+          )
+        ).rows;
         if (!recipients.some((p) => String(p.telegram_id) === String(ownerTelegramId)))
           recipients.push({ telegram_id: ownerTelegramId });
       }
-      let delivered = 0, failed = 0;
+      let delivered = 0,
+        failed = 0;
       const noticeText =
         "🔄 نسخه جدید شاه شاهان فعال شد.\n\nبرای دریافت منوها و تغییرات جدید، لطفاً دستور /start را ارسال کنید.";
       for (const recipient of recipients) {
@@ -6068,7 +6473,10 @@ if (!isTest) {
         [releaseId, delivered, failed],
       );
       console.log("Release notice completed:", {
-        releaseId, scope: releaseNotice.scope, delivered, failed,
+        releaseId,
+        scope: releaseNotice.scope,
+        delivered,
+        failed,
       });
     } else {
       console.log("Release notice already sent for deployment:", releaseId);
@@ -6147,7 +6555,11 @@ registerAdminHandlers({
   internationalAllowed,
   showAdminPanel,
   country,
-  gameChannelId: process.env.GAME_CHANNEL_ID || process.env.REQUIRED_CHANNEL_ID || process.env.CHANNEL_ID || null,
+  gameChannelId:
+    process.env.GAME_CHANNEL_ID ||
+    process.env.REQUIRED_CHANNEL_ID ||
+    process.env.CHANNEL_ID ||
+    null,
   edit,
   K,
   say,
@@ -6164,7 +6576,11 @@ registerSeasonHandlers({
   edit,
   K,
   country,
-  gameChannelId: process.env.GAME_CHANNEL_ID || process.env.REQUIRED_CHANNEL_ID || process.env.CHANNEL_ID || null,
+  gameChannelId:
+    process.env.GAME_CHANNEL_ID ||
+    process.env.REQUIRED_CHANNEL_ID ||
+    process.env.CHANNEL_ID ||
+    null,
 });
 
 // Register the catch-all only after every feature handler so it cannot swallow valid callbacks.
