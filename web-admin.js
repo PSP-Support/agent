@@ -2,6 +2,8 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { InputFile } from "grammy";
+import { countries } from "./data/countries.js";
+import { executeWebAdminAction } from "./web-admin-actions.js";
 import {
   createBackup,
   createSqlBackup,
@@ -828,7 +830,20 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
   }
   const role = "chief";
   try {
-    if (pathname === "/api/admin/backup/status" && req.method === "GET") {
+    if (pathname === "/api/admin/action" && req.method === "POST") {
+      const input = await body(req);
+      const result = await executeWebAdminAction({
+        pool,
+        bot,
+        ownerTelegramId,
+        actorId: id,
+        input,
+        countries,
+        oilField,
+        oilStartingStock,
+      });
+      json(res, 200, result);
+    } else if (pathname === "/api/admin/backup/status" && req.method === "GET") {
       await ensureBackupState(pool);
       const state =
         (
