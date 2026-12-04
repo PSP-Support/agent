@@ -513,7 +513,7 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
     if (!(await requireChief(ctx))) return;
     const roles = (
       await pool.query(
-        "SELECT telegram_id,role,created_at FROM game_admin_roles WHERE active=TRUE ORDER BY created_at DESC LIMIT 50",
+        "SELECT r.telegram_id,r.role,r.created_at,p.username FROM game_admin_roles r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.active=TRUE ORDER BY r.created_at DESC LIMIT 50",
       )
     ).rows;
     const rows = [
@@ -523,7 +523,7 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
     for (const role of roles)
       rows.push([
         {
-          text: "👤 " + role.telegram_id + " · " + roleTitle(role.role),
+          text: "👤 " + (role.username ? "@" + role.username : "نام کاربری ثبت نشده") + " · " + roleTitle(role.role),
           callback_data: "adminpanel:roles:revoke:" + role.telegram_id,
         },
       ]);
@@ -552,7 +552,7 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
             "👤 " +
             String(p.display_name || (p.username ? "@" + p.username : "بازیکن")).slice(0, 24) +
             " · " +
-            p.telegram_id,
+            (p.username ? "@" + p.username : "نام کاربری ثبت نشده"),
           callback_data: "adminpanel:roles:target:" + p.telegram_id,
         })),
       );
@@ -595,9 +595,9 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
       ctx,
       "👤 " +
         escapeHtml(player.display_name || (player.username ? "@" + player.username : "بازیکن")) +
-        "\n🆔 <code>" +
-        targetId +
-        "</code>\nسمت موردنظر را انتخاب کنید:",
+        "\n🔗 نام کاربری تلگرام: " +
+        (player.username ? "@" + escapeHtml(player.username) : "نام کاربری ثبت نشده") +
+        "\nسمت موردنظر را انتخاب کنید:",
       K([
         [
           {
