@@ -635,7 +635,7 @@ export function registerAdminHandlers({
           "SELECT MIN(created_at) AS joined_at FROM game_country_requests WHERE telegram_id=$1",
           [id],
         )
-      ).rows[0]?.joined_at || p.last_settlement;
+      ).rows[0]?.joined_at;
     const activity = (
       await pool.query(
         "SELECT MAX(activity_at) AS last_activity FROM (" +
