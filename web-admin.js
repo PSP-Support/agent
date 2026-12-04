@@ -123,15 +123,13 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
   }
   const secure = req.headers["x-forwarded-proto"] === "https" || req.socket.encrypted;
   const setCookie = (name, value, age) =>
-    name + "=" +
+    name +
+    "=" +
     encodeURIComponent(value) +
     "; Path=/; HttpOnly; SameSite=Strict; Max-Age=" +
     age +
     (secure ? "; Secure" : "");
-  const clearAuthCookies = [
-    setCookie("shah_admin", "", 0),
-    setCookie("shah_pre", "", 0),
-  ];
+  const clearAuthCookies = [setCookie("shah_admin", "", 0), setCookie("shah_pre", "", 0)];
   if (pathname === "/api/admin/login" && req.method === "POST") {
     const ip = String(
         req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown",
@@ -168,17 +166,21 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
       if (id !== String(ownerTelegramId))
         throw new Error("ورود پنل وب فقط برای حساب تلگرام مدیر ارشد مجاز است.");
       const authRow = (
-        await pool.query(
-          "SELECT password_hash FROM game_web_admin_auth WHERE telegram_id=$1",
-          [id],
-        )
+        await pool.query("SELECT password_hash FROM game_web_admin_auth WHERE telegram_id=$1", [id])
       ).rows[0];
       if (!authRow?.password_hash)
-        throw new Error("رمز پنل هنوز ساخته نشده است؛ از دکمه راه‌اندازی خودکار در ربات استفاده کنید.");
+        throw new Error(
+          "رمز پنل هنوز ساخته نشده است؛ از دکمه راه‌اندازی خودکار در ربات استفاده کنید.",
+        );
       attempts.delete(ip);
-      json(res, 200, { ok: true, step: "password" }, {
-        "set-cookie": setCookie("shah_pre", preAuth(id, secret), 5 * 60),
-      });
+      json(
+        res,
+        200,
+        { ok: true, step: "password" },
+        {
+          "set-cookie": setCookie("shah_pre", preAuth(id, secret), 5 * 60),
+        },
+      );
     } catch (error) {
       attempt.count++;
       if (attempt.count >= 5) {
@@ -198,15 +200,16 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
     }
     try {
       const input = await body(req);
-      const row = (
-        await pool.query("SELECT * FROM game_web_admin_auth WHERE telegram_id=$1", [id])
-      ).rows[0];
+      const row = (await pool.query("SELECT * FROM game_web_admin_auth WHERE telegram_id=$1", [id]))
+        .rows[0];
       if (!row?.password_hash || !row.password_salt) throw new Error("رمز پنل تنظیم نشده است.");
       if (row.password_locked_until && new Date(row.password_locked_until).getTime() > Date.now()) {
         json(res, 429, { error: "به‌دلیل تلاش‌های ناموفق، ورود رمز برای ۱۵ دقیقه قفل شده است." });
         return true;
       }
-      const supplied = crypto.scryptSync(String(input.password || ""), row.password_salt, 64).toString("hex");
+      const supplied = crypto
+        .scryptSync(String(input.password || ""), row.password_salt, 64)
+        .toString("hex");
       if (!safeEqualHex(supplied, row.password_hash)) {
         const failed = await pool.query(
           "UPDATE game_web_admin_auth SET password_failures=password_failures+1,password_locked_until=CASE WHEN password_failures+1>=3 THEN NOW()+INTERVAL '15 minutes' ELSE password_locked_until END,updated_at=NOW() WHERE telegram_id=$1 RETURNING password_failures",
@@ -247,14 +250,18 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
     }
     try {
       const input = await body(req);
-      const row = (
-        await pool.query("SELECT * FROM game_web_admin_auth WHERE telegram_id=$1", [id])
-      ).rows[0];
+      const row = (await pool.query("SELECT * FROM game_web_admin_auth WHERE telegram_id=$1", [id]))
+        .rows[0];
       if (row?.otp_locked_until && new Date(row.otp_locked_until).getTime() > Date.now()) {
         json(res, 429, { error: "کد امنیتی به‌دلیل سه تلاش ناموفق برای ۱۵ دقیقه قفل شده است." });
         return true;
       }
-      if (!row?.otp_hash || row.otp_purpose !== "login" || !row.otp_expires_at || new Date(row.otp_expires_at).getTime() < Date.now()) {
+      if (
+        !row?.otp_hash ||
+        row.otp_purpose !== "login" ||
+        !row.otp_expires_at ||
+        new Date(row.otp_expires_at).getTime() < Date.now()
+      ) {
         json(res, 401, { error: "کد امنیتی منقضی شده یا درخواست ورود معتبر نیست." });
         return true;
       }
@@ -279,12 +286,17 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
         "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_login',TRUE,'{}'::jsonb)",
         [id],
       );
-      json(res, 200, { ok: true }, {
-        "set-cookie": [
-          setCookie("shah_admin", value, SESSION_SECONDS),
-          setCookie("shah_pre", "", 0),
-        ],
-      });
+      json(
+        res,
+        200,
+        { ok: true },
+        {
+          "set-cookie": [
+            setCookie("shah_admin", value, SESSION_SECONDS),
+            setCookie("shah_pre", "", 0),
+          ],
+        },
+      );
     } catch (error) {
       json(res, 400, { error: error.message || "تأیید کد ناموفق بود." });
     }
@@ -298,7 +310,9 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
     }
     try {
       const row = (
-        await pool.query("SELECT otp_locked_until FROM game_web_admin_auth WHERE telegram_id=$1", [id])
+        await pool.query("SELECT otp_locked_until FROM game_web_admin_auth WHERE telegram_id=$1", [
+          id,
+        ])
       ).rows[0];
       if (row?.otp_locked_until && new Date(row.otp_locked_until).getTime() > Date.now()) {
         json(res, 429, { error: "بازنشانی رمز موقتاً قفل شده است." });
@@ -332,14 +346,18 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
     }
     try {
       const input = await body(req);
-      const row = (
-        await pool.query("SELECT * FROM game_web_admin_auth WHERE telegram_id=$1", [id])
-      ).rows[0];
+      const row = (await pool.query("SELECT * FROM game_web_admin_auth WHERE telegram_id=$1", [id]))
+        .rows[0];
       if (row?.otp_locked_until && new Date(row.otp_locked_until).getTime() > Date.now()) {
         json(res, 429, { error: "بازنشانی رمز برای ۱۵ دقیقه قفل شده است." });
         return true;
       }
-      if (!row?.otp_hash || row.otp_purpose !== "reset" || !row.otp_expires_at || new Date(row.otp_expires_at).getTime() < Date.now()) {
+      if (
+        !row?.otp_hash ||
+        row.otp_purpose !== "reset" ||
+        !row.otp_expires_at ||
+        new Date(row.otp_expires_at).getTime() < Date.now()
+      ) {
         json(res, 401, { error: "کد بازنشانی منقضی شده است." });
         return true;
       }
@@ -364,7 +382,9 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
       );
       await bot.api.sendMessage(
         Number(id),
-        "🔐 <b>رمز جدید پنل شاه شاهان</b>\n\n<code>" + password + "</code>\n\nتمام نشست‌های قبلی بسته شدند.",
+        "🔐 <b>رمز جدید پنل شاه شاهان</b>\n\n<code>" +
+          password +
+          "</code>\n\nتمام نشست‌های قبلی بسته شدند.",
         { parse_mode: "HTML" },
       );
       await pool.query(
@@ -404,7 +424,12 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
     [id, digest(sessionValue)],
   );
   if (!active.rowCount) {
-    json(res, 401, { error: "نشست پنل منقضی یا از دستگاه دیگری جایگزین شده است." }, { "set-cookie": clearAuthCookies });
+    json(
+      res,
+      401,
+      { error: "نشست پنل منقضی یا از دستگاه دیگری جایگزین شده است." },
+      { "set-cookie": clearAuthCookies },
+    );
     return true;
   }
   if (id !== String(ownerTelegramId)) {
