@@ -1442,6 +1442,7 @@ export async function handleWebAdminRequest(
         rows: r.rows.map((p) => ({
           ...p,
           name: p.display_name || (p.username ? "@" + p.username : "بازیکن"),
+          country_id: countries.find((x) => x[0] === p.country_id)?.[1] || p.country_id,
         })),
       });
     } else if (pathname === "/api/admin/audit" && req.method === "GET") {
