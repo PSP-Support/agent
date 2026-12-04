@@ -351,25 +351,97 @@ export async function executeWebAdminAction({
         r.rows[0].player_id,
         { loanId },
       );
+    } else if (action === "trade.offer") {
+      const seller=positiveId(input.targetId),resource=String(input.resource||"");
+      if(!["grain","coal","iron","cloth","oil_stock","gold_stock"].includes(resource)) throw new Error("منبع قابل عرضه نیست.");
+      const quantity=Math.round(finite(input.quantity,"مقدار عرضه",1,1e12));
+      const price=Math.round(finite(input.unitPriceMillions,"قیمت واحد به میلیون دلار",1,1e8))*1000000;
+      const player=(await client.query("SELECT "+resource+" AS stock FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[seller])).rows[0];
+      if(!player||Number(player.stock)<quantity) throw new Error("بازیکن فعال یا موجودی کافی پیدا نشد.");
+      await client.query("UPDATE game_players SET "+resource+"="+resource+"-$2 WHERE telegram_id=$1",[seller,quantity]);
+      const offer=(await client.query("INSERT INTO game_trade(seller_id,resource,quantity,unit_price) VALUES($1,$2,$3,$4) RETURNING id",[seller,resource,quantity,price])).rows[0];
+      await audit(client,actorId,"web_trade_offer_created",seller,{offerId:offer.id,resource,quantity,unitPrice:price});
+      result.offerId=offer.id;
+    } else if (action === "trade.contract") {
+      const proposer=positiveId(input.proposerId),recipient=positiveId(input.recipientId);
+      const offerResource=String(input.offerResource||""),wantResource=String(input.wantResource||"");
+      const valid=new Set(["grain","coal","iron","cloth","oil_stock","gold_stock","cash"]);
+      if(proposer===recipient||!valid.has(offerResource)||!valid.has(wantResource)||offerResource===wantResource) throw new Error("طرفین یا منابع قرارداد معتبر نیستند.");
+      const offerQuantity=Math.round(finite(input.offerQuantity,"مقدار ارسالی",1,1e15)),wantQuantity=Math.round(finite(input.wantQuantity,"مقدار درخواستی",1,1e15));
+      const transport=String(input.transport||""),transitPayer=String(input.transitPayer||"");
+      if(!["sea","land","air"].includes(transport)||!["seller","buyer"].includes(transitPayer)) throw new Error("مسیر یا پرداخت‌کننده ترانزیت معتبر نیست.");
+      const transitCost=Math.round(finite(input.transitCost,"هزینه ترانزیت",0,1e15));
+      const column=offerResource==="cash"?"treasury":offerResource;
+      const stock=(await client.query("SELECT "+column+" AS balance FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[proposer])).rows[0];
+      if(!stock||Number(stock.balance)<offerQuantity) throw new Error("موجودی فرستنده برای رزرو قرارداد کافی نیست.");
+      const blocked=(await client.query("SELECT EXISTS(SELECT 1 FROM game_sanctions WHERE active=TRUE AND ((issuer_id=$1 AND target_id=$2) OR (issuer_id=$2 AND target_id=$1))) AS blocked",[proposer,recipient])).rows[0]?.blocked;
+      if(blocked) throw new Error("به‌دلیل تحریم فعال، قرارداد قابل ارسال نیست.");
+      await client.query("UPDATE game_players SET "+column+"="+column+"-$2 WHERE telegram_id=$1",[proposer,offerQuantity]);
+      const contract=(await client.query("INSERT INTO game_trade_contracts(proposer_id,recipient_id,offer_resource,offer_quantity,want_resource,want_quantity,transport,transit_payer,transit_cost) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id",[proposer,recipient,offerResource,offerQuantity,wantResource,wantQuantity,transport,transitPayer,transitCost])).rows[0];
+      await audit(client,actorId,"web_trade_contract_created",proposer,{contractId:contract.id,recipient,offerResource,offerQuantity,wantResource,wantQuantity,transport,transitPayer,transitCost});
+      result.contractId=contract.id;
+      notify={id:recipient,text:"یک قرارداد تجاری جدید از طریق دیوان عالی برای کشور شما ثبت شده است. شناسه قرارداد: "+contract.id};
+    } else if (action === "trade.contract.accept" || action === "trade.contract.reject") {
+      const contractId=finite(input.contractId,"شناسه قرارداد",1,Number.MAX_SAFE_INTEGER),recipient=positiveId(input.recipientId);
+      const contract=(await client.query("SELECT * FROM game_trade_contracts WHERE id=$1 AND recipient_id=$2 AND status='pending' FOR UPDATE",[contractId,recipient])).rows[0];
+      if(!contract) throw new Error("قرارداد در انتظار این کشور پیدا نشد.");
+      if(action==="trade.contract.reject"){
+        const offerColumn=contract.offer_resource==="cash"?"treasury":contract.offer_resource;
+        if(!resourceColumns.has(offerColumn)&&offerColumn!=="treasury") throw new Error("منبع رزروشده قرارداد نامعتبر است.");
+        await client.query("UPDATE game_players SET "+offerColumn+"="+offerColumn+"+$2 WHERE telegram_id=$1",[contract.proposer_id,contract.offer_quantity]);
+        await client.query("UPDATE game_trade_contracts SET status='rejected' WHERE id=$1",[contractId]);
+        await audit(client,actorId,"web_trade_contract_rejected",contract.proposer_id,{contractId,recipient});
+      }else{
+        const blocked=(await client.query("SELECT EXISTS(SELECT 1 FROM game_sanctions WHERE active=TRUE AND ((issuer_id=$1 AND target_id=$2) OR (issuer_id=$2 AND target_id=$1))) AS blocked",[recipient,contract.proposer_id])).rows[0]?.blocked;
+        if(blocked) throw new Error("اجرای قرارداد به‌دلیل تحریم فعال ممنوع است.");
+        const wantColumn=contract.want_resource==="cash"?"treasury":contract.want_resource;
+        const offerColumn=contract.offer_resource==="cash"?"treasury":contract.offer_resource;
+        if((!resourceColumns.has(wantColumn)&&wantColumn!=="treasury")||(!resourceColumns.has(offerColumn)&&offerColumn!=="treasury")) throw new Error("منبع قرارداد معتبر نیست.");
+        const buyer=(await client.query("SELECT treasury,"+wantColumn+" AS stock FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[recipient])).rows[0];
+        const seller=(await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[contract.proposer_id])).rows[0];
+        if(!buyer||!seller||Number(buyer.stock)<Number(contract.want_quantity)) throw new Error("منابع کشور گیرنده برای اجرای قرارداد کافی نیست.");
+        const payerId=contract.transit_payer==="seller"?String(contract.proposer_id):recipient;
+        const payer=payerId===recipient?buyer:seller;
+        if(Number(payer.treasury)<Number(contract.transit_cost)) throw new Error("خزانه پرداخت‌کننده برای هزینه ترانزیت کافی نیست.");
+        await client.query("UPDATE game_players SET "+wantColumn+"="+wantColumn+"-$2 WHERE telegram_id=$1",[recipient,contract.want_quantity]);
+        await client.query("UPDATE game_players SET "+wantColumn+"="+wantColumn+"+$2 WHERE telegram_id=$1",[contract.proposer_id,contract.want_quantity]);
+        await client.query("UPDATE game_players SET "+offerColumn+"="+offerColumn+"+$2 WHERE telegram_id=$1",[recipient,contract.offer_quantity]);
+        await client.query("UPDATE game_players SET treasury=treasury-$2 WHERE telegram_id=$1",[payerId,contract.transit_cost]);
+        await client.query("UPDATE game_trade_contracts SET status='completed' WHERE id=$1",[contractId]);
+        await audit(client,actorId,"web_trade_contract_completed",recipient,{contractId,proposer:contract.proposer_id,transitCost:contract.transit_cost});
+        notify={id:contract.proposer_id,text:"قرارداد تجاری شماره "+contractId+" از سوی کشور طرف قرارداد اجرا شد."};
+      }
     } else if (action === "trade.cancel") {
-      const kind = String(input.kind || "");
-      const orderId = finite(input.orderId, "شناسه سفارش", 1, Number.MAX_SAFE_INTEGER);
-      const tables = {
-        resource: "game_trade",
-        contract: "game_trade_contracts",
-        exchange: "game_exchange_orders",
-        weapon: "game_weapon_market",
-      };
-      const table = tables[kind];
-      if (!table) throw new Error("نوع سفارش معتبر نیست.");
-      const r = await client.query(
-        "UPDATE " +
-          table +
-          " SET status='cancelled' WHERE id=$1 AND status IN ('open','pending') RETURNING id",
-        [orderId],
-      );
-      if (!r.rowCount) throw new Error("سفارش باز پیدا نشد یا قبلاً بسته شده است.");
-      await audit(client, actorId, "web_trade_cancelled", null, { kind, orderId });
+      const kind=String(input.kind||""),orderId=finite(input.orderId,"شناسه سفارش",1,Number.MAX_SAFE_INTEGER);
+      if(kind==="resource"){
+        const offer=(await client.query("SELECT * FROM game_trade WHERE id=$1 AND status='open' FOR UPDATE",[orderId])).rows[0];
+        if(!offer) throw new Error("پیشنهاد باز پیدا نشد.");
+        if(!resourceColumns.has(offer.resource)) throw new Error("منبع رزروشده پیشنهاد معتبر نیست.");
+        await client.query("UPDATE game_players SET "+offer.resource+"="+offer.resource+"+$2 WHERE telegram_id=$1",[offer.seller_id,offer.quantity]);
+        await client.query("UPDATE game_trade SET status='cancelled' WHERE id=$1",[orderId]);
+        await audit(client,actorId,"web_trade_offer_cancelled",offer.seller_id,{orderId});
+      }else if(kind==="contract"){
+        const contract=(await client.query("SELECT * FROM game_trade_contracts WHERE id=$1 AND status='pending' FOR UPDATE",[orderId])).rows[0];
+        if(!contract) throw new Error("قرارداد در انتظار پیدا نشد.");
+        const field=contract.offer_resource==="cash"?"treasury":contract.offer_resource;
+        if(!resourceColumns.has(field)&&field!=="treasury") throw new Error("منبع رزروشده قرارداد نامعتبر است.");
+        await client.query("UPDATE game_players SET "+field+"="+field+"+$2 WHERE telegram_id=$1",[contract.proposer_id,contract.offer_quantity]);
+        await client.query("UPDATE game_trade_contracts SET status='cancelled' WHERE id=$1",[orderId]);
+        await audit(client,actorId,"web_trade_contract_cancelled",contract.proposer_id,{orderId});
+      }else if(kind==="exchange"){
+        const order=(await client.query("SELECT * FROM game_exchange_orders WHERE id=$1 AND status='open' FOR UPDATE",[orderId])).rows[0];
+        if(!order) throw new Error("سفارش باز پیدا نشد.");
+        const table=order.asset_type==="stock"?"game_stock_holdings":"game_commodity_holdings",column=order.asset_type==="stock"?"shares":"units";
+        await client.query("INSERT INTO "+table+"(telegram_id,symbol,"+column+") VALUES($1,$2,$3) ON CONFLICT(telegram_id,symbol) DO UPDATE SET "+column+"="+table+"."+column+"+EXCLUDED."+column,[order.seller_id,order.symbol,order.quantity]);
+        await client.query("UPDATE game_exchange_orders SET status='cancelled' WHERE id=$1",[orderId]);
+        await audit(client,actorId,"web_exchange_order_cancelled",order.seller_id,{orderId});
+      }else if(kind==="weapon"){
+        const order=(await client.query("SELECT * FROM game_weapon_market WHERE id=$1 AND status='open' FOR UPDATE",[orderId])).rows[0];
+        if(!order) throw new Error("عرضه تسلیحاتی باز پیدا نشد.");
+        await client.query("INSERT INTO game_weapon_stock(telegram_id,weapon_key,quantity,damaged) VALUES($1,$2,$3,0) ON CONFLICT(telegram_id,weapon_key) DO UPDATE SET quantity=game_weapon_stock.quantity+EXCLUDED.quantity",[order.seller_id,order.weapon_key,order.quantity]);
+        await client.query("UPDATE game_weapon_market SET status='cancelled' WHERE id=$1",[orderId]);
+        await audit(client,actorId,"web_weapon_offer_cancelled",order.seller_id,{orderId});
+      }else throw new Error("نوع سفارش معتبر نیست.");
     } else if (action === "diplomacy.sanction") {
       const issuer = positiveId(input.issuerId),
         target = positiveId(input.targetId),
