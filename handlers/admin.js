@@ -179,11 +179,11 @@ export function registerAdminHandlers({
     await ctx.answerCallbackQuery();
     if (!(await internationalAllowed(ctx))) return;
     const r = await pool.query(
-      "SELECT r.id,r.telegram_id,r.country_id,COALESCE(p.display_name,CASE WHEN p.username IS NOT NULL THEN '@'||p.username END,'بازیکن') AS player_name FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.status='pending' ORDER BY r.created_at DESC NULLS LAST,r.id DESC LIMIT 50",
+      "SELECT r.id,r.telegram_id,r.country_id,COALESCE(p.display_name,CASE WHEN p.username IS NOT NULL THEN '@'||p.username END,'بازیکن') AS player_name,CASE WHEN p.username IS NOT NULL THEN '@'||p.username ELSE 'نام کاربری ثبت نشده' END AS player_handle FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.status='pending' ORDER BY r.created_at DESC NULLS LAST,r.id DESC LIMIT 50",
     );
     const rows = r.rows.map((x) => [
       {
-        text: "👤 " + x.player_name + " · 🆔 " + x.telegram_id,
+        text: "👤 " + x.player_name + " · " + x.player_handle,
         callback_data: "intlrequest:" + x.id,
       },
     ]);
@@ -248,10 +248,8 @@ export function registerAdminHandlers({
       "<b>🪪 مشخصات درخواست کشور</b>\n━━━━━━━━━━━━━━━━━━" +
         "\n👤 نام بازیکن: " +
         safe(playerName) +
-        "\n🆔 آیدی تلگرام: <code>" +
-        safe(req.telegram_id) +
-        "</code>" +
-        (req.username ? "\n🔗 نام کاربری: @" + safe(req.username) : "") +
+        "\n🔗 نام کاربری تلگرام: " +
+        (req.username ? "@" + safe(req.username) : "نام کاربری ثبت نشده") +
         "\n🌍 کشور درخواستی: " +
         safe(c?.[1] || req.country_id) +
         "\n👑 فرمانروا: " +
@@ -734,10 +732,8 @@ export function registerAdminHandlers({
       "<b>🔍 پرونده کامل بازیکن</b>\n━━━━━━━━━━━━━━━━━━" +
         "\n👤 نام: " +
         (p.display_name || "—") +
-        "\n🆔 شناسه تلگرام: <code>" +
-        id +
-        "</code>" +
-        (p.username ? "\n🔗 نام کاربری: @" + p.username : "") +
+        "\n🔗 نام کاربری تلگرام: " +
+        (p.username ? "@" + p.username : "نام کاربری ثبت نشده") +
         "\n🌍 کشور: " +
         (c?.[1] || "بدون کشور") +
         "\n👑 فرمانروا: " +
@@ -1175,8 +1171,8 @@ export function registerAdminHandlers({
         (country(p.country_id)?.[1] || p.country_id) +
         "\n👤 نام بازیکن: " +
         p.display_name +
-        "\n🆔 آیدی تلگرام: " +
-        p.telegram_id +
+        "\n🔗 نام کاربری تلگرام: " +
+        (p.username ? "@" + p.username : "نام کاربری ثبت نشده") +
         "\n\nبا تأیید، فقط مالکیت کشور از این بازیکن گرفته می‌شود؛ دسترسی او به ربات مسدود نخواهد شد.",
       K([
         [{ text: "↩️ بازگشت به فهرست کشورها", callback_data: "intlrevoke:list" }],
@@ -1190,7 +1186,7 @@ export function registerAdminHandlers({
     const id = ctx.match[1];
     const p = (
       await pool.query(
-        "SELECT telegram_id,display_name,country_id FROM game_players WHERE telegram_id=$1 AND approved=TRUE",
+        "SELECT telegram_id,display_name,username,country_id FROM game_players WHERE telegram_id=$1 AND approved=TRUE",
         [id],
       )
     ).rows[0];
