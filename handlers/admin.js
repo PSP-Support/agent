@@ -1,3 +1,5 @@
+const escapeAdminHtml = (value) => String(value ?? "—").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+
 export const pendingLoanInputs = new Map();
 export const pendingChannelActions = new Map();
 
@@ -297,7 +299,7 @@ async function showAdminPlayers(ctx, filter = "all", offset = 0, search = "") {
       { text: filter === "blocked" ? "🔘 مسدود" : "مسدود", callback_data: "intlplayers:filter:blocked:0" },
     ],
     [{ text: filter === "unblocked" ? "🔘 آزاد" : "آزاد", callback_data: "intlplayers:filter:unblocked:0" }],
-    [{ text: search ? "🔎 جست‌وجو: " + search.slice(0, 24) : "🔎 جست‌وجوی نام، شناسه یا کشور", callback_data: "intlplayers:search" }],
+    [{ text: search ? "🔎 جست‌وجو: " + escapeAdminHtml(search.slice(0, 24)) : "🔎 جست‌وجوی نام، شناسه یا کشور", callback_data: "intlplayers:search" }],
   ];
   for (const player of rowsData) {
     rows.push([{
@@ -317,7 +319,7 @@ async function showAdminPlayers(ctx, filter = "all", offset = 0, search = "") {
   if (nav.length) rows.push(nav);
   rows.push([{ text: "↩️ بازگشت به دیوان قبل", callback_data: "intlhome" }]);
   await edit(ctx, "<b>🔍 فهرست بازیکنان و کشورها</b>\nتعداد: " + total +
-    (search ? "\nعبارت جست‌وجو: " + search : "") + "\nفیلتر: " +
+    (search ? "\nعبارت جست‌وجو: " + escapeAdminHtml(search) : "") + "\nفیلتر: " +
     (filter === "blocked" ? "مسدود" : filter === "unblocked" ? "آزاد" : "همه"), K(rows));
 }
 bot.callbackQuery(/^intlplayers$/, async (ctx) => {
