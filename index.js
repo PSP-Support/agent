@@ -112,7 +112,8 @@ bot.use(async (ctx, next) => {
   );
   const role = roleResult.rows[0]?.role || null;
   let permission = "chief";
-  if (/^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlblock$|intlchats$)/.test(data)) permission = "read";
+  if (/^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlhome$|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlblock$)/.test(data)) permission = "read";
+  if (/^(intlresources$|intlchats$)/.test(data)) permission = "execute";
   if (/^(approve_country:|reject_country:|intlremove:country:|intlblock:\\d+$|intlblockplayer:\\d+$|intlgrant|intlchat:|intlnews:)/.test(data)) permission = "execute";
   if (/^adminpanel:roles/.test(data) || /^season:/.test(data) || /^backup:/.test(data) || /^intlloans/.test(data)) permission = "chief";
   const allowed = role === "executive" && ["read", "execute"].includes(permission) ||
