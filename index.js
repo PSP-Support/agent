@@ -4919,13 +4919,27 @@ bot.callbackQuery(/^turn$/, async (ctx) => {
     nation(),
   );
 });
-async function internationalAllowed(ctx) {
-  return String(ctx.from.id) === ownerTelegramId;
+async function adminRole(ctx) {
+  if (String(ctx.from.id) === String(ownerTelegramId)) return "chief";
+  const result = await pool.query(
+    "SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",
+    [ctx.from.id],
+  );
+  return result.rows[0]?.role || null;
 }
-// International organization admin callback routes (main keyboard + inline panel).
-const intlAdminOnly = async (ctx) => {
-  if (String(ctx.from.id) !== String(ownerTelegramId)) {
-    await ctx.answerCallbackQuery({ text: "این بخش فقط برای مدیر بازی است.", show_alert: true });
+async function internationalAllowed(ctx) {
+  return Boolean(await adminRole(ctx));
+}
+// Permission-aware guard: observers are read-only; executive admins get only approved operational rights.
+const intlAdminOnly = async (ctx, permission = "execute") => {
+  const role = await adminRole(ctx);
+  const readPermissions = ["read"];
+  const executivePermissions = ["read", "requests", "resources", "country", "block", "channels", "reports"];
+  const allowed = role === "chief" ||
+    (role === "observer" && readPermissions.includes(permission)) ||
+    (role === "executive" && executivePermissions.includes(permission));
+  if (!allowed) {
+    await ctx.answerCallbackQuery({ text: "سطح دسترسی شما برای این عملیات کافی نیست.", show_alert: true });
     return false;
   }
   return true;
@@ -4933,9 +4947,11 @@ const intlAdminOnly = async (ctx) => {
 bot.callbackQuery(
   /^(intlrequests|intlplayers|intlresources|intlblock)$/,
   async (ctx) => {
-    if (!(await intlAdminOnly(ctx))) return;
-    await ctx.answerCallbackQuery();
     const action = ctx.callbackQuery.data;
+    const permission = action === "intlrequests" || action === "intlplayers" ? "read" :
+      action === "intlresources" ? "resources" : "block";
+    if (!(await intlAdminOnly(ctx, permission))) return;
+    await ctx.answerCallbackQuery();
     if (action === "intlrequests") {
       const rows = (
         await pool.query(
@@ -5077,7 +5093,7 @@ const adminGrantResources = {
   },
 };
 bot.callbackQuery(/^intlgrantpick:(\d+)$/, async (ctx) => {
-  if (!(await intlAdminOnly(ctx))) return;
+  if (!(await intlAdminOnly(ctx, "resources"))) return;
   const id = ctx.match[1];
   const p = (await pool.query(
     "SELECT telegram_id,display_name,country_id FROM game_players WHERE telegram_id=$1 AND approved=TRUE AND country_id IS NOT NULL",
