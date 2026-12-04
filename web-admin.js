@@ -1282,9 +1282,10 @@ export async function handleWebAdminRequest(
           "نمای تجمیعی کشورهایی که بازیکن تأییدشده دارند",
         );
       } else if (section === "economy") {
-        const r = await pool.query(
-          "SELECT COUNT(*)::int AS players,COALESCE(SUM(treasury),0)::text AS treasury,COALESCE(SUM(grain),0)::text AS grain,COALESCE(SUM(coal),0)::text AS coal,COALESCE(SUM(iron),0)::text AS iron,COALESCE(SUM(oil_stock),0)::text AS oil,COALESCE(SUM(gold_stock),0)::text AS gold FROM game_players WHERE approved=TRUE",
-        );
+        const [r,loans] = await Promise.all([
+          pool.query("SELECT COUNT(*)::int AS players,COALESCE(SUM(treasury),0)::text AS treasury,COALESCE(SUM(grain),0)::text AS grain,COALESCE(SUM(coal),0)::text AS coal,COALESCE(SUM(iron),0)::text AS iron,COALESCE(SUM(oil_stock),0)::text AS oil,COALESCE(SUM(gold_stock),0)::text AS gold FROM game_players WHERE approved=TRUE"),
+          pool.query("SELECT l.id::text,p.telegram_id::text AS telegram_id,p.display_name,l.amount::text,l.interest_pct,l.paid_amount::text,l.status,l.due_at FROM game_international_loans l JOIN game_players p ON p.telegram_id=l.player_id ORDER BY l.id DESC LIMIT 50")
+        ]);
         const x = r.rows[0];
         data = result(
           "خزانه، اقتصاد و منابع",
@@ -1299,6 +1300,7 @@ export async function handleWebAdminRequest(
             { resource: "آهن", amount: x.iron },
             { resource: "نفت (بشکه)", amount: x.oil },
             { resource: "طلا", amount: x.gold },
+            ...loans.map(l=>({resource:"وام #"+l.id+" · "+(l.display_name||l.telegram_id),amount:l.status+" · اصل "+l.amount+" · سود "+l.interest_pct+"٪ · پرداخت "+l.paid_amount+" · سررسید "+new Date(l.due_at).toLocaleDateString("fa-IR")})),
           ],
           [
             { label: "کشورهای فعال", value: x.players },
@@ -1390,16 +1392,11 @@ export async function handleWebAdminRequest(
           rows,
         );
       } else if (section === "military") {
-        const [stock, battles, bases] = await Promise.all([
-          pool.query(
-            "SELECT telegram_id::text,weapon_key,quantity,damaged FROM game_weapon_stock ORDER BY telegram_id LIMIT 80",
-          ),
-          pool.query(
-            "SELECT id::text,attacker_id::text,defender_id::text,attacker_weapon,COALESCE(damaged_weapon,'—') AS damaged_weapon,result,created_at FROM game_battles ORDER BY id DESC LIMIT 40",
-          ),
-          pool.query(
-            "SELECT owner_id::text,host_country_id,base_name,created_at FROM game_strategic_bases ORDER BY id DESC LIMIT 40",
-          ),
+        const [stock, battles, bases, deployments] = await Promise.all([
+          pool.query("SELECT telegram_id::text,weapon_key,quantity,damaged FROM game_weapon_stock ORDER BY telegram_id LIMIT 80"),
+          pool.query("SELECT id::text,attacker_id::text,defender_id::text,attacker_weapon,COALESCE(damaged_weapon,'—') AS damaged_weapon,result,created_at FROM game_battles ORDER BY id DESC LIMIT 40"),
+          pool.query("SELECT id::text,owner_id::text,host_country_id,base_name,created_at FROM game_strategic_bases ORDER BY id DESC LIMIT 40"),
+          pool.query("SELECT id::text,owner_id::text,zone,units,status,created_at FROM game_naval_deployments ORDER BY id DESC LIMIT 40"),
         ]);
         const rows = [
           ...stock.rows.map((x) => ({
@@ -1419,12 +1416,20 @@ export async function handleWebAdminRequest(
             when: new Date(x.created_at).toLocaleString("fa-IR"),
           })),
           ...bases.rows.map((x) => ({
-            type: "پایگاه راهبردی",
+            type: "پایگاه راهبردی #"+x.id,
             owner: x.owner_id,
             item: x.base_name + " · " + x.host_country_id,
             quantity: "—",
             condition: "ثبت‌شده",
             when: new Date(x.created_at).toLocaleString("fa-IR"),
+          })),
+          ...deployments.rows.map((x)=>({
+            type:"استقرار دریایی #"+x.id,
+            owner:x.owner_id,
+            item:x.zone,
+            quantity:x.units,
+            condition:x.status,
+            when:new Date(x.created_at).toLocaleString("fa-IR"),
           })),
         ];
         data = result(
@@ -1558,7 +1563,7 @@ export async function handleWebAdminRequest(
             kind: "گروه / کانال",
             name: x.title || x.chat_id,
             status: x.enabled ? "فعال" : "غیرفعال",
-            detail: (x.chat_type || "") + " · " + (x.mandatory ? "عضویت اجباری" : "اختیاری"),
+            detail: "شناسه "+x.chat_id+" · "+(x.chat_type || "") + " · " + (x.mandatory ? "عضویت اجباری" : "اختیاری"),
             when: "—",
           })),
         ];
