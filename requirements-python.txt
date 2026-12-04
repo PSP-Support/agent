@@ -1,4 +1,1 @@
-# Isolated Python runtime dependencies for the staged migration.
-# The current Node.js production entrypoint is not changed by this file.
-pyTelegramBotAPI>=4.26,<5
-psycopg[binary,pool]>=3.2,<4
+-r requirements.txt
