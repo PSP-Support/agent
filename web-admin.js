@@ -59,6 +59,43 @@ const signedCookieId = (req, secret, name) => {
 const sessionId = (req, secret) => signedCookieId(req, secret, "shah_admin");
 const preAuthId = (req, secret) => signedCookieId(req, secret, "shah_pre");
 const digest = (value) => crypto.createHash("sha256").update(String(value)).digest("hex");
+
+const gatewayKey = (secret) => crypto.createHash("sha256").update(String(secret) + ":shah-gateway-phone:v1").digest();
+const encryptGatewayPhone = (phone, secret) => {
+  const iv=crypto.randomBytes(12), cipher=crypto.createCipheriv("aes-256-gcm",gatewayKey(secret),iv);
+  const ciphertext=Buffer.concat([cipher.update(phone,"utf8"),cipher.final()]);
+  return {ciphertext:ciphertext.toString("base64"),iv:iv.toString("base64"),tag:cipher.getAuthTag().toString("base64")};
+};
+const decryptGatewayPhone = (record,secret) => {
+  const decipher=crypto.createDecipheriv("aes-256-gcm",gatewayKey(secret),Buffer.from(record.phone_iv,"base64"));
+  decipher.setAuthTag(Buffer.from(record.phone_tag,"base64"));
+  return Buffer.concat([decipher.update(Buffer.from(record.phone_ciphertext,"base64")),decipher.final()]).toString("utf8");
+};
+async function ensureGatewayAuthSchema(pool) {
+  await pool.query("CREATE TABLE IF NOT EXISTS game_web_admin_gateway_auth (telegram_id BIGINT PRIMARY KEY, phone_ciphertext TEXT, phone_iv TEXT, phone_tag TEXT, pending_phone_ciphertext TEXT, pending_phone_iv TEXT, pending_phone_tag TEXT, gateway_request_id TEXT, gateway_expires_at TIMESTAMPTZ, gateway_failures INTEGER NOT NULL DEFAULT 0, gateway_locked_until TIMESTAMPTZ, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+}
+async function gatewayCall(method,payload) {
+  const token=String(process.env.TELEGRAM_GATEWAY_TOKEN||"").trim();
+  if(!token) throw new Error("توکن Telegram Gateway روی سرور تنظیم نشده است.");
+  const response=await fetch("https://gatewayapi.telegram.org/"+method,{method:"POST",headers:{authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify(payload),signal:AbortSignal.timeout(12000)});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok||!result.ok){
+    const code=String(result.error||"GATEWAY_REQUEST_FAILED");
+    const messages={ACCESS_TOKEN_INVALID:"توکن Telegram Gateway معتبر نیست.",PHONE_NUMBER_INVALID:"شماره تلفن معتبر نیست؛ فرمت بین‌المللی را وارد کنید.",FLOOD_CONTROL_EXCEEDED:"درخواست‌های کد بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید.",BALANCE_TOO_LOW:"اعتبار حساب Telegram Gateway کافی نیست."};
+    throw new Error(messages[code]||"درخواست Telegram Gateway ناموفق بود ("+code+").");
+  }
+  return result.result||{};
+}
+async function issueGatewayCode(pool,id,phone,pendingPhone=false,secret) {
+  const result=await gatewayCall("sendVerificationMessage",{phone_number:phone,code_length:6,ttl:180,payload:"shah-admin:"+String(id)});
+  if(!result.request_id) throw new Error("تلگرام شناسه درخواست کد را برنگرداند.");
+  const encrypted=pendingPhone?encryptGatewayPhone(phone,secret):null;
+  await pool.query(
+    "INSERT INTO game_web_admin_gateway_auth (telegram_id,pending_phone_ciphertext,pending_phone_iv,pending_phone_tag,gateway_request_id,gateway_expires_at,gateway_failures,gateway_locked_until,updated_at) VALUES ($1,$2,$3,$4,$5,NOW()+INTERVAL '3 minutes',0,NULL,NOW()) ON CONFLICT (telegram_id) DO UPDATE SET pending_phone_ciphertext=CASE WHEN $6 THEN EXCLUDED.pending_phone_ciphertext ELSE game_web_admin_gateway_auth.pending_phone_ciphertext END,pending_phone_iv=CASE WHEN $6 THEN EXCLUDED.pending_phone_iv ELSE game_web_admin_gateway_auth.pending_phone_iv END,pending_phone_tag=CASE WHEN $6 THEN EXCLUDED.pending_phone_tag ELSE game_web_admin_gateway_auth.pending_phone_tag END,gateway_request_id=EXCLUDED.gateway_request_id,gateway_expires_at=EXCLUDED.gateway_expires_at,gateway_failures=0,gateway_locked_until=NULL,updated_at=NOW()",
+    [id,encrypted?.ciphertext||null,encrypted?.iv||null,encrypted?.tag||null,result.request_id,Boolean(pendingPhone)]
+  );
+}
+
 const safeEqualHex = (left, right) => {
   const a = Buffer.from(String(left || ""), "hex");
   const b = Buffer.from(String(right || ""), "hex");
@@ -197,7 +234,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #91a8c6;outline-offse
  .loginbox{padding:28px 18px}
 }
 </style></head><body>
-<div id="login" class="login"><div class="loginbox"><div class="crown">♛</div><h1>شاه شاهان</h1><p>دیوان عالی اداره امپراتوری‌ها<br>ابتدا هویت تلگرام، سپس رمز پنل و کد یک‌بارمصرف را تأیید کنید.</p><div class="widget" id="telegramWidget"><button type="button" id="retryTelegram" class="pill hidden" style="background:#168bd1;border:0;color:white;padding:12px 20px">تلاش مجدد برای بارگذاری ورود تلگرام</button></div><p id="widgetHelp" class="sub">در حال بارگذاری روش ورود امن تلگرام…</p><div id="passwordStep" class="hidden"><input id="adminPassword" type="password" autocomplete="current-password" placeholder="رمز عبور پنل" style="width:100%;margin:12px 0"><button type="button" class="pill" id="verifyPassword">تأیید رمز و دریافت کد امنیتی</button><button type="button" class="pill" id="resetPassword" style="margin:10px">فراموشی / بازنشانی رمز</button></div><div id="otpStep" class="hidden"><input id="adminOtp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="کد ۶ رقمی تلگرام" style="width:100%;margin:12px 0"><button type="button" class="pill" id="verifyOtp">تأیید کد و ورود</button></div><p id="loginmsg" class="sub"></p></div></div>
+<div id="login" class="login"><div class="loginbox"><div class="crown">♛</div><h1>شاه شاهان</h1><p>دیوان عالی اداره امپراتوری‌ها<br>پس از تأیید هویت تلگرام، کد رسمی ورود به گفت‌وگوی Verification Codes ارسال می‌شود.</p><div class="widget" id="telegramWidget"><button type="button" id="retryTelegram" class="pill hidden" style="background:#168bd1;border:0;color:white;padding:12px 20px">تلاش مجدد برای بارگذاری ورود تلگرام</button></div><p id="widgetHelp" class="sub">در حال بارگذاری روش ورود امن تلگرام…</p><div id="phoneStep" class="hidden"><p class="sub">شماره تلفن متصل به حساب تلگرامت را با فرمت بین‌المللی وارد کن. شماره فقط برای ارسال کد ورود ذخیره و به‌صورت رمزگذاری‌شده نگهداری می‌شود.</p><input id="gatewayPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+491234567890" maxlength="16" style="width:100%;margin:12px 0"><label style="display:flex;gap:9px;align-items:flex-start;text-align:right;font-size:12px;line-height:1.9;color:var(--muted)"><input id="gatewayConsent" type="checkbox" style="min-width:auto;margin-top:5px">با ثبت این شماره و دریافت کد ورود از Telegram Gateway موافقم.</label><button type="button" class="pill" id="sendGatewayCode" style="margin-top:14px">ثبت شماره و ارسال کد تلگرام</button></div><div id="otpStep" class="hidden"><p class="sub">کد را از گفت‌وگوی رسمی Verification Codes تلگرام وارد کن.</p><input id="adminOtp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="کد ۶ رقمی" style="width:100%;margin:12px 0"><button type="button" class="pill" id="verifyOtp">تأیید کد و ورود</button></div><p id="loginmsg" class="sub"></p></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><b>♛ <span>شاه شاهان</span></b><small>سازمان بین‌الملل · دیوان عالی</small></div><button class="collapse" id="collapseSide" type="button">☰ <span>جمع‌کردن منو</span></button><nav>
 <button class="active" data-view="overview"><span class="navlabel" data-short="ن.ک">نمای کلی</span></button>
 <button data-view="players"><span class="navlabel" data-short="بازیکنان">بازیکنان و حساب‌ها</span></button>
@@ -225,7 +262,34 @@ const $=id=>document.getElementById(id),fmt=n=>Number(n||0).toLocaleString('fa-I
 function loadTelegramWidget(){const host=$('telegramWidget');host.querySelectorAll('script,iframe').forEach(x=>x.remove());$('retryTelegram').classList.add('hidden');$('widgetHelp').textContent='در حال دریافت دکمه رسمی ورود تلگرام…';const s=document.createElement('script');s.async=true;s.src='https://telegram.org/js/telegram-widget.js?22';s.setAttribute('data-telegram-login',${JSON.stringify(username)});s.setAttribute('data-size','large');s.setAttribute('data-userpic','false');s.setAttribute('data-request-access','write');s.setAttribute('data-onauth','onTelegramAuth(user)');s.onload=()=>{setTimeout(()=>{if(!host.querySelector('iframe')){$('widgetHelp').textContent='دکمه رسمی تلگرام بارگذاری نشد. دامنه ربات در BotFather و دسترسی به telegram.org را بررسی کنید.';$('retryTelegram').classList.remove('hidden')}else{$('widgetHelp').textContent='برای ورود، روی دکمه رسمی تلگرام که در بالا ظاهر شده کلیک کنید.'}},1200)};s.onerror=()=>{$('widgetHelp').textContent='ارتباط با تلگرام برقرار نشد. اتصال مرورگر یا مسدودکننده اسکریپت را بررسی کنید.';$('retryTelegram').classList.remove('hidden')};host.appendChild(s)}
 $('retryTelegram').addEventListener('click',loadTelegramWidget);loadTelegramWidget();
 async function api(path,opts={}){const r=await fetch('/api/admin'+path,{credentials:'same-origin',...opts,headers:{'content-type':'application/json',...(opts.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.error||'خطای ارتباط با سرور');return d}
-let otpMode='login';window.onTelegramAuth=async user=>{try{$('loginmsg').textContent='در حال بررسی هویت تلگرام…';await api('/login',{method:'POST',body:JSON.stringify(user)});$('telegramWidget').classList.add('hidden');$('passwordStep').classList.remove('hidden');$('widgetHelp').textContent='هویت تلگرام تأیید شد. رمز پنل را وارد کنید.';$('loginmsg').textContent=''}catch(e){$('loginmsg').textContent=e.message}};$('verifyPassword').addEventListener('click',async()=>{try{await api('/password',{method:'POST',body:JSON.stringify({password:$('adminPassword').value})});otpMode='login';$('passwordStep').classList.add('hidden');$('otpStep').classList.remove('hidden');$('loginmsg').textContent='کد ۶ رقمی به تلگرام مدیر ارشد ارسال شد.'}catch(e){$('loginmsg').textContent=e.message}});$('resetPassword').addEventListener('click',async()=>{try{await api('/password/reset-request',{method:'POST',body:'{}'});otpMode='reset';$('passwordStep').classList.add('hidden');$('otpStep').classList.remove('hidden');$('verifyOtp').textContent='تأیید کد و بازنشانی رمز';$('loginmsg').textContent='کد بازنشانی به تلگرام ارسال شد.'}catch(e){$('loginmsg').textContent=e.message}});$('verifyOtp').addEventListener('click',async()=>{try{if(otpMode==='reset'){await api('/password/reset',{method:'POST',body:JSON.stringify({code:$('adminOtp').value})});$('otpStep').classList.add('hidden');$('telegramWidget').classList.remove('hidden');$('widgetHelp').textContent='رمز جدید در تلگرام ارسال شد. دوباره با رمز جدید وارد شوید.';$('verifyOtp').textContent='تأیید کد و ورود';$('adminPassword').value='';$('adminOtp').value='';otpMode='login';$('loginmsg').textContent='بازنشانی رمز موفق بود.'}else{await api('/otp',{method:'POST',body:JSON.stringify({code:$('adminOtp').value})});await boot()}}catch(e){$('loginmsg').textContent=e.message}});
+function showGatewayStep(step){
+  $('phoneStep').classList.toggle('hidden',step!=='phone');
+  $('otpStep').classList.toggle('hidden',step!=='otp');
+  $('telegramWidget').classList.toggle('hidden',step!=='telegram');
+  $('widgetHelp').textContent=step==='phone'?'برای دریافت کد، شماره تلگرامت را یک‌بار ثبت کن.':step==='otp'?'کد به گفت‌وگوی رسمی Verification Codes ارسال شد.':'برای ورود امن از حساب تلگرامت استفاده کن.';
+}
+window.onTelegramAuth=async user=>{
+  try{
+    $('loginmsg').textContent='در حال بررسی هویت تلگرام و ارسال کد…';
+    const result=await api('/login',{method:'POST',body:JSON.stringify(user)});
+    showGatewayStep(result.step);
+    $('loginmsg').textContent=result.step==='phone'?'هویت تأیید شد؛ شماره تلفن را برای دریافت کد ثبت کن.':'کد ورود به گفت‌وگوی Verification Codes تلگرام ارسال شد.';
+  }catch(e){$('loginmsg').textContent=e.message}
+};
+$('sendGatewayCode').addEventListener('click',async()=>{
+  try{
+    $('sendGatewayCode').disabled=true;
+    await api('/gateway/phone',{method:'POST',body:JSON.stringify({phone:$('gatewayPhone').value.trim(),consent:$('gatewayConsent').checked})});
+    showGatewayStep('otp');
+    $('loginmsg').textContent='کد رسمی تلگرام ارسال شد؛ اعتبار آن ۳ دقیقه است.';
+  }catch(e){$('loginmsg').textContent=e.message}
+  finally{$('sendGatewayCode').disabled=false}
+});
+$('verifyOtp').addEventListener('click',async()=>{
+  try{$('verifyOtp').disabled=true;await api('/otp',{method:'POST',body:JSON.stringify({code:$('adminOtp').value.trim()})});await boot()}
+  catch(e){$('loginmsg').textContent=e.message}
+  finally{$('verifyOtp').disabled=false}
+});
 async function boot(){try{const me=await api('/me');$('login').classList.add('hidden');$('app').classList.remove('hidden');$('welcome').textContent=me.name+' · شناسه '+me.id;$('roleText').textContent='سطح دسترسی: '+me.role;await loadSummary();return true}catch(e){$('login').classList.remove('hidden');$('app').classList.add('hidden');$('loginmsg').textContent=e.message;return false}}
 async function loadSummary(){const d=await api('/summary');$('playersCount').textContent=fmt(d.players);$('countriesCount').textContent=fmt(d.countries);$('requestsCount').textContent=fmt(d.requests);$('seasonsCount').textContent=fmt(d.seasons)}
 const titles={overview:'نمای کلی دیوان',players:'بازیکنان و مدیریت حساب‌ها',countries:'کشورها و مالکیت امپراتوری‌ها',requests:'درخواست‌های عضویت و تأیید کشور',economy:'خزانه، اقتصاد و منابع',trade:'تجارت، قراردادها و بازار کالا',diplomacy:'دیپلماسی، اتحاد و تحریم',military:'ارتش، تجهیزات و عملیات نظامی',construction:'ساخت‌وساز و زیرساخت',security:'امنیت، مسدودسازی و دسترسی‌ها',reports:'گزارش‌ها، آمار و تاریخچه',settings:'تنظیمات و مدیریت ربات',backup:'پشتیبان‌گیری و بازیابی',audit:'دفتر ثبت عملیات'};
@@ -307,76 +371,58 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
     }
   }
   if (pathname === "/api/admin/login" && req.method === "POST") {
-    let attemptedId = null;
-    const ip = String(
-        req.headers["x-forwarded-for"] || req.socket.remoteAddress || "unknown",
-      ).split(",")[0],
-      now = Date.now();
-    const attempt = attempts.get(ip) || { count: 0, until: 0 };
-    if (attempt.until > now) {
-      json(res, 429, { error: "تلاش ورود موقتاً محدود شده است." });
-      return true;
-    }
-    try {
-      const auth = await body(req),
-        hash = String(auth.hash || ""),
-        authDate = Number(auth.auth_date || 0);
-      if (/^\d{5,20}$/.test(String(auth.id || ""))) attemptedId = String(auth.id);
-      if (
-        !/^[a-f0-9]{64}$/i.test(hash) ||
-        !auth.id ||
-        !authDate ||
-        Math.abs(now / 1000 - authDate) > 300
-      )
-        throw new Error("اطلاعات ورود تلگرام نامعتبر یا منقضی است.");
-      const check = Object.keys(auth)
-        .filter((k) => k !== "hash")
-        .sort()
-        .map((k) => k + "=" + auth[k])
-        .join("\n");
-      const telegramSecret = crypto.createHash("sha256").update(botToken).digest(),
-        expected = crypto.createHmac("sha256", telegramSecret).update(check).digest("hex");
-      const a = Buffer.from(hash, "hex"),
-        b = Buffer.from(expected, "hex");
-      if (a.length !== b.length || !crypto.timingSafeEqual(a, b))
-        throw new Error("امضای ورود تلگرام معتبر نیست.");
-      const id = String(auth.id);
-      if (id !== String(ownerTelegramId))
-        throw new Error("ورود پنل وب فقط برای حساب تلگرام مدیر ارشد مجاز است.");
-      const authRow = (
-        await pool.query("SELECT password_hash FROM game_web_admin_auth WHERE telegram_id=$1", [id])
-      ).rows[0];
-      if (!authRow?.password_hash)
-        throw new Error(
-          "رمز پنل هنوز ساخته نشده است؛ از دکمه راه‌اندازی خودکار در ربات استفاده کنید.",
-        );
+    let attemptedId=null;
+    const ip=String(req.headers["x-forwarded-for"]||req.socket.remoteAddress||"unknown").split(",")[0], now=Date.now();
+    const attempt=attempts.get(ip)||{count:0,until:0};
+    if(attempt.until>now){json(res,429,{error:"تلاش ورود موقتاً محدود شده است."});return true;}
+    try{
+      const auth=await body(req),hash=String(auth.hash||""),authDate=Number(auth.auth_date||0);
+      if(/^\d{5,20}$/.test(String(auth.id||""))) attemptedId=String(auth.id);
+      if(!/^[a-f0-9]{64}$/i.test(hash)||!auth.id||!authDate||Math.abs(now/1000-authDate)>300) throw new Error("اطلاعات ورود تلگرام نامعتبر یا منقضی است.");
+      const check=Object.keys(auth).filter(k=>k!=="hash").sort().map(k=>k+"="+auth[k]).join("\n");
+      const telegramSecret=crypto.createHash("sha256").update(botToken).digest(),expected=crypto.createHmac("sha256",telegramSecret).update(check).digest("hex");
+      const a=Buffer.from(hash,"hex"),b=Buffer.from(expected,"hex");
+      if(a.length!==b.length||!crypto.timingSafeEqual(a,b)) throw new Error("امضای ورود تلگرام معتبر نیست.");
+      const id=String(auth.id);
+      if(id!==String(ownerTelegramId)) throw new Error("ورود پنل وب فقط برای حساب تلگرام مدیر ارشد مجاز است.");
+      if(!process.env.TELEGRAM_GATEWAY_TOKEN) throw new Error("توکن Telegram Gateway هنوز در متغیرهای محیطی سرور تنظیم نشده است.");
+      await ensureGatewayAuthSchema(pool);
+      const saved=(await pool.query("SELECT phone_ciphertext,phone_iv,phone_tag,gateway_locked_until FROM game_web_admin_gateway_auth WHERE telegram_id=$1",[id])).rows[0];
+      if(saved?.gateway_locked_until&&new Date(saved.gateway_locked_until).getTime()>Date.now()) throw new Error("درخواست کد به‌دلیل تلاش‌های ناموفق برای ۱۵ دقیقه قفل شده است.");
       attempts.delete(ip);
-      json(
-        res,
-        200,
-        { ok: true, step: "password" },
-        {
-          "set-cookie": setCookie("shah_pre", preAuth(id, secret), 5 * 60),
-        },
-      );
-    } catch (error) {
-      attempt.count++;
-      if (attempt.count >= 5) {
-        attempt.count = 0;
-        attempt.until = Date.now() + 600000;
+      if(!saved?.phone_ciphertext){
+        json(res,200,{ok:true,step:"phone"},{"set-cookie":setCookie("shah_pre",preAuth(id,secret),5*60)});
+      }else{
+        const phone=decryptGatewayPhone(saved,process.env.WEB_ADMIN_SESSION_SECRET||botToken);
+        await issueGatewayCode(pool,id,phone,false,process.env.WEB_ADMIN_SESSION_SECRET||botToken);
+        await pool.query("INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_gateway_otp_issued',TRUE,'{}'::jsonb)",[id]);
+        json(res,200,{ok:true,step:"otp"},{"set-cookie":setCookie("shah_pre",preAuth(id,secret),5*60)});
       }
-      attempts.set(ip, attempt);
-      try {
-        await pool.query(
-          "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_telegram_login_failed',FALSE,$2::jsonb)",
-          [
-            attemptedId || ownerTelegramId,
-            JSON.stringify({ reason: String(error.message || "login failed").slice(0, 160) }),
-          ],
-        );
-      } catch {}
-      json(res, 401, { error: error.message || "ورود ناموفق بود." });
+    }catch(error){
+      attempt.count++;if(attempt.count>=5){attempt.count=0;attempt.until=Date.now()+600000;}attempts.set(ip,attempt);
+      try{await pool.query("INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_telegram_login_failed',FALSE,$2::jsonb)",[attemptedId||ownerTelegramId,JSON.stringify({reason:String(error.message||"login failed").slice(0,160)})]);}catch{}
+      json(res,401,{error:error.message||"ورود ناموفق بود."});
     }
+    return true;
+  }
+  if (pathname === "/api/admin/gateway/phone" && req.method === "POST") {
+    const id=preAuthId(req,secret);
+    if(id!==String(ownerTelegramId)){json(res,401,{error:"مرحله تأیید تلگرام منقضی شده است؛ دوباره وارد شوید."});return true;}
+    try{
+      const input=await body(req),phone=String(input.phone||"").trim();
+      if(input.consent!==true) throw new Error("برای دریافت کد باید با استفاده از شماره تلفن موافقت کنید.");
+      if(!/^\+[1-9]\d{7,14}$/.test(phone)) throw new Error("شماره را با فرمت بین‌المللی وارد کنید؛ مانند ‎+491234567890.");
+      await ensureGatewayAuthSchema(pool);
+      const row=(await pool.query("SELECT gateway_locked_until FROM game_web_admin_gateway_auth WHERE telegram_id=$1",[id])).rows[0];
+      if(row?.gateway_locked_until&&new Date(row.gateway_locked_until).getTime()>Date.now()) throw new Error("به‌دلیل تلاش‌های ناموفق، ارسال کد برای ۱۵ دقیقه قفل شده است.");
+      await issueGatewayCode(pool,id,phone,true,process.env.WEB_ADMIN_SESSION_SECRET||botToken);
+      await pool.query("INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_gateway_phone_submitted',TRUE,'{}'::jsonb)",[id]);
+      json(res,200,{ok:true,step:"otp"});
+    }catch(error){json(res,400,{error:error.message||"ارسال کد ناموفق بود."});}
+    return true;
+  }
+  if (pathname.startsWith("/api/admin/password")) {
+    json(res,410,{error:"ورود با رمز ثابت غیرفعال شده است؛ از کد رسمی Telegram Gateway استفاده کنید."});
     return true;
   }
   if (pathname === "/api/admin/password" && req.method === "POST") {
@@ -430,63 +476,28 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
     return true;
   }
   if (pathname === "/api/admin/otp" && req.method === "POST") {
-    const id = preAuthId(req, secret);
-    if (id !== String(ownerTelegramId)) {
-      json(res, 401, { error: "مرحله تأیید تلگرام منقضی شده است؛ دوباره وارد شوید." });
-      return true;
-    }
-    try {
-      const input = await body(req);
-      const row = (await pool.query("SELECT * FROM game_web_admin_auth WHERE telegram_id=$1", [id]))
-        .rows[0];
-      if (row?.otp_locked_until && new Date(row.otp_locked_until).getTime() > Date.now()) {
-        json(res, 429, { error: "کد امنیتی به‌دلیل سه تلاش ناموفق برای ۱۵ دقیقه قفل شده است." });
-        return true;
+    const id=preAuthId(req,secret);
+    if(id!==String(ownerTelegramId)){json(res,401,{error:"مرحله تأیید تلگرام منقضی شده است؛ دوباره وارد شوید."});return true;}
+    try{
+      const input=await body(req),code=String(input.code||"").trim();
+      if(!/^\d{6}$/.test(code)) throw new Error("کد باید دقیقاً ۶ رقم باشد.");
+      await ensureGatewayAuthSchema(pool);
+      const row=(await pool.query("SELECT * FROM game_web_admin_gateway_auth WHERE telegram_id=$1",[id])).rows[0];
+      if(row?.gateway_locked_until&&new Date(row.gateway_locked_until).getTime()>Date.now()){json(res,429,{error:"به‌دلیل سه تلاش ناموفق، ورود برای ۱۵ دقیقه قفل شده است."});return true;}
+      if(!row?.gateway_request_id||!row.gateway_expires_at||new Date(row.gateway_expires_at).getTime()<Date.now()){json(res,401,{error:"کد منقضی شده است؛ دوباره با تلگرام وارد شوید."});return true;}
+      const verification=await gatewayCall("checkVerificationStatus",{request_id:row.gateway_request_id,code});
+      const status=String(verification.verification_status?.status||"");
+      if(status!=="code_valid"){
+        const failed=await pool.query("UPDATE game_web_admin_gateway_auth SET gateway_failures=gateway_failures+1,gateway_locked_until=CASE WHEN gateway_failures+1>=3 THEN NOW()+INTERVAL '15 minutes' ELSE gateway_locked_until END,updated_at=NOW() WHERE telegram_id=$1 RETURNING gateway_failures",[id]);
+        await pool.query("INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_gateway_otp_failed',FALSE,$2::jsonb)",[id,JSON.stringify({attempts:failed.rows[0]?.gateway_failures||1,status})]);
+        json(res,401,{error:status==="expired"?"کد تلگرام منقضی شده است.":"کد یک‌بارمصرف نادرست است."});return true;
       }
-      if (
-        !row?.otp_hash ||
-        row.otp_purpose !== "login" ||
-        !row.otp_expires_at ||
-        new Date(row.otp_expires_at).getTime() < Date.now()
-      ) {
-        json(res, 401, { error: "کد امنیتی منقضی شده یا درخواست ورود معتبر نیست." });
-        return true;
-      }
-      if (!safeEqualHex(digest(String(input.code || "")), row.otp_hash)) {
-        const failed = await pool.query(
-          "UPDATE game_web_admin_auth SET otp_failures=otp_failures+1,otp_locked_until=CASE WHEN otp_failures+1>=3 THEN NOW()+INTERVAL '15 minutes' ELSE otp_locked_until END,updated_at=NOW() WHERE telegram_id=$1 RETURNING otp_failures",
-          [id],
-        );
-        await pool.query(
-          "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_otp_failed',FALSE,$2::jsonb)",
-          [id, JSON.stringify({ attempts: failed.rows[0]?.otp_failures || 1 })],
-        );
-        json(res, 401, { error: "کد یک‌بارمصرف نادرست است." });
-        return true;
-      }
-      const value = session(id, secret);
-      await pool.query(
-        "UPDATE game_web_admin_auth SET otp_hash=NULL,otp_purpose=NULL,otp_expires_at=NULL,otp_failures=0,otp_locked_until=NULL,session_token_hash=$2,session_expires_at=NOW()+INTERVAL '2 hours',updated_at=NOW() WHERE telegram_id=$1",
-        [id, digest(value)],
-      );
-      await pool.query(
-        "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_login',TRUE,'{}'::jsonb)",
-        [id],
-      );
-      json(
-        res,
-        200,
-        { ok: true },
-        {
-          "set-cookie": [
-            setCookie("shah_admin", value, SESSION_SECONDS),
-            setCookie("shah_pre", "", 0),
-          ],
-        },
-      );
-    } catch (error) {
-      json(res, 400, { error: error.message || "تأیید کد ناموفق بود." });
-    }
+      const value=session(id,secret);
+      await pool.query("UPDATE game_web_admin_gateway_auth SET phone_ciphertext=COALESCE(pending_phone_ciphertext,phone_ciphertext),phone_iv=COALESCE(pending_phone_iv,phone_iv),phone_tag=COALESCE(pending_phone_tag,phone_tag),pending_phone_ciphertext=NULL,pending_phone_iv=NULL,pending_phone_tag=NULL,gateway_request_id=NULL,gateway_expires_at=NULL,gateway_failures=0,gateway_locked_until=NULL,updated_at=NOW() WHERE telegram_id=$1",[id]);
+      await pool.query("UPDATE game_web_admin_auth SET session_token_hash=$2,session_expires_at=NOW()+INTERVAL '2 hours',updated_at=NOW() WHERE telegram_id=$1",[id,digest(value)]);
+      await pool.query("INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_login',TRUE,'{}'::jsonb)",[id]);
+      json(res,200,{ok:true},{"set-cookie":[setCookie("shah_admin",value,SESSION_SECONDS),setCookie("shah_pre","",0)]});
+    }catch(error){json(res,400,{error:error.message||"تأیید کد ناموفق بود."});}
     return true;
   }
   if (pathname === "/api/admin/password/reset-request" && req.method === "POST") {
