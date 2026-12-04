@@ -223,17 +223,22 @@ bot.callbackQuery(/^intlchat:open:(-?\\d+)$/, async (ctx) => {
 bot.callbackQuery(/^intlchat:mandatory:(-?\\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
-  await pool.query("UPDATE game_managed_chats SET mandatory=NOT mandatory,updated_at=NOW() WHERE chat_id=$1", [ctx.match[1]]);
-  const x = (await pool.query("SELECT chat_id FROM game_managed_chats WHERE chat_id=$1", [ctx.match[1]])).rows[0];
-  if (!x) return say(ctx, "مقصد یافت نشد.");
-  await ctx.api.answerCallbackQuery(ctx.callbackQuery.id, { text: "تنظیم عضویت اجباری تغییر کرد." }).catch(()=>{});
   const q = (await pool.query("SELECT * FROM game_managed_chats WHERE chat_id=$1", [ctx.match[1]])).rows[0];
-  await edit(ctx, "<b>⚙️ تنظیمات مقصد</b>\n" + q.title + "\nعضویت اجباری: " + (q.mandatory ? "فعال" : "غیرفعال"), K([
-    [{ text: q.mandatory ? "🔕 غیرفعال‌کردن عضویت اجباری" : "⭐ اجباری‌کردن عضویت", callback_data: "intlchat:mandatory:" + q.chat_id }],
-    [{ text: q.enabled ? "⏸ غیرفعال‌کردن مقصد" : "▶️ فعال‌کردن مقصد", callback_data: "intlchat:enable:" + q.chat_id }],
-    [{ text: "🗑 حذف از فهرست", callback_data: "intlchat:delete:" + q.chat_id }],
+  if (!q) return say(ctx, "مقصد یافت نشد.");
+  if (!q.mandatory && !q.username && !q.invite_link)
+    return say(ctx, "برای اجباری‌کردن این مقصد، ابتدا لینک دعوت بسازید یا یک کانال/گروه عمومی ثبت کنید.");
+  await pool.query("UPDATE game_managed_chats SET mandatory=NOT mandatory,updated_at=NOW() WHERE chat_id=$1", [ctx.match[1]]);
+  const updated = (await pool.query("SELECT * FROM game_managed_chats WHERE chat_id=$1", [ctx.match[1]])).rows[0];
+  await edit(ctx, "<b>⚙️ تنظیمات مقصد</b>\\n" + updated.title + "\\nعضویت اجباری: " + (updated.mandatory ? "فعال" : "غیرفعال"), K([
+    [{ text: updated.mandatory ? "🔕 غیرفعال‌کردن عضویت اجباری" : "⭐ اجباری‌کردن عضویت", callback_data: "intlchat:mandatory:" + updated.chat_id }],
+    [{ text: updated.enabled ? "⏸ غیرفعال‌کردن مقصد" : "▶️ فعال‌کردن مقصد", callback_data: "intlchat:enable:" + updated.chat_id }],
+    [{ text: "🗑 حذف از فهرست", callback_data: "intlchat:delete:" + updated.chat_id }],
     [{ text: "↩️ بازگشت به فهرست", callback_data: "intlchats" }],
   ]));
+});
+bot.callbackQuery(/^channel:check$/, async (ctx) => {
+  await ctx.answerCallbackQuery({ text: "✅ عضویت شما تأیید شد." });
+  await ctx.reply("اکنون می‌توانید از منوی شاه شاهان استفاده کنید. اگر منو نمایش داده نشد، /start را بفرستید.");
 });
 bot.callbackQuery(/^intlchat:enable:(-?\\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
