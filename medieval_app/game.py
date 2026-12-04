@@ -2,7 +2,7 @@ from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS
 from telebot import types
 import html
 
-from .realms import REALMS, REALM_BY_ID, CONTINENTS, CONTINENT_BY_ID, regions_for, realms_for, REGION_NAMES
+from .realms import REALMS, REALM_BY_ID, CONTINENTS, CONTINENT_BY_ID, regions_for, realms_for, REGION_NAMES, RULER_SUGGESTIONS
 
 SEARCH_WAITING = set()
 
@@ -178,7 +178,7 @@ def register(bot, owner_id):
             bot.send_message(q.message.chat.id,"نام فرمانروای دلخواه را در یک پیام بفرستید. (حداکثر ۴۰ نویسه)")
             RULER_WAITING[q.from_user.id]=rid
             return
-        suggestions={"africa":["مانسا","سار","ملک"],"asia":["شاه","سلطان","خان"],"europe":["هنری","شارل","لودویگ"],"americas":["آکاماتل","اوهیتزوتل","پاچاکوتی"]}[realm["continent"]]
+        suggestions=RULER_SUGGESTIONS[realm["continent"]]
         kb=types.InlineKeyboardMarkup(row_width=1)
         for name in suggestions: kb.add(types.InlineKeyboardButton(name,callback_data=f"apply:{rid}:{name}"))
         kb.add(types.InlineKeyboardButton("🔙 بازگشت",callback_data=f"sel:d:{rid}"))
