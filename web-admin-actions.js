@@ -1,5 +1,6 @@
 import { ensureSeasonPlayers, calculateSeasonScores } from "./handlers/seasons.js";
 import { storeItems } from "./data/buildings.js";
+import { developmentResourceCosts } from "./data/action-costs.js";
 import { countryWeapons, weaponResourceCosts } from "./data/weapons.js";
 import {
   militaryUnitResourceCosts,
@@ -118,6 +119,7 @@ export async function executeWebAdminAction({
   oilStartingStock,
   settleOne,
   maintenance,
+  economyScale = 1,
 }) {
   if (String(actorId) !== String(ownerTelegramId))
     throw new Error("این عملیات فقط در اختیار مدیر ارشد است.");
@@ -277,6 +279,24 @@ export async function executeWebAdminAction({
           " · " +
           Number(amount).toLocaleString("en-US"),
       };
+    } else if (action === "player.adjust_policy") {
+      const target=positiveId(input.targetId),field=String(input.field||""),delta=Math.round(finite(input.delta,"میزان تغییر",-1e12,1e12));
+      const map={tax_rate:[0,60],tariff:[0,50],wage:[10*Number(economyScale),10000*Number(economyScale)],service_budget:[0,10000000*Number(economyScale)]};
+      const range=map[field];
+      if(!range||delta===0) throw new Error("سیاست یا میزان تغییر معتبر نیست.");
+      const row=(await client.query("SELECT "+field+",treasury FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[target])).rows[0];
+      if(!row) throw new Error("بازیکن فعال پیدا نشد.");
+      const value=Math.max(range[0],Math.min(range[1],Number(row[field])+delta));
+      if(field==="tax_rate"&&delta>0) await client.query("UPDATE game_players SET tax_rate=$2,stability=GREATEST(0,stability-1),legitimacy=GREATEST(0,legitimacy-1) WHERE telegram_id=$1",[target,value]);
+      else await client.query("UPDATE game_players SET "+field+"=$2 WHERE telegram_id=$1",[target,value]);
+      await audit(client,actorId,"web_player_policy_adjusted",target,{field,delta,value});
+    } else if (action === "player.develop") {
+      const target=positiveId(input.targetId),field=String(input.field||"");
+      if(!["industry","agriculture","infrastructure"].includes(field)) throw new Error("شاخص توسعه معتبر نیست.");
+      const costs=developmentResourceCosts[field];
+      await spendResources(client,target,costs,"پروژه توسعه "+field+" از پنل وب");
+      await client.query("UPDATE game_players SET "+field+"="+field+"+1 WHERE telegram_id=$1",[target]);
+      await audit(client,actorId,"web_player_development",target,{field,costs});
     } else if (action === "player.adjust") {
       const target = positiveId(input.targetId),
         field = String(input.field || "");
@@ -399,6 +419,26 @@ export async function executeWebAdminAction({
         unitPrice: price,
       });
       result.offerId = offer.id;
+    } else if (action === "trade.buy") {
+      const buyerId=positiveId(input.targetId),offerId=finite(input.orderId,"شناسه پیشنهاد",1,Number.MAX_SAFE_INTEGER);
+      const offer=(await client.query("SELECT * FROM game_trade WHERE id=$1 AND status='open' FOR UPDATE",[offerId])).rows[0];
+      if(!offer||String(offer.seller_id)===buyerId) throw new Error("پیشنهاد باز پیدا نشد یا خرید از خود مجاز نیست.");
+      if(!resourceColumns.has(offer.resource)) throw new Error("منبع پیشنهاد معتبر نیست.");
+      const pact=(await client.query("SELECT relation FROM game_relations WHERE player_id=$1 AND other_id=$2",[buyerId,offer.seller_id])).rows[0];
+      if(pact?.relation!=="trade_pact") throw new Error("برای خرید از این کشور باید پیمان تجاری فعال باشد.");
+      const blocked=(await client.query("SELECT EXISTS(SELECT 1 FROM game_sanctions WHERE active=TRUE AND ((issuer_id=$1 AND target_id=$2) OR (issuer_id=$2 AND target_id=$1))) AS blocked",[buyerId,offer.seller_id])).rows[0]?.blocked;
+      if(blocked) throw new Error("معامله به‌دلیل تحریم اقتصادی مسدود است.");
+      const total=Number(offer.quantity)*Number(offer.unit_price);
+      const buyer=(await client.query("SELECT treasury,country_id FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[buyerId])).rows[0];
+      const seller=(await client.query("SELECT treasury,country_id FROM game_players WHERE telegram_id=$1 FOR UPDATE",[offer.seller_id])).rows[0];
+      if(!buyer||!seller||Number(buyer.treasury)<total) throw new Error("خزانه خریدار برای معامله کافی نیست.");
+      await client.query("UPDATE game_players SET treasury=treasury-$2,"+offer.resource+"="+offer.resource+"+$3 WHERE telegram_id=$1",[buyerId,total,offer.quantity]);
+      await client.query("UPDATE game_players SET treasury=treasury+$2 WHERE telegram_id=$1",[offer.seller_id,total]);
+      await client.query("UPDATE game_trade SET status='sold',buyer_id=$2 WHERE id=$1",[offerId,buyerId]);
+      await client.query("INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",[buyerId,"خرید منبع از بازار",-total,Number(buyer.treasury)-total]);
+      await client.query("INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",[offer.seller_id,"فروش منبع در بازار",total,Number(seller.treasury)+total]);
+      await audit(client,actorId,"web_resource_trade_completed",buyerId,{offerId,sellerId:offer.seller_id,total,resource:offer.resource});
+      result.total=total;
     } else if (action === "trade.contract") {
       const proposer = positiveId(input.proposerId),
         recipient = positiveId(input.recipientId);
