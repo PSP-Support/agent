@@ -22,6 +22,7 @@ def register(bot, owner_id):
             if not p:
                 kb=types.InlineKeyboardMarkup(row_width=2)
                 for i,name in enumerate(REALMS): kb.add(types.InlineKeyboardButton(name,callback_data=f"pick:{i}"))
+                if m.from_user.id==owner_id: kb.add(types.InlineKeyboardButton("♛ ورود به فرماندهی کل",callback_data="admin:home"))
                 bot.send_message(m.chat.id,"برای آغاز فرمانروایی، قلمرو خود را برگزینید:",reply_markup=kb)
                 return
         main(m.chat.id,m.from_user.id)
