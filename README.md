@@ -18,6 +18,8 @@ The service starts with `npm start` and exposes a simple HTTP health response wh
 
 The web administration panel authenticates the chief administrator with the Telegram Login Widget and then sends a six-digit code through the official Telegram Gateway `Verification Codes` chat. On first login, the administrator must enter their own Telegram-linked phone number in E.164 format and explicitly consent to its use for verification. The number is encrypted in PostgreSQL. Codes expire after three minutes; three failed code attempts trigger a 15-minute lock. Set `TELEGRAM_GATEWAY_TOKEN` and `WEB_ADMIN_SESSION_SECRET` in the hosting environment before enabling this login flow. Gateway delivery is subject to Telegram's account balance and pricing; testing to the Gateway account owner's own phone number is free.
 
+The web panel includes chief-admin workflows for country-request review with channel membership lookup, player dossiers and account controls, treasury/resource grants, adjustments and loans, construction, domestic production and equipment repair, military operations and strategic deployments, diplomacy and sanctions, trade offers and contracts, stock/commodity and weapon markets, seasons, managed-channel announcements, maintenance mode, AI writing, audit history, and backup/restore. Its action forms use the game's existing resource costs and state tables where those rules apply. The interface includes mobile-specific navigation, stacked action cards, and touch-friendly controls. These capabilities are implemented in the repository; live Railway and browser-device verification must still be completed after deployment.
+
 ## Gameplay
 
 - Choose a historical country and confirm its 1914 ruler.
