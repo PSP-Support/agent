@@ -380,7 +380,7 @@ function actionCard(title,description,fields,buttons){
  return '<div class="action-card"><h3>'+title+'</h3><p>'+description+'</p><div class="action-fields">'+fields.join('')+'</div><div class="action-buttons">'+buttons.map(b=>'<button class="pill" type="button" data-action="'+b[0]+'">'+b[1]+'</button>').join('')+'</div></div>';
 }
 function renderActionTools(section){
- const target=selectedPlayerId||'';
+ const target=section==='players'?(selectedPlayerId||''):'';
  const playerFields=[actionField('شناسه تلگرام بازیکن','targetId','شناسه بازیکن','text',target)];
  const out=[];
  if(['economy','countries'].includes(section)||section==='players'){
