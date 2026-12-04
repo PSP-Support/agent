@@ -156,13 +156,76 @@ _POPULATION_ESTIMATES = {
     "poland": 4000000, "lithuania": 4000000, "golden_horde": 4000000,
     "japan": 10000000, "joseon": 5000000, "abyssinia": 3000000,
 }
+# Starting inventories are gameplay estimates, not precise historical census data.
+# Regional economic patterns are deliberately broad; selected realms receive
+# additional adjustments for well-attested strengths such as steppe cavalry,
+# trans-Saharan gold trade, or maritime commerce.
+_REGION_ECONOMY = {
+    "africa": {"gold": 1.35, "food": 1.15, "meat": 1.2, "wood": 0.9, "iron": 0.9},
+    "asia_central": {"gold": 1.25, "food": 1.0, "meat": 1.25, "clothes": 1.1, "wood": 0.85},
+    "asia_east": {"food": 1.3, "wood": 1.15, "clothes": 1.3, "iron": 1.1},
+    "asia_south": {"food": 1.4, "clothes": 1.2, "gold": 1.1, "meat": 1.05},
+    "asia_west": {"gold": 1.15, "iron": 1.15, "food": 1.1, "meat": 1.05},
+    "asia_southeast": {"food": 1.3, "wood": 1.3, "clothes": 1.15},
+    "europe_north": {"wood": 1.35, "iron": 1.25, "food": 1.15, "meat": 1.15},
+    "europe_central": {"iron": 1.25, "wood": 1.1, "food": 1.1, "stones": 1.15},
+    "europe_west": {"food": 1.2, "clothes": 1.2, "iron": 1.05},
+    "europe_south": {"gold": 1.15, "food": 1.1, "clothes": 1.15, "wood": 0.95},
+    "americas_north": {"food": 1.3, "meat": 1.1, "wood": 1.15, "gold": 1.05},
+    "americas_south": {"food": 1.2, "gold": 1.15, "stones": 1.15, "wood": 1.0},
+}
+_REALM_ECONOMY = {
+    "timurid": {"gold": 1.35, "iron": 1.2, "food": 1.25, "meat": 1.35, "clothes": 1.1},
+    "ming": {"food": 1.5, "clothes": 1.35, "wood": 1.2, "iron": 1.2},
+    "mali": {"gold": 1.65, "food": 1.25, "meat": 1.15},
+    "venice": {"money": 1.5, "wood": 1.25, "iron": 1.1},
+    "genoa": {"money": 1.35, "wood": 1.2},
+    "mamluk": {"money": 1.25, "food": 1.2, "clothes": 1.25},
+    "abyssinia": {"gold": 1.2, "food": 1.2, "meat": 1.25},
+    "kilwa": {"gold": 1.3, "wood": 1.15},
+    "england": {"wool": 1.0, "food": 1.1, "wood": 1.1},
+    "japan": {"food": 1.25, "wood": 1.25, "iron": 1.1},
+}
+_REGION_ARMY = {
+    "africa": {"swordsmen": 1.1, "cavalry_swordsmen": 1.05, "caravans": 1.15},
+    "asia_central": {"cavalry_swordsmen": 1.5, "cavalry_gunmen": 1.2, "caravans": 1.25},
+    "asia_east": {"swordsmen": 1.25, "gunmen": 1.05, "medium_ships": 1.1},
+    "asia_south": {"swordsmen": 1.2, "cavalry_swordsmen": 1.15},
+    "asia_west": {"cavalry_swordsmen": 1.2, "swordsmen": 1.1},
+    "asia_southeast": {"small_ships": 1.25, "medium_ships": 1.15},
+    "europe_north": {"swordsmen": 1.2, "medium_ships": 1.15},
+    "europe_central": {"swordsmen": 1.2, "medium_cannons": 1.1},
+    "europe_west": {"swordsmen": 1.15, "caravans": 1.05},
+    "europe_south": {"small_ships": 1.3, "medium_ships": 1.2},
+    "americas_north": {"swordsmen": 1.2, "special_guard": 1.1},
+    "americas_south": {"swordsmen": 1.15, "special_guard": 1.05},
+}
+_REALM_ARMY = {
+    "timurid": {"cavalry_swordsmen": 1.9, "cavalry_gunmen": 0.35, "caravans": 1.3, "large_ships": 0.1},
+    "ming": {"swordsmen": 1.35, "gunmen": 0.8, "medium_cannons": 1.25, "large_cannons": 1.1, "large_ships": 1.25},
+    "mali": {"cavalry_swordsmen": 1.25, "caravans": 1.5, "large_ships": 0.2},
+    "venice": {"small_ships": 1.5, "medium_ships": 1.7, "large_ships": 1.35},
+    "genoa": {"small_ships": 1.4, "medium_ships": 1.5},
+    "ottoman": {"cavalry_swordsmen": 1.3, "swordsmen": 1.2, "medium_cannons": 1.1},
+    "japan": {"swordsmen": 1.35, "special_guard": 1.2, "large_ships": 0.3},
+}
 STARTING_PROFILES = {}
 for _realm in REALMS:
-    _rid = _realm["id"]
+    _rid, _continent, _region = _realm["id"], _realm["continent"], _realm["region"]
     _tier = "major" if _rid in _MAJOR else ("small" if _rid in _SMALL else "regional")
+    _base_resource = {"major": 10000, "regional": 4000, "small": 2000}[_tier]
+    _base_unit = {"major": 6000, "regional": 2400, "small": 1200}[_tier]
+    _economy = dict(_REGION_ECONOMY.get(f"{_continent}_{_region}", _REGION_ECONOMY.get(_continent, {})))
+    _economy.update(_REALM_ECONOMY.get(_rid, {}))
+    _army = dict(_REGION_ARMY.get(f"{_continent}_{_region}", _REGION_ARMY.get(_continent, {})))
+    _army.update(_REALM_ARMY.get(_rid, {}))
+    _resource_amounts = {k: int(_base_resource * _economy.get(k, 1.0)) for k in ("money", "gold", "iron", "stones", "wood", "food", "meat", "clothes")}
+    _unit_amounts = {k: int(_base_unit * _army.get(k, 1.0)) for k in ("swordsmen", "gunmen", "cavalry_swordsmen", "cavalry_gunmen", "special_guard", "medium_cannons", "large_cannons", "small_ships", "medium_ships", "large_ships", "caravans")}
     STARTING_PROFILES[_rid] = {
         "tier": _tier,
         "population": _POPULATION_ESTIMATES.get(_rid, {"major": 8000000, "regional": 2500000, "small": 650000}[_tier]),
         "resource_multiplier": {"major": 5, "regional": 2, "small": 1}[_tier],
         "unit_multiplier": {"major": 4, "regional": 2, "small": 1}[_tier],
+        "resource_amounts": _resource_amounts,
+        "unit_amounts": _unit_amounts,
     }
