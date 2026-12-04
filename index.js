@@ -110,7 +110,7 @@ bot.use(async (ctx, next) => {
   if (!data) return next();
   const isOwner = String(ctx.from?.id) === String(ownerTelegramId);
   const adminAction =
-    /^(adminpanel:|intl|approve_country:|reject_country:|reject_country_reason:|season:|backup:|loan:admin:|loan:manage:|loan:exempt:|loan:forgive:)/.test(
+    /^(adminpanel:|intl(?:home$|requests$|request:|players|player:|revoke|remove|block|chats$|chat:|activity:|resources|grant|news:|loans)|approve_country:|reject_country:|reject_country_reason:|season:|backup:|loan:admin:|loan:manage:|loan:exempt:|loan:forgive:)/.test(
       data,
     );
   if (!adminAction) return next();
