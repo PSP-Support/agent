@@ -157,14 +157,6 @@ const mainReply = () =>
 const adminReply = () =>
   new Keyboard()
     .text("🌐 پنل سازمان بین‌الملل")
-    .row()
-    .text("🪪 درخواست‌های کشور")
-    .text("🔍 بازرسی")
-    .row()
-    .text("💳 وام‌دهی")
-    .text("📦 افزودن منابع")
-    .row()
-    .text("🏠 منوی اصلی")
     .resized();
 const nationReply = () =>
   new Keyboard()
