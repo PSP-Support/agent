@@ -3087,7 +3087,7 @@ bot.callbackQuery(
       body += c.length ? c.join("\n") : "🟢 بر اساس شاخص‌های موجود بحران فعالی شناسایی نشد.";
     } else if (key === "emergency") {
       body +=
-        "فرمان آرام‌سازی و آشتی ملی هزینه‌بر است و ثبات و مشروعیت را بهبود می‌دهد.\nهزینه: ۰٫۲۵ میلیون دلار.";
+        "فرمان آرام‌سازی و آشتی ملی بدون کسر از خزانه اجرا می‌شود و ثبات و مشروعیت را بهبود می‌دهد.";
       rows.push([{ text: "🕊️ اجرای فرمان آرام‌سازی", callback_data: "internal:action:stability" }]);
     } else if (key === "institutions") {
       body +=
@@ -3107,7 +3107,7 @@ bot.callbackQuery(
         "در نسخه فعلی داده تفکیکی استان‌ها/ولایات در پایگاه داده وجود ندارد؛ برای جلوگیری از نمایش اطلاعات ساختگی، فقط آمار ملی ارائه می‌شود.";
     } else if (key === "health") {
       body +=
-        "سلامت عمومی: " + fmt(p.health) + " از ۱۰۰\nهزینه کارزار بهداشت عمومی: ۰٫۱۵ میلیون دلار.";
+        "سلامت عمومی: " + fmt(p.health) + " از ۱۰۰\nکارزار بهداشت عمومی بدون کسر از خزانه اجرا می‌شود.";
       rows.push([
         { text: "💉 اجرای کارزار بهداشت عمومی", callback_data: "internal:action:health" },
       ]);
@@ -3186,58 +3186,43 @@ bot.callbackQuery(/^internal:action:(stability|health)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   const p = await ready(ctx);
   if (!p) return;
-  const action = ctx.match[1],
-    cost = (action === "stability" ? 250000 : 150000) * economyScale;
-  const c = await pool.connect();
+  const action = ctx.match[1];
+  const client = await pool.connect();
   try {
-    await c.query("BEGIN");
-    const row = (
-      await c.query("SELECT treasury FROM game_players WHERE telegram_id=$1 FOR UPDATE", [
-        ctx.from.id,
-      ])
-    ).rows[0];
-    if (!row || Number(row.treasury) < cost) {
-      await c.query("ROLLBACK");
-      await edit(
-        ctx,
-        "❌ خزانه کافی نیست. هزینه: " + money(cost),
-        K([[{ text: "↩️ بازگشت", callback_data: "n:internal" }]]),
+    await client.query("BEGIN");
+    if (action === "stability") {
+      await client.query(
+        "UPDATE game_players SET stability=LEAST(100,stability+5),legitimacy=LEAST(100,legitimacy+2) WHERE telegram_id=$1",
+        [ctx.from.id],
       );
-      return;
+    } else {
+      await client.query(
+        "UPDATE game_players SET health=LEAST(100,health+5) WHERE telegram_id=$1",
+        [ctx.from.id],
+      );
     }
-    if (action === "stability")
-      await c.query(
-        "UPDATE game_players SET treasury=treasury-$2,stability=LEAST(100,stability+5),legitimacy=LEAST(100,legitimacy+2) WHERE telegram_id=$1",
-        [ctx.from.id, cost],
-      );
-    else
-      await c.query(
-        "UPDATE game_players SET treasury=treasury-$2,health=LEAST(100,health+5) WHERE telegram_id=$1",
-        [ctx.from.id, cost],
-      );
     const fresh = (
-      await c.query("SELECT treasury FROM game_players WHERE telegram_id=$1", [ctx.from.id])
+      await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1", [ctx.from.id])
     ).rows[0];
-    await c.query(
-      "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",
+    await client.query(
+      "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,0,$3)",
       [
         ctx.from.id,
         action === "stability" ? "فرمان آرام‌سازی و آشتی ملی" : "کارزار بهداشت عمومی",
-        -cost,
         fresh.treasury,
       ],
     );
-    await c.query("COMMIT");
-  } catch (e) {
-    await c.query("ROLLBACK");
-    throw e;
+    await client.query("COMMIT");
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
   } finally {
-    c.release();
+    client.release();
   }
   const fresh = await get(ctx.from.id);
   await edit(
     ctx,
-    "✅ فرمان اجرا شد.\nخزانه: " +
+    "✅ فرمان بدون کسر از خزانه اجرا شد.\nخزانه: " +
       money(fresh.treasury) +
       "\nثبات: " +
       fmt(fresh.stability) +
