@@ -51,6 +51,19 @@ def register(bot, owner_id):
                     rows=c.execute("SELECT telegram_id,username,display_name,realm,created_at FROM kok_players ORDER BY id DESC LIMIT 25").fetchall()
                     text=("👥 <b>آخرین بازیکنان</b>\n" if page=="players" else "🏰 <b>قلمروهای ثبت‌شده</b>\n")
                     text += ("\n".join(f"• {html.escape(str(x['display_name']))} — {html.escape(str(x['realm']))}\n  @{html.escape(str(x['username'] or 'ندارد'))} | ID: <code>{x['telegram_id']}</code>" for x in rows) if rows else "هنوز بازیکنی ثبت نشده است.")
+                    if page == "players":
+                        for x in rows:
+                            kb.add(types.InlineKeyboardButton("👤 " + str(x["display_name"])[:35], callback_data=f"admin:player:{x['telegram_id']}"))
+                elif page.startswith("player:"):
+                    try: target_id=int(page.split(":",1)[1])
+                    except ValueError: target_id=0
+                    player=c.execute("SELECT id,telegram_id,username,display_name,realm FROM kok_players WHERE telegram_id=%s",(target_id,)).fetchone()
+                    if not player:
+                        text="بازیکن موردنظر پیدا نشد."
+                    else:
+                        resources=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(player["id"],)).fetchall()
+                        units=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(player["id"],)).fetchall()
+                        text="👤 <b>پرونده بازیکن</b>\\n"+f"فرمانروا: {html.escape(player['display_name'])}\\nقلمرو: {html.escape(player['realm'])}\\nشناسه تلگرام: <code>{player['telegram_id']}</code>\\nنام کاربری: @{html.escape(player['username'] or 'ندارد')}\\n\\n💰 <b>منابع</b>\\n"+"\\n".join(f"• {html.escape(x['key'])}: {x['amount']:,}" for x in resources)+"\\n\\n⚔️ <b>نیروها</b>\\n"+"\\n".join(f"• {html.escape(x['key'])}: {x['amount']:,}" for x in units)
                 elif page=="battles":
                     rows=c.execute("SELECT id,attacker,defender,result,created_at FROM kok_battles ORDER BY id DESC LIMIT 20").fetchall()
                     text="⚔️ <b>سوابق نبردها</b>\n"+("\n".join(f"#{x['id']} | مهاجم: {x['attacker']} | مدافع: {x['defender']} | {x['created_at']:%Y-%m-%d}" for x in rows) if rows else "هنوز نبردی ثبت نشده است.")
@@ -87,7 +100,8 @@ def register(bot, owner_id):
             return
         page=q.data.split(":",1)[1]
         allowed={"home","overview","players","realms","battles","diplomacy","market","events","settings","reports","security"}
-        if page not in allowed:
+        valid_player_page = page.startswith("player:") and page.split(":",1)[1].isdigit()
+        if page not in allowed and not valid_player_page:
             bot.answer_callback_query(q.id,"بخش نامعتبر است.",show_alert=True)
             return
         bot.answer_callback_query(q.id)
