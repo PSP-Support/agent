@@ -11,10 +11,21 @@ LIST_CONTEXT = {}
 def register(bot, owner_id):
     def main(chat_id, user_id, message_id=None):
         kb=types.InlineKeyboardMarkup(row_width=2)
-        for label,data in [("🏰 قلمرو من","realm"),("📊 خزانه و دارایی","stats"),("🏗 ساخت‌وساز","build"),("⚔️ سپاه","army"),("🤝 دیپلماسی","diplomacy"),("💱 بازار و تجارت","market")]: kb.add(types.InlineKeyboardButton(label,callback_data="g:"+data))
-        if user_id==owner_id: kb.add(types.InlineKeyboardButton("♛ فرماندهی کل / مدیریت","admin:home"))
-        kb.add(types.InlineKeyboardButton("🔄 تازه‌سازی","home"))
-        txt="🏰 <b>فرمانروایی قرون‌وسطایی</b>\nاز اینجا قلمرو خود را اداره کنید."
+        for label,data in [
+            ("🏰 قلمرو من","realm"),("📊 خزانه و دارایی","stats"),
+            ("🏗 ساخت‌وساز","build"),("⚔️ سپاه","army"),
+            ("🤝 دیپلماسی","diplomacy"),("💱 بازار و تجارت","market")
+        ]:
+            kb.add(types.InlineKeyboardButton(label,callback_data="g:"+data))
+        if user_id==owner_id:
+            kb.add(types.InlineKeyboardButton("♛ فرماندهی کل / مدیریت","admin:home"))
+        kb.add(types.InlineKeyboardButton("🔄 تازه‌سازی منو","home"))
+        with connect() as c:
+            player=c.execute("SELECT realm,display_name FROM kok_players WHERE telegram_id=%s",(user_id,)).fetchone()
+        if player:
+            txt=f"🏰 <b>فرمانروایی قرون‌وسطایی</b>\\n👑 {html.escape(player['display_name'])} — {html.escape(player['realm'])}\\nاز اینجا قلمرو خود را اداره کنید."
+        else:
+            txt="🏰 <b>فرمانروایی قرون‌وسطایی</b>\\nاز اینجا قلمرو خود را اداره کنید."
         if message_id:
             try: bot.edit_message_text(txt,chat_id,message_id,reply_markup=kb,parse_mode="HTML"); return
             except Exception: pass
