@@ -116,6 +116,8 @@ export async function executeWebAdminAction({
   countries,
   oilField,
   oilStartingStock,
+  settleOne,
+  maintenance,
 }) {
   if (String(actorId) !== String(ownerTelegramId))
     throw new Error("این عملیات فقط در اختیار مدیر ارشد است.");
