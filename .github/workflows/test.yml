@@ -20,6 +20,8 @@ jobs:
       - run: npm install --ignore-scripts --no-audit --no-fund
       - run: node --check backup.js
       - run: node --check index.js
+      - run: node --check news.js
+      - run: node --check handlers/market.js
       - run: node --check web-admin.js
       - run: node --check web-admin-actions.js
       - run: node --check handlers/seasons.js
