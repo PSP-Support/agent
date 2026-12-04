@@ -4,7 +4,8 @@ from psycopg.rows import dict_row
 from .config import load
 
 DDL = """
-CREATE TABLE IF NOT EXISTS kok_players(id BIGSERIAL PRIMARY KEY, telegram_id BIGINT UNIQUE NOT NULL, username TEXT, display_name TEXT NOT NULL, realm TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_seen TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS kok_players(id BIGSERIAL PRIMARY KEY, telegram_id BIGINT UNIQUE NOT NULL, username TEXT, display_name TEXT NOT NULL, realm TEXT NOT NULL, population BIGINT NOT NULL DEFAULT 1000000 CHECK(population>=0), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_seen TIMESTAMPTZ NOT NULL DEFAULT now());
+ALTER TABLE kok_players ADD COLUMN IF NOT EXISTS population BIGINT NOT NULL DEFAULT 1000000;
 CREATE TABLE IF NOT EXISTS kok_applications(id BIGSERIAL PRIMARY KEY, telegram_id BIGINT NOT NULL, username TEXT, display_name TEXT NOT NULL, realm_id TEXT NOT NULL, realm_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), reviewed_at TIMESTAMPTZ);
 CREATE INDEX IF NOT EXISTS kok_applications_status_idx ON kok_applications(status,created_at DESC);
 
@@ -32,7 +33,12 @@ def connect():
 def initialize():
     with connect() as c: c.execute(DDL)
 
-def seed_player(conn, player_id):
-    for table,values in (("kok_resources",RESOURCES),("kok_units",UNITS),("kok_buildings",{k:0 for k in BUILDINGS})):
+def seed_player(conn, player_id, realm_id=None):
+    from .realms import STARTING_PROFILES
+    profile = STARTING_PROFILES.get(realm_id, {"population": 1000000, "resource_multiplier": 1, "unit_multiplier": 1})
+    conn.execute("UPDATE kok_players SET population=%s WHERE id=%s", (profile["population"], player_id))
+    resources = {key: int(value * profile["resource_multiplier"]) for key, value in RESOURCES.items()}
+    units = {key: int(value * profile["unit_multiplier"]) for key, value in UNITS.items()}
+    for table,values in (("kok_resources",resources),("kok_units",units),("kok_buildings",{k:0 for k in BUILDINGS})):
         col="amount" if table!="kok_buildings" else "level"
         for key,val in values.items(): conn.execute(f"INSERT INTO {table}(player_id,key,{col}) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING",(player_id,key,val))
