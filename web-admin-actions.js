@@ -121,12 +121,15 @@ export async function executeWebAdminAction({
     throw new Error("این عملیات فقط در اختیار مدیر ارشد است.");
   const action = String(input.action || "");
   if (action === "settlement.run") {
-    const target=positiveId(input.targetId);
-    if(typeof settleOne!=="function") throw new Error("موتور تسویه در دسترس نیست.");
-    const settlement=await settleOne(target);
-    if(!settlement) throw new Error("هنوز زمان تسویه این کشور نرسیده است.");
-    await pool.query("INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,success,details) VALUES($1,'web_manual_settlement', $2, TRUE, $3::jsonb)",[actorId,target,JSON.stringify({settlementAt:new Date().toISOString()})]);
-    return {ok:true,settled:true};
+    const target = positiveId(input.targetId);
+    if (typeof settleOne !== "function") throw new Error("موتور تسویه در دسترس نیست.");
+    const settlement = await settleOne(target);
+    if (!settlement) throw new Error("هنوز زمان تسویه این کشور نرسیده است.");
+    await pool.query(
+      "INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,success,details) VALUES($1,'web_manual_settlement', $2, TRUE, $3::jsonb)",
+      [actorId, target, JSON.stringify({ settlementAt: new Date().toISOString() })],
+    );
+    return { ok: true, settled: true };
   }
   const client = await pool.connect();
   let notify = null,
@@ -706,31 +709,88 @@ export async function executeWebAdminAction({
       );
       await audit(client, actorId, "web_relation_changed", other, { playerId: player, relation });
     } else if (action === "military.weapon.offer") {
-      const seller=positiveId(input.targetId),key=String(input.weaponKey||"");
-      if(!/^[a-z0-9_]{1,60}$/.test(key)) throw new Error("شناسه سلاح معتبر نیست.");
-      const quantity=Math.round(finite(input.quantity,"تعداد عرضه",1,1000000)),price=Math.round(finite(input.unitPrice,"قیمت واحد",1,1e12));
-      const stock=(await client.query("SELECT quantity,damaged FROM game_weapon_stock WHERE telegram_id=$1 AND weapon_key=$2 FOR UPDATE",[seller,key])).rows[0];
-      if(!stock||Number(stock.quantity)-Number(stock.damaged||0)<quantity) throw new Error("تعداد سلاح سالم برای عرضه کافی نیست.");
-      await client.query("UPDATE game_weapon_stock SET quantity=quantity-$3 WHERE telegram_id=$1 AND weapon_key=$2",[seller,key,quantity]);
-      const offer=(await client.query("INSERT INTO game_weapon_market(seller_id,weapon_key,quantity,unit_price) VALUES($1,$2,$3,$4) RETURNING id",[seller,key,quantity,price])).rows[0];
-      await audit(client,actorId,"web_weapon_market_offer_created",seller,{offerId:offer.id,weaponKey:key,quantity,price});
-      result.offerId=offer.id;
+      const seller = positiveId(input.targetId),
+        key = String(input.weaponKey || "");
+      if (!/^[a-z0-9_]{1,60}$/.test(key)) throw new Error("شناسه سلاح معتبر نیست.");
+      const quantity = Math.round(finite(input.quantity, "تعداد عرضه", 1, 1000000)),
+        price = Math.round(finite(input.unitPrice, "قیمت واحد", 1, 1e12));
+      const stock = (
+        await client.query(
+          "SELECT quantity,damaged FROM game_weapon_stock WHERE telegram_id=$1 AND weapon_key=$2 FOR UPDATE",
+          [seller, key],
+        )
+      ).rows[0];
+      if (!stock || Number(stock.quantity) - Number(stock.damaged || 0) < quantity)
+        throw new Error("تعداد سلاح سالم برای عرضه کافی نیست.");
+      await client.query(
+        "UPDATE game_weapon_stock SET quantity=quantity-$3 WHERE telegram_id=$1 AND weapon_key=$2",
+        [seller, key, quantity],
+      );
+      const offer = (
+        await client.query(
+          "INSERT INTO game_weapon_market(seller_id,weapon_key,quantity,unit_price) VALUES($1,$2,$3,$4) RETURNING id",
+          [seller, key, quantity, price],
+        )
+      ).rows[0];
+      await audit(client, actorId, "web_weapon_market_offer_created", seller, {
+        offerId: offer.id,
+        weaponKey: key,
+        quantity,
+        price,
+      });
+      result.offerId = offer.id;
     } else if (action === "military.weapon.buy") {
-      const buyerId=positiveId(input.targetId),offerId=finite(input.orderId,"شناسه عرضه",1,Number.MAX_SAFE_INTEGER);
-      const offer=(await client.query("SELECT * FROM game_weapon_market WHERE id=$1 AND status='open' FOR UPDATE",[offerId])).rows[0];
-      if(!offer||String(offer.seller_id)===buyerId) throw new Error("عرضه باز پیدا نشد یا خرید از خود مجاز نیست.");
-      const total=Number(offer.unit_price)*Number(offer.quantity);
-      const buyer=(await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[buyerId])).rows[0];
-      const seller=(await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1 FOR UPDATE",[offer.seller_id])).rows[0];
-      if(!buyer||!seller||Number(buyer.treasury)<total) throw new Error("خزانه خریدار کافی نیست.");
-      await client.query("UPDATE game_players SET treasury=treasury-$2 WHERE telegram_id=$1",[buyerId,total]);
-      await client.query("UPDATE game_players SET treasury=treasury+$2 WHERE telegram_id=$1",[offer.seller_id,total]);
-      await client.query("INSERT INTO game_weapon_stock(telegram_id,weapon_key,quantity,damaged) VALUES($1,$2,$3,0) ON CONFLICT(telegram_id,weapon_key) DO UPDATE SET quantity=game_weapon_stock.quantity+EXCLUDED.quantity",[buyerId,offer.weapon_key,offer.quantity]);
-      await client.query("UPDATE game_weapon_market SET status='sold' WHERE id=$1",[offerId]);
-      await client.query("INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",[buyerId,"خرید تسلیحات از بازار",-total,Number(buyer.treasury)-total]);
-      await client.query("INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",[offer.seller_id,"فروش تسلیحات در بازار",total,Number(seller.treasury)+total]);
-      await audit(client,actorId,"web_weapon_market_offer_bought",buyerId,{offerId,sellerId:offer.seller_id,total});
-      result.total=total;
+      const buyerId = positiveId(input.targetId),
+        offerId = finite(input.orderId, "شناسه عرضه", 1, Number.MAX_SAFE_INTEGER);
+      const offer = (
+        await client.query(
+          "SELECT * FROM game_weapon_market WHERE id=$1 AND status='open' FOR UPDATE",
+          [offerId],
+        )
+      ).rows[0];
+      if (!offer || String(offer.seller_id) === buyerId)
+        throw new Error("عرضه باز پیدا نشد یا خرید از خود مجاز نیست.");
+      const total = Number(offer.unit_price) * Number(offer.quantity);
+      const buyer = (
+        await client.query(
+          "SELECT treasury FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",
+          [buyerId],
+        )
+      ).rows[0];
+      const seller = (
+        await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1 FOR UPDATE", [
+          offer.seller_id,
+        ])
+      ).rows[0];
+      if (!buyer || !seller || Number(buyer.treasury) < total)
+        throw new Error("خزانه خریدار کافی نیست.");
+      await client.query("UPDATE game_players SET treasury=treasury-$2 WHERE telegram_id=$1", [
+        buyerId,
+        total,
+      ]);
+      await client.query("UPDATE game_players SET treasury=treasury+$2 WHERE telegram_id=$1", [
+        offer.seller_id,
+        total,
+      ]);
+      await client.query(
+        "INSERT INTO game_weapon_stock(telegram_id,weapon_key,quantity,damaged) VALUES($1,$2,$3,0) ON CONFLICT(telegram_id,weapon_key) DO UPDATE SET quantity=game_weapon_stock.quantity+EXCLUDED.quantity",
+        [buyerId, offer.weapon_key, offer.quantity],
+      );
+      await client.query("UPDATE game_weapon_market SET status='sold' WHERE id=$1", [offerId]);
+      await client.query(
+        "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",
+        [buyerId, "خرید تسلیحات از بازار", -total, Number(buyer.treasury) - total],
+      );
+      await client.query(
+        "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",
+        [offer.seller_id, "فروش تسلیحات در بازار", total, Number(seller.treasury) + total],
+      );
+      await audit(client, actorId, "web_weapon_market_offer_bought", buyerId, {
+        offerId,
+        sellerId: offer.seller_id,
+        total,
+      });
+      result.total = total;
     } else if (action === "military.repair") {
       const target = positiveId(input.targetId),
         weapon = String(input.weaponKey || "");
@@ -975,42 +1035,119 @@ export async function executeWebAdminAction({
       ]);
       await audit(client, actorId, "web_military_maneuver", target, { costs });
     } else if (action === "strategic.action") {
-      const target=positiveId(input.targetId),type=String(input.type||"");
-      const cfg={
-        intelligence:{costs:strategicResourceCosts.intelligence,updates:"technology=LEAST(100,technology+2)",description:"سازمان اطلاعات و امنیت ملی"},
-        command:{costs:strategicResourceCosts.command,updates:"morale=LEAST(100,morale+3),legitimacy=LEAST(100,legitimacy+2)",description:"کادر فرماندهی و ستاد نظامی"},
-        nuclear:{costs:strategicResourceCosts.nuclear,updates:"technology=LEAST(100,technology+3)",description:"برنامه راهبردی هسته‌ای"}
+      const target = positiveId(input.targetId),
+        type = String(input.type || "");
+      const cfg = {
+        intelligence: {
+          costs: strategicResourceCosts.intelligence,
+          updates: "technology=LEAST(100,technology+2)",
+          description: "سازمان اطلاعات و امنیت ملی",
+        },
+        command: {
+          costs: strategicResourceCosts.command,
+          updates: "morale=LEAST(100,morale+3),legitimacy=LEAST(100,legitimacy+2)",
+          description: "کادر فرماندهی و ستاد نظامی",
+        },
+        nuclear: {
+          costs: strategicResourceCosts.nuclear,
+          updates: "technology=LEAST(100,technology+3)",
+          description: "برنامه راهبردی هسته‌ای",
+        },
       }[type];
-      if(!cfg) throw new Error("اقدام راهبردی معتبر نیست.");
-      const current=(await client.query("SELECT technology FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[target])).rows[0];
-      if(!current) throw new Error("بازیکن فعال پیدا نشد.");
-      if(type==="nuclear"&&Number(current.technology)<20) throw new Error("برای برنامه هسته‌ای، فناوری کشور باید حداقل ۲۰ باشد.");
-      await spendResources(client,target,cfg.costs,cfg.description+" از پنل وب");
-      await client.query("UPDATE game_players SET "+cfg.updates+" WHERE telegram_id=$1",[target]);
-      await audit(client,actorId,"web_strategic_action",target,{type,costs:cfg.costs});
+      if (!cfg) throw new Error("اقدام راهبردی معتبر نیست.");
+      const current = (
+        await client.query(
+          "SELECT technology FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",
+          [target],
+        )
+      ).rows[0];
+      if (!current) throw new Error("بازیکن فعال پیدا نشد.");
+      if (type === "nuclear" && Number(current.technology) < 20)
+        throw new Error("برای برنامه هسته‌ای، فناوری کشور باید حداقل ۲۰ باشد.");
+      await spendResources(client, target, cfg.costs, cfg.description + " از پنل وب");
+      await client.query("UPDATE game_players SET " + cfg.updates + " WHERE telegram_id=$1", [
+        target,
+      ]);
+      await audit(client, actorId, "web_strategic_action", target, { type, costs: cfg.costs });
     } else if (action === "strategic.naval.deploy") {
-      const target=positiveId(input.targetId),zone=String(input.zone||"");
-      if(!["دریای شمال","دریای بالتیک","مدیترانه","اقیانوس اطلس","اقیانوس آرام"].includes(zone)) throw new Error("منطقه دریایی معتبر نیست.");
-      const active=Number((await client.query("SELECT COALESCE(SUM(units),0)::int AS n FROM game_naval_deployments WHERE owner_id=$1 AND status='active'",[target])).rows[0].n);
-      const player=(await client.query("SELECT navy FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[target])).rows[0];
-      if(!player||Number(player.navy)-active<1) throw new Error("ناوگان آزاد برای استقرار وجود ندارد.");
-      await spendResources(client,target,strategicResourceCosts.navalPatrol,"گشت و استقرار ناوگان از پنل وب");
-      const deployment=(await client.query("INSERT INTO game_naval_deployments(owner_id,zone,units) VALUES($1,$2,1) RETURNING id",[target,zone])).rows[0];
-      await audit(client,actorId,"web_naval_deployment_created",target,{deploymentId:deployment.id,zone});
-      result.deploymentId=deployment.id;
+      const target = positiveId(input.targetId),
+        zone = String(input.zone || "");
+      if (
+        !["دریای شمال", "دریای بالتیک", "مدیترانه", "اقیانوس اطلس", "اقیانوس آرام"].includes(zone)
+      )
+        throw new Error("منطقه دریایی معتبر نیست.");
+      const active = Number(
+        (
+          await client.query(
+            "SELECT COALESCE(SUM(units),0)::int AS n FROM game_naval_deployments WHERE owner_id=$1 AND status='active'",
+            [target],
+          )
+        ).rows[0].n,
+      );
+      const player = (
+        await client.query(
+          "SELECT navy FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",
+          [target],
+        )
+      ).rows[0];
+      if (!player || Number(player.navy) - active < 1)
+        throw new Error("ناوگان آزاد برای استقرار وجود ندارد.");
+      await spendResources(
+        client,
+        target,
+        strategicResourceCosts.navalPatrol,
+        "گشت و استقرار ناوگان از پنل وب",
+      );
+      const deployment = (
+        await client.query(
+          "INSERT INTO game_naval_deployments(owner_id,zone,units) VALUES($1,$2,1) RETURNING id",
+          [target, zone],
+        )
+      ).rows[0];
+      await audit(client, actorId, "web_naval_deployment_created", target, {
+        deploymentId: deployment.id,
+        zone,
+      });
+      result.deploymentId = deployment.id;
     } else if (action === "strategic.base.create") {
-      const target=positiveId(input.targetId),hostCountry=String(input.hostCountryId||"");
-      if(!/^[a-z0-9_-]{2,40}$/.test(hostCountry)) throw new Error("شناسه کشور میزبان معتبر نیست.");
-      const host=(await client.query("SELECT telegram_id FROM game_players WHERE country_id=$1 AND approved=TRUE LIMIT 1",[hostCountry])).rows[0];
-      if(!host) throw new Error("کشور میزبان بازیکن فعال ندارد.");
-      const relation=(await client.query("SELECT relation FROM game_relations WHERE player_id=$1 AND other_id=$2",[target,host.telegram_id])).rows[0]?.relation;
-      const allied=relation==="alliance",costs=allied?strategicResourceCosts.alliedBase:strategicResourceCosts.foreignBase;
-      if(!allied&&String(host.telegram_id)!==target) throw new Error("برای پایگاه در کشور دیگر، ابتدا باید درخواست میزبانی از مسیر دیپلماسی تأیید شود.");
-      await spendResources(client,target,costs,"ساخت پایگاه راهبردی از پنل وب");
-      const base=(await client.query("INSERT INTO game_strategic_bases(owner_id,host_country_id,base_name) VALUES($1,$2,$3) RETURNING id",[target,hostCountry,allied?"پایگاه مشترک":"پایگاه عملیاتی"])).rows[0];
-      await client.query("INSERT INTO game_buildings(telegram_id,building_key,level) VALUES($1,'forward_base',1) ON CONFLICT(telegram_id,building_key) DO UPDATE SET level=game_buildings.level+1",[target]);
-      await audit(client,actorId,"web_strategic_base_created",target,{baseId:base.id,hostCountry});
-      result.baseId=base.id;
+      const target = positiveId(input.targetId),
+        hostCountry = String(input.hostCountryId || "");
+      if (!/^[a-z0-9_-]{2,40}$/.test(hostCountry)) throw new Error("شناسه کشور میزبان معتبر نیست.");
+      const host = (
+        await client.query(
+          "SELECT telegram_id FROM game_players WHERE country_id=$1 AND approved=TRUE LIMIT 1",
+          [hostCountry],
+        )
+      ).rows[0];
+      if (!host) throw new Error("کشور میزبان بازیکن فعال ندارد.");
+      const relation = (
+        await client.query(
+          "SELECT relation FROM game_relations WHERE player_id=$1 AND other_id=$2",
+          [target, host.telegram_id],
+        )
+      ).rows[0]?.relation;
+      const allied = relation === "alliance",
+        costs = allied ? strategicResourceCosts.alliedBase : strategicResourceCosts.foreignBase;
+      if (!allied && String(host.telegram_id) !== target)
+        throw new Error(
+          "برای پایگاه در کشور دیگر، ابتدا باید درخواست میزبانی از مسیر دیپلماسی تأیید شود.",
+        );
+      await spendResources(client, target, costs, "ساخت پایگاه راهبردی از پنل وب");
+      const base = (
+        await client.query(
+          "INSERT INTO game_strategic_bases(owner_id,host_country_id,base_name) VALUES($1,$2,$3) RETURNING id",
+          [target, hostCountry, allied ? "پایگاه مشترک" : "پایگاه عملیاتی"],
+        )
+      ).rows[0];
+      await client.query(
+        "INSERT INTO game_buildings(telegram_id,building_key,level) VALUES($1,'forward_base',1) ON CONFLICT(telegram_id,building_key) DO UPDATE SET level=game_buildings.level+1",
+        [target],
+      );
+      await audit(client, actorId, "web_strategic_base_created", target, {
+        baseId: base.id,
+        hostCountry,
+      });
+      result.baseId = base.id;
     } else if (action === "market.trade") {
       const target = positiveId(input.targetId),
         kind = String(input.kind || ""),
