@@ -120,7 +120,7 @@ bot.use(async (ctx, next) => {
     const role = roleResult.rows[0]?.role || null;
     let permission = "chief";
     if (
-      /^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlhome$|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlremove:\\d+$|intlremove:country:|intlblock$|intlchats$|intlchat:open:|intlactivity:\\d+$)/.test(
+      /^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlhome$|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayers:(?:filter:(?:all|blocked|unblocked):\\d+|search)$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlremove:\\d+$|intlremove:country:|intlblock$|intlchats$|intlchat:open:|intlactivity:\\d+$)/.test(
         data,
       )
     )
