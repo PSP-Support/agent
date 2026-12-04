@@ -483,7 +483,17 @@ let previousPending=null;function toast(message){$('toast').textContent=message;
 export async function handleWebAdminRequest(
   req,
   res,
-  { pool, ownerTelegramId, bot, botToken, oilField, oilStartingStock, settleOne, gameChannelId, economyScale },
+  {
+    pool,
+    ownerTelegramId,
+    bot,
+    botToken,
+    oilField,
+    oilStartingStock,
+    settleOne,
+    gameChannelId,
+    economyScale,
+  },
 ) {
   const pathname = new URL(req.url, "http://localhost").pathname;
   if (pathname !== "/admin" && !pathname.startsWith("/api/admin")) return false;
