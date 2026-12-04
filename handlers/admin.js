@@ -11,7 +11,7 @@ export async function handleChannelAdminText(ctx, { ownerTelegramId, pool, bot }
     return true;
   }
   if (state.step === "add_chat") {
-    if (!/^(?:@[A-Za-z0-9_]{5,}|-?\\d{5,20})$/.test(value)) {
+    if (!/^(?:@[A-Za-z0-9_]{5,}|-?\d{5,20})$/.test(value)) {
       await ctx.reply("شناسه معتبر بفرستید؛ مانند @MyGameChannel یا -1001234567890.");
       return true;
     }
@@ -207,7 +207,7 @@ bot.callbackQuery(/^intlchat:add$/, async (ctx) => {
   pendingChannelActions.set(ctx.from.id, { step: "add_chat" });
   await say(ctx, "➕ شناسه کانال یا گروه را بفرستید؛ مثلاً @MyGameChannel یا -1001234567890. ربات باید در آن ادمین باشد.");
 });
-bot.callbackQuery(/^intlchat:open:(-?\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^intlchat:open:(-?\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   const chatId = ctx.match[1];
@@ -220,7 +220,7 @@ bot.callbackQuery(/^intlchat:open:(-?\\d+)$/, async (ctx) => {
     [{ text: "↩️ بازگشت به فهرست", callback_data: "intlchats" }],
   ]));
 });
-bot.callbackQuery(/^intlchat:mandatory:(-?\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^intlchat:mandatory:(-?\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   const q = (await pool.query("SELECT * FROM game_managed_chats WHERE chat_id=$1", [ctx.match[1]])).rows[0];
@@ -229,7 +229,7 @@ bot.callbackQuery(/^intlchat:mandatory:(-?\\d+)$/, async (ctx) => {
     return say(ctx, "برای اجباری‌کردن این مقصد، ابتدا لینک دعوت بسازید یا یک کانال/گروه عمومی ثبت کنید.");
   await pool.query("UPDATE game_managed_chats SET mandatory=NOT mandatory,updated_at=NOW() WHERE chat_id=$1", [ctx.match[1]]);
   const updated = (await pool.query("SELECT * FROM game_managed_chats WHERE chat_id=$1", [ctx.match[1]])).rows[0];
-  await edit(ctx, "<b>⚙️ تنظیمات مقصد</b>\\n" + updated.title + "\\nعضویت اجباری: " + (updated.mandatory ? "فعال" : "غیرفعال"), K([
+  await edit(ctx, "<b>⚙️ تنظیمات مقصد</b>\n" + updated.title + "\nعضویت اجباری: " + (updated.mandatory ? "فعال" : "غیرفعال"), K([
     [{ text: updated.mandatory ? "🔕 غیرفعال‌کردن عضویت اجباری" : "⭐ اجباری‌کردن عضویت", callback_data: "intlchat:mandatory:" + updated.chat_id }],
     [{ text: updated.enabled ? "⏸ غیرفعال‌کردن مقصد" : "▶️ فعال‌کردن مقصد", callback_data: "intlchat:enable:" + updated.chat_id }],
     [{ text: "🗑 حذف از فهرست", callback_data: "intlchat:delete:" + updated.chat_id }],
@@ -240,13 +240,13 @@ bot.callbackQuery(/^channel:check$/, async (ctx) => {
   await ctx.answerCallbackQuery({ text: "✅ عضویت شما تأیید شد." });
   await ctx.reply("اکنون می‌توانید از منوی شاه شاهان استفاده کنید. اگر منو نمایش داده نشد، /start را بفرستید.");
 });
-bot.callbackQuery(/^intlchat:enable:(-?\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^intlchat:enable:(-?\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   await pool.query("UPDATE game_managed_chats SET enabled=NOT enabled,updated_at=NOW() WHERE chat_id=$1", [ctx.match[1]]);
   await edit(ctx, "✅ وضعیت مقصد تغییر کرد.", K([[{ text: "↩️ بازگشت به فهرست", callback_data: "intlchats" }]]));
 });
-bot.callbackQuery(/^intlchat:delete:(-?\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^intlchat:delete:(-?\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   await pool.query("DELETE FROM game_managed_chats WHERE chat_id=$1", [ctx.match[1]]);
