@@ -23,9 +23,7 @@ def register(bot, owner_id):
         with connect() as c:
             p=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(m.from_user.id,)).fetchone()
             if not p:
-                with connect() as c:
-                    pending=c.execute("SELECT id,status FROM kok_applications WHERE telegram_id=%s AND status='pending' ORDER BY id DESC LIMIT 1",(m.from_user.id,)).fetchone()
-                    rejected=c.execute("SELECT count(*) n FROM kok_applications WHERE telegram_id=%s AND status='rejected'",(m.from_user.id,)).fetchone()["n"]
+                pending=c.execute("SELECT id,status FROM kok_applications WHERE telegram_id=%s AND status='pending' ORDER BY id DESC LIMIT 1",(m.from_user.id,)).fetchone()
                 if pending:
                     bot.send_message(m.chat.id,"📜 درخواست فرمانروایی شما در انتظار بررسی مالک است. پس از بررسی، نتیجه برایتان ارسال می‌شود.")
                     return
@@ -56,7 +54,7 @@ def register(bot, owner_id):
                     text=("📊 <b>داشبورد مدیریتی</b>\n" if page=="overview" else "📑 <b>گزارش وضعیت بازی</b>\n")+f"👥 بازیکنان: {s['players']}\n🏪 پیشنهادهای فعال: {s['offers']}\n⚔️ نبردهای ثبت‌شده: {s['battles']}\n🤝 درخواست‌های دیپلماتیک: {s['diplomacy']}"
                 elif page=="applications":
                     rows=c.execute("SELECT id,telegram_id,display_name,realm_name,created_at FROM kok_applications WHERE status='pending' ORDER BY created_at LIMIT 30").fetchall()
-                    text="📨 <b>درخواست‌های در انتظار بررسی</b>\\n"+("\\n".join("#"+str(x["id"])+" | "+html.escape(x["realm_name"])+" | "+html.escape(x["display_name"])+" | <code>"+str(x["telegram_id"])+"</code>" for x in rows) if rows else "درخواست بازی جدیدی وجود ندارد.")
+                    text="📨 <b>درخواست‌های در انتظار بررسی</b>\n"+("\n".join("#"+str(x["id"])+" | "+html.escape(x["realm_name"])+" | "+html.escape(x["display_name"])+" | <code>"+str(x["telegram_id"])+"</code>" for x in rows) if rows else "درخواست بازی جدیدی وجود ندارد.")
                     for x in rows:
                         kb.add(types.InlineKeyboardButton("بررسی درخواست #"+str(x["id"]),callback_data="admin:application:view:"+str(x["id"])))
                 elif page in ("players","realms"):
@@ -193,6 +191,8 @@ def register(bot, owner_id):
         with connect() as c:
             existing=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(user.id,)).fetchone()
             if existing: return False
+            pending=c.execute("SELECT id FROM kok_applications WHERE telegram_id=%s AND status='pending' LIMIT 1",(user.id,)).fetchone()
+            if pending: return False
             c.execute("INSERT INTO kok_applications(telegram_id,username,display_name,realm_id,realm_name,status) VALUES(%s,%s,%s,%s,%s,'pending')",(user.id,user.username,ruler_name,realm_id,realm["name"]))
         kb=types.InlineKeyboardMarkup()
         kb.add(types.InlineKeyboardButton("🔙 بازگشت به انتخاب قاره",callback_data="sel:back"))
@@ -244,7 +244,7 @@ def register(bot, owner_id):
         kb.row(types.InlineKeyboardButton("✅ تأیید",callback_data="admin:application:approve:"+str(row["telegram_id"])),types.InlineKeyboardButton("❌ رد",callback_data="admin:application:reject:"+str(row["telegram_id"])))
         kb.add(types.InlineKeyboardButton("🔙 بازگشت",callback_data="admin:applications"))
         bot.answer_callback_query(q.id)
-        text="📨 <b>بررسی درخواست</b>\\nقلمرو: "+html.escape(row["realm_name"])+"\\nفرمانروا: "+html.escape(row["display_name"])+"\\nشناسه تلگرام: <code>"+str(row["telegram_id"])+"</code>\\nنام کاربری: @"+html.escape(row["username"] or "ندارد")
+        text="📨 <b>بررسی درخواست</b>\nقلمرو: "+html.escape(row["realm_name"])+"\nفرمانروا: "+html.escape(row["display_name"])+"\nشناسه تلگرام: <code>"+str(row["telegram_id"])+"</code>\nنام کاربری: @"+html.escape(row["username"] or "ندارد")
         bot.edit_message_text(text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
     @bot.callback_query_handler(func=lambda q: q.data.startswith("admin:application:"))
     def application_decision(q):
