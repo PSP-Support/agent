@@ -363,33 +363,33 @@ const K = (rows) => new InlineKeyboard(rows),
   main = () =>
     K([
       [
-        { text: "🏛️ دربار و کشور", callback_data: "m:n" },
+        { text: "🏛️ ورود به دیوان سلطنتی", callback_data: "m:n" },
         { text: "📜 تسویه‌ی نوبت", callback_data: "turn" },
       ],
-      [{ text: "📚 راهنما", callback_data: "help" }],
+      [{ text: "📚 راهنمای فرمانروا", callback_data: "help" }],
     ]);
 const nation = () =>
   K([
     [
-      { text: "📊 وضعیت", callback_data: "n:status" },
-      { text: "💰 خزانه", callback_data: "n:money" },
+      { text: "📊 گزارش ملی", callback_data: "n:status" },
+      { text: "💰 خزانه‌ی سلطنتی", callback_data: "n:money" },
     ],
     [
-      { text: "🧾 مالیات", callback_data: "n:tax" },
-      { text: "🏭 تولید", callback_data: "n:industry" },
+      { text: "🧾 مالیات و عوارض", callback_data: "n:tax" },
+      { text: "🏭 صنعت و تولید", callback_data: "n:industry" },
     ],
     [
-      { text: "👥 جمعیت", callback_data: "n:people" },
-      { text: "🛡️ ارتش", callback_data: "n:army" },
+      { text: "👥 جمعیت و جامعه", callback_data: "n:people" },
+      { text: "🛡️ نیروهای مسلح", callback_data: "n:army" },
     ],
     [
-      { text: "🤝 دیپلماسی", callback_data: "n:diplomacy" },
-      { text: "🛒 بورس و تجارت", callback_data: "n:stocks" },
+      { text: "🤝 روابط دیپلماتیک", callback_data: "n:diplomacy" },
+      { text: "🛒 تجارت و بازار", callback_data: "n:stocks" },
     ],
-    [{ text: "🎯 ستاد راهبردی", callback_data: "n:strategy" }],
-    [{ text: "🏛️ سیاست داخلی و اداره کشور", callback_data: "n:internal" }],
-    [{ text: "⚙️ تنظیمات", callback_data: "n:settings" }],
-    [{ text: "🏠 منوی اصلی", callback_data: "m:main" }],
+    [{ text: "🎯 ستاد کل و راهبرد", callback_data: "n:strategy" }],
+    [{ text: "🏛️ سیاست داخلی و اداره‌ی امپراتوری", callback_data: "n:internal" }],
+    [{ text: "⚙️ تنظیمات سلطنتی", callback_data: "n:settings" }],
+    [{ text: "🏠 بازگشت به خانه", callback_data: "m:main" }],
   ]);
 const back = () =>
   K([
@@ -2759,8 +2759,8 @@ bot.callbackQuery(/^m:(main|n)$/, async (ctx) => {
   await edit(
     ctx,
     ctx.match[1] === "n"
-      ? "<b>🏛️ دربار و کشور</b>\nبخش مورد نظر را انتخاب کنید."
-      : "منوی اصلی شاه شاهان",
+      ? "<b>♛ دیوان سلطنتی امپراتوری‌ها</b>\n<code>سال ۱۹۱۴</code> · بخش مورد نظر را انتخاب کنید."
+      : "<b>♛ شاه شاهان</b>\nدیوان عالی اداره‌ی امپراتوری‌ها · سال ۱۹۱۴",
     ctx.match[1] === "n" ? nation() : main(),
   );
 });
