@@ -386,6 +386,7 @@ const nation = () =>
       { text: "🤝 روابط دیپلماتیک", callback_data: "n:diplomacy" },
       { text: "🛒 تجارت و بازار", callback_data: "n:stocks" },
     ],
+    [{ text: "🌐 مکاتبات بین‌المللی", callback_data: "intlletters" }],
     [{ text: "🎯 ستاد کل و راهبرد", callback_data: "n:strategy" }],
     [{ text: "🏛️ سیاست داخلی و اداره‌ی امپراتوری", callback_data: "n:internal" }],
     [{ text: "⚙️ تنظیمات سلطنتی", callback_data: "n:settings" }],
@@ -4602,6 +4603,20 @@ bot.callbackQuery(/^dipsanction:(\d+)$/, async (ctx) => {
       "🚫 یک کشور علیه شما تحریم اقتصادی اعمال کرد؛ تجارت دوجانبه مسدود شد.",
     );
   } catch {}
+});
+bot.callbackQuery(/^intlletters$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  const p = await ready(ctx);
+  if (!p) return;
+  await edit(
+    ctx,
+    "<b>🌐 دبیرخانه‌ی مکاتبات بین‌المللی</b>\\n\\nاز این بخش می‌توانید نامه‌ای عمومی خطاب به سازمان بین‌الملل و همه کشورها منتشر کنید یا پیام محرمانه‌ای فقط برای یک کشور بفرستید.",
+    K([
+      [{ text: "📜 نامه سرگشاده به سازمان بین‌الملل و همه کشورها", callback_data: "letter:public" }],
+      [{ text: "✉️ پیام محرمانه به یک کشور", callback_data: "dipmsg:list" }],
+      [{ text: "↩️ بازگشت به دیوان سلطنتی", callback_data: "m:n" }],
+    ]),
+  );
 });
 bot.callbackQuery(/^letter:public$/, async (ctx) => {
   await ctx.answerCallbackQuery();
