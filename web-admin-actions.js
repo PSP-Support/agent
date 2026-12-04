@@ -33,7 +33,7 @@ export async function executeWebAdminAction({pool,bot,ownerTelegramId,actorId,in
   if(String(actorId)!==String(ownerTelegramId)) throw new Error("این عملیات فقط در اختیار مدیر ارشد است.");
   const action=String(input.action||"");
   const client=await pool.connect();
-  let notify=null, result={ok:true};
+  let notify=null, broadcast=null, result={ok:true};
   try {
     await client.query("BEGIN");
     if(action==="request.approve"||action==="request.reject"){
@@ -220,6 +220,13 @@ export async function executeWebAdminAction({pool,bot,ownerTelegramId,actorId,in
       await client.query("UPDATE game_seasons SET status='finished',ends_at=NOW(),finished_at=NOW() WHERE id=$1",[season.id]);
       await audit(client,actorId,"web_season_finished",null,{seasonId:season.id,players:players.length,winner:players[0]?.telegram_id||null});
       result={ok:true,seasonId:season.id,players:players.length,winner:players[0]?.player_name||null};
+    } else if(action==="news.broadcast"){
+      const message=String(input.message||"").trim();
+      if(!message||message.length>4000) throw new Error("متن خبر باید بین ۱ تا ۴۰۰۰ نویسه باشد.");
+      const chats=(await client.query("SELECT chat_id,title FROM game_managed_chats WHERE enabled=TRUE ORDER BY title")).rows;
+      if(!chats.length) throw new Error("هیچ کانال یا گروه فعالی برای انتشار خبر ثبت نشده است.");
+      broadcast={message,chats};
+      await audit(client,actorId,"web_news_broadcast_requested",null,{length:message.length,chats:chats.length});
     } else if(action==="base.remove"){
       const baseId=finite(input.baseId,"شناسه پایگاه",1,Number.MAX_SAFE_INTEGER);
       const r=await client.query("DELETE FROM game_strategic_bases WHERE id=$1 RETURNING owner_id,host_country_id",[baseId]);
@@ -241,5 +248,12 @@ export async function executeWebAdminAction({pool,bot,ownerTelegramId,actorId,in
     client.release();
   }
   if(notify?.id&&bot?.api) await bot.api.sendMessage(Number(notify.id),notify.text).catch(()=>{});
+  if(broadcast&&bot?.api){
+    const outcomes=await Promise.all(broadcast.chats.map(async chat=>{
+      try{await bot.api.sendMessage(Number(chat.chat_id),broadcast.message);return true}catch{return false}
+    }));
+    result={...result,sent:outcomes.filter(Boolean).length,failed:outcomes.filter(x=>!x).length,total:outcomes.length};
+    await pool.query("INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_news_broadcast_result',$2,$3::jsonb)",[actorId,result.failed===0,JSON.stringify({sent:result.sent,failed:result.failed,total:result.total})]);
+  }
   return result;
 }
