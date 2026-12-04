@@ -29,7 +29,7 @@ The web panel includes chief-admin workflows for country-request review with cha
 - Review financial records in the ledger.
 - Trade resources between player countries and send diplomatic alliance proposals.
 
-All player actions are performed through Telegram inline buttons.
+Player-facing gameplay remains available through Telegram inline buttons; the web panel provides corresponding chief-administrator controls for managing game state.
 
 ## Data
 
