@@ -509,18 +509,40 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
           name: p.display_name || (p.username ? "@" + p.username : "بازیکن"),
         })),
       });
-    } else if (pathname.startsWith("/api/admin/players/") && pathname.slice("/api/admin/players/".length).length > 0 && [...pathname.slice("/api/admin/players/".length)].every((ch) => ch >= "0" && ch <= "9") && req.method === "GET") {
+    } else if (
+      pathname.startsWith("/api/admin/players/") &&
+      pathname.slice("/api/admin/players/".length).length > 0 &&
+      [...pathname.slice("/api/admin/players/".length)].every((ch) => ch >= "0" && ch <= "9") &&
+      req.method === "GET"
+    ) {
       const playerId = pathname.split("/").pop();
       const [player, ledger, buildings, weapons] = await Promise.all([
-        pool.query("SELECT telegram_id,username,display_name,country_id,ruler,government,approved,treasury,population,stability,legitimacy,tax_rate,tariff,industry,agriculture,grain,coal,iron,cloth,army,navy,morale,technology,infrastructure,education,health,gold_stock,bot_blocked,country_removed,electricity_stock,fuel_stock,air_force,air_defense,wage,service_budget,last_settlement,oil_stock,oil_reserves,oil_field_level FROM game_players WHERE telegram_id=$1", [playerId]),
-        pool.query("SELECT description,amount,balance,created_at FROM game_ledger WHERE telegram_id=$1 ORDER BY id DESC LIMIT 12", [playerId]),
-        pool.query("SELECT building_key,level FROM game_buildings WHERE telegram_id=$1 ORDER BY building_key", [playerId]),
-        pool.query("SELECT weapon_key,quantity,damaged FROM game_weapon_stock WHERE telegram_id=$1 ORDER BY weapon_key", [playerId]),
+        pool.query(
+          "SELECT telegram_id,username,display_name,country_id,ruler,government,approved,treasury,population,stability,legitimacy,tax_rate,tariff,industry,agriculture,grain,coal,iron,cloth,army,navy,morale,technology,infrastructure,education,health,gold_stock,bot_blocked,country_removed,electricity_stock,fuel_stock,air_force,air_defense,wage,service_budget,last_settlement,oil_stock,oil_reserves,oil_field_level FROM game_players WHERE telegram_id=$1",
+          [playerId],
+        ),
+        pool.query(
+          "SELECT description,amount,balance,created_at FROM game_ledger WHERE telegram_id=$1 ORDER BY id DESC LIMIT 12",
+          [playerId],
+        ),
+        pool.query(
+          "SELECT building_key,level FROM game_buildings WHERE telegram_id=$1 ORDER BY building_key",
+          [playerId],
+        ),
+        pool.query(
+          "SELECT weapon_key,quantity,damaged FROM game_weapon_stock WHERE telegram_id=$1 ORDER BY weapon_key",
+          [playerId],
+        ),
       ]);
       if (!player.rows[0]) {
         json(res, 404, { error: "بازیکن پیدا نشد." });
       } else {
-        json(res, 200, { player: player.rows[0], ledger: ledger.rows, buildings: buildings.rows, weapons: weapons.rows });
+        json(res, 200, {
+          player: player.rows[0],
+          ledger: ledger.rows,
+          buildings: buildings.rows,
+          weapons: weapons.rows,
+        });
       }
     } else if (pathname === "/api/admin/requests" && req.method === "GET") {
       const r = await pool.query(
