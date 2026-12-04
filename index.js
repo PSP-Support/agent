@@ -4889,36 +4889,20 @@ bot.callbackQuery(
     if (action === "intlrequests") {
       const rows = (
         await pool.query(
-          "SELECT r.id,r.telegram_id,r.country_id,p.display_name,p.username FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.status='pending' ORDER BY r.id DESC LIMIT 25",
+          "SELECT r.id,r.telegram_id,r.country_id,r.created_at,p.display_name,p.username FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.status='pending' ORDER BY r.created_at DESC,r.id DESC LIMIT 50",
         )
       ).rows;
-      if (!rows.length) {
-        await ctx.reply("🪪 درخواست کشور در انتظار بررسی وجود ندارد.", {
-          reply_markup: adminReply(),
-        });
-        return;
-      }
-      for (const r of rows) {
-        const c = country(r.country_id);
-        await ctx.reply(
-          "🪪 درخواست کشور #" +
-            r.id +
-            "\n👤 " +
-            (r.display_name || r.username || "بازیکن") +
-            "\n🆔 " +
-            r.telegram_id +
-            "\n🌍 " +
-            (c?.[1] || r.country_id),
-          {
-            reply_markup: K([
-              [
-                { text: "✅ تأیید", callback_data: "approve_country:" + r.id },
-                { text: "❌ رد", callback_data: "reject_country:" + r.id },
-              ],
-            ]),
-          },
-        );
-      }
+      const buttons = rows.map((r) => [{
+        text: "👤 " + (r.display_name || (r.username ? "@" + r.username : "بازیکن")) + " · " + r.telegram_id,
+        callback_data: "intlrequest:" + r.id,
+      }]);
+      if (!buttons.length) buttons.push([{ text: "درخواست در انتظاری وجود ندارد", callback_data: "noop" }]);
+      buttons.push([{ text: "↩️ بازگشت به سازمان بین‌الملل", callback_data: "intlhome" }]);
+      await edit(
+        ctx,
+        "<b>🪪 فهرست درخواست‌های کشور</b>\\nبرای مشاهده مشخصات، روی نام بازیکن بزنید.\\n📨 درخواست‌های در انتظار: " + rows.length,
+        K(buttons),
+      );
       return;
     }
     if (action === "intlplayers") {
@@ -6005,6 +5989,7 @@ registerAdminHandlers({
   internationalAllowed,
   showAdminPanel,
   country,
+  gameChannelId: process.env.GAME_CHANNEL_ID || process.env.REQUIRED_CHANNEL_ID || process.env.CHANNEL_ID || null,
   edit,
   K,
   say,
