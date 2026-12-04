@@ -98,7 +98,7 @@ tbody tr:hover{background:#17263a}
 .logout{font-size:12px}
 .collapsed{grid-template-columns:76px minmax(0,1fr)}
 .collapsed nav button{justify-content:center;padding:10px 5px}
-.collapsed nav button .navlabel{font-size:0;line-height:1}
+.collapsed nav button .navlabel{display:inline-block;font-size:0;line-height:1}
 .collapsed nav button .navlabel::after{content:attr(data-short);font-size:12px;font-weight:700;letter-spacing:-.2px}
 .collapsed .brand b{font-size:18px}
 @media(max-width:900px){
