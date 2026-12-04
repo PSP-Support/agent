@@ -7,6 +7,27 @@ from .realms import REALMS, REALM_BY_ID, CONTINENTS, CONTINENT_BY_ID, regions_fo
 SEARCH_WAITING = set()
 LIST_CONTEXT = {}
 
+RESOURCE_EMOJIS = {
+    "money": "💰", "gold": "🪙", "iron": "⛓️", "stones": "🪨",
+    "wood": "🪵", "food": "🌾", "meat": "🥩", "clothes": "🧵",
+}
+UNIT_EMOJIS = {
+    "swordsmen": "⚔️", "gunmen": "🔫", "cavalry_swordsmen": "🐎",
+    "cavalry_gunmen": "🏇", "special_guard": "🛡️", "medium_cannons": "💣",
+    "large_cannons": "💥", "small_ships": "⛵", "medium_ships": "🚢",
+    "large_ships": "⛴️", "caravans": "🐪",
+}
+
+def resource_line(item):
+    key = item["key"]
+    emoji = RESOURCE_EMOJIS.get(key, "📦")
+    return f"• {emoji} <b>{html.escape(resource_label(key))}</b> — <b>{item['amount']:,}</b>"
+
+def unit_line(item):
+    key = item["key"]
+    emoji = UNIT_EMOJIS.get(key, "⚔️")
+    return f"• {emoji} <b>{html.escape(unit_label(key))}</b> — <b>{item['amount']:,}</b>"
+
 
 def register(bot, owner_id):
     def main(chat_id, user_id, message_id=None):
@@ -95,8 +116,8 @@ def register(bot, owner_id):
                     return
                 resources=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
                 units=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
-            resource_lines="\n".join(f"• {html.escape(resource_label(x['key']))}: {x['amount']:,}" for x in resources) or "ثبت نشده"
-            unit_lines="\n".join(f"• {html.escape(unit_label(x['key']))}: {x['amount']:,}" for x in units) or "ثبت نشده"
+            resource_lines="\n".join(resource_line(x) for x in resources) or "ثبت نشده"
+            unit_lines="\n".join(unit_line(x) for x in units) or "ثبت نشده"
             bot.send_message(m.chat.id,
                 f"📊 <b>وضعیت فرمانروایی</b>\n🏰 قلمرو: {html.escape(p['realm'])}\n👑 فرمانروا: {html.escape(p['display_name'])}\n👥 جمعیت برآوردی: {p['population']:,} نفر\n\n💰 <b>منابع</b>\n{resource_lines}\n\n⚔️ <b>نیروها</b>\n{unit_lines}",
                 parse_mode="HTML")
@@ -147,7 +168,7 @@ def register(bot, owner_id):
                     else:
                         resources=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(player["id"],)).fetchall()
                         units=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(player["id"],)).fetchall()
-                        text="👤 <b>پرونده بازیکن</b>\n"+f"فرمانروا: {html.escape(player['display_name'])}\nقلمرو: {html.escape(player['realm'])}\nشناسه تلگرام: <code>{player['telegram_id']}</code>\nنام کاربری: @{html.escape(player['username'] or 'ندارد')}\n\n💰 <b>منابع</b>\n"+"\n".join(f"• {html.escape(x['key'])}: {x['amount']:,}" for x in resources)+"\n\n⚔️ <b>نیروها</b>\n"+"\n".join(f"• {html.escape(x['key'])}: {x['amount']:,}" for x in units)
+                        text="👤 <b>پرونده بازیکن</b>\n"+f"فرمانروا: {html.escape(player['display_name'])}\nقلمرو: {html.escape(player['realm'])}\nشناسه تلگرام: <code>{player['telegram_id']}</code>\nنام کاربری: @{html.escape(player['username'] or 'ندارد')}\n\n💰 <b>منابع</b>\n"+"\n".join(resource_line(x) for x in resources)+"\n\n⚔️ <b>نیروها</b>\n"+"\n".join(unit_line(x) for x in units)
                 elif page=="battles":
                     rows=c.execute("SELECT id,attacker,defender,result,created_at FROM kok_battles ORDER BY id DESC LIMIT 20").fetchall()
                     text="⚔️ <b>سوابق نبردها</b>\n"+("\n".join(f"#{x['id']} | مهاجم: {x['attacker']} | مدافع: {x['defender']} | {x['created_at']:%Y-%m-%d}" for x in rows) if rows else "هنوز نبردی ثبت نشده است.")
@@ -375,7 +396,7 @@ def register(bot, owner_id):
             if key in ("realm","stats"):
                 r=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
                 u=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
-                txt=f"🏰 <b>{html.escape(p['realm'])}</b>\n👑 {html.escape(p['display_name'])}\n👥 جمعیت برآوردی: {p['population']:,} نفر\n\n💰 منابع:\n"+"\n".join(f"• {html.escape(resource_label(x['key']))}: {x['amount']:,}" for x in r)+"\n\n⚔️ سپاه:\n"+"\n".join(f"• {html.escape(unit_label(x['key']))}: {x['amount']:,}" for x in u)
+                txt=f"🏰 <b>{html.escape(p['realm'])}</b>\n👑 {html.escape(p['display_name'])}\n👥 جمعیت برآوردی: {p['population']:,} نفر\n\n💰 منابع:\n"+"\n".join(resource_line(x) for x in r)+"\n\n⚔️ <b>سپاه</b>:\n"+"\n".join(unit_line(x) for x in u)
             elif key=="build":
                 kb=types.InlineKeyboardMarkup(row_width=2)
                 for b in BUILDINGS: kb.add(types.InlineKeyboardButton(building_label(b),callback_data="up:"+b))
