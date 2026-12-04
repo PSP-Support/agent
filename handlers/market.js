@@ -1,3 +1,5 @@
+import { publishNewsEvent, escapeNewsHtml } from "../news.js";
+
 export function registerMarketHandlers({
   bot,
   pool,
@@ -136,6 +138,15 @@ bot.callbackQuery(/^buy:(\d+)$/, async (ctx) => {
       ],
     );
     await client.query("COMMIT");
+    await publishNewsEvent(bot, pool, {
+      heading: "📦 انتقال بین‌المللی کالا و وجه",
+      body:
+        "<b>کشور فرستنده:</b> " + escapeNewsHtml(country(seller?.country_id)?.[1] || "کشور فروشنده") +
+        "\\n<b>کشور گیرنده:</b> " + escapeNewsHtml(country(buyer.country_id)?.[1] || "کشور خریدار") +
+        "\\n<b>محموله:</b> " + escapeNewsHtml(resourceLabel(t.resource)) + " × " + escapeNewsHtml(fmt(t.quantity)) +
+        "\\n<b>وجه پرداخت‌شده:</b> " + escapeNewsHtml(money(total)) +
+        "\\n<b>وضعیت:</b> ✅ انتقال با موفقیت انجام شد",
+    });
     await say(
       ctx,
       "🤝 معامله‌ی بین کشورها انجام شد.\n\nخریدار: " +
