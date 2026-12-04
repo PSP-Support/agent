@@ -199,13 +199,18 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
 
   async function applyPendingOperation(ctx, operation) {
     if (operation.type === "assign") {
-      const existing = (await pool.query(
-        "SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",
-        [operation.targetId],
-      )).rows[0];
+      const existing = (
+        await pool.query("SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE", [
+          operation.targetId,
+        ])
+      ).rows[0];
       if (existing) {
         pendingOtp.delete(ctx.from.id);
-        await edit(ctx, "این شناسه هم‌اکنون مدیر فعال است. برای تغییر سمت، ابتدا دسترسی فعلی را به‌طور کامل لغو کنید.", K([backRow()]));
+        await edit(
+          ctx,
+          "این شناسه هم‌اکنون مدیر فعال است. برای تغییر سمت، ابتدا دسترسی فعلی را به‌طور کامل لغو کنید.",
+          K([backRow()]),
+        );
         return;
       }
       await pool.query(
@@ -315,16 +320,14 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
     const rows = [];
     for (let i = 0; i < players.length; i += 2) {
       rows.push(
-        players
-          .slice(i, i + 2)
-          .map((p) => ({
-            text:
-              "👤 " +
-              String(p.display_name || (p.username ? "@" + p.username : "بازیکن")).slice(0, 24) +
-              " · " +
-              p.telegram_id,
-            callback_data: "adminpanel:roles:target:" + p.telegram_id,
-          })),
+        players.slice(i, i + 2).map((p) => ({
+          text:
+            "👤 " +
+            String(p.display_name || (p.username ? "@" + p.username : "بازیکن")).slice(0, 24) +
+            " · " +
+            p.telegram_id,
+          callback_data: "adminpanel:roles:target:" + p.telegram_id,
+        })),
       );
     }
     if (!rows.length) rows.push([{ text: "بازیکن تأییدشده‌ای وجود ندارد", callback_data: "noop" }]);
