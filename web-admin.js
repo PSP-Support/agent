@@ -452,7 +452,7 @@ async function runAdminAction(button){
  finally{button.disabled=false;button.textContent=original}
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)runAdminAction(b)});
-$('webWriterRun')?.addEventListener('click',async()=>{const button=$('webWriterRun'),output=$('webWriterOutput');try{const text=$('webWriterText').value.trim();if(!text||text.length>2500)throw new Error('متن باید بین ۱ تا ۲۵۰۰ نویسه باشد.');button.disabled=true;button.textContent='در حال نگارش…';const result=await api('/ai-writer',{method:'POST',body:JSON.stringify({mode:$('webWriterMode').value,text})});output.textContent=result.text;output.classList.remove('hidden');toast('متن پیشنهادی آماده شد.')}catch(e){toast(e.message)}finally{button.disabled=false;button.textContent='تولید متن پیشنهادی'}});
+document.addEventListener('click',async e=>{if(!e.target.closest('#webWriterRun'))return;const button=$('webWriterRun'),output=$('webWriterOutput');try{const text=$('webWriterText').value.trim();if(!text||text.length>2500)throw new Error('متن باید بین ۱ تا ۲۵۰۰ نویسه باشد.');button.disabled=true;button.textContent='در حال نگارش…';const result=await api('/ai-writer',{method:'POST',body:JSON.stringify({mode:$('webWriterMode').value,text})});output.textContent=result.text;output.classList.remove('hidden');toast('متن پیشنهادی آماده شد.')}catch(e){toast(e.message)}finally{button.disabled=false;button.textContent='تولید متن پیشنهادی'}});
 
 let backupRestoreKey=null;
 async function loadBackupStatus(){try{return await api('/backup/status')}catch(e){return {lastBackup:null,lastStatus:'نامشخص',dirConfigured:false,encryptionEnabled:false,error:e.message}}}
