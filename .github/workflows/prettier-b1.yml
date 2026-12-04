@@ -22,7 +22,7 @@ jobs:
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: npx --yes prettier@3.5.3 --write index.js handlers/admin-console.js handlers/admin.js data/countries.js backup.js web-admin.js web-admin-actions.js handlers/seasons.js
       - if: github.event_name == 'pull_request'
-        run: npx --yes prettier@3.5.3 --check index.js data/countries.js backup.js web-admin.js
+        run: npx --yes prettier@3.5.3 --check index.js data/countries.js backup.js web-admin.js web-admin-actions.js handlers/seasons.js
       - run: node --check backup.js
       - run: node --check index.js
       - run: node --check web-admin.js
