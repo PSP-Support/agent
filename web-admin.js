@@ -429,6 +429,7 @@ function renderActionTools(section){
   out.push(actionCard('مدیریت کانال‌ها و گروه‌ها','شناسه عددی کانال/گروه را وارد کنید. ربات باید در آن عضو باشد.',[actionField('شناسه چت','chatId','مثلاً -100123456789'),actionField('عنوان','title','عنوان کانال یا گروه'),actionSelect('نوع','chatType',[['channel','کانال'],['group','گروه'],['supergroup','سوپرگروه']])],[['chat.add','افزودن یا به‌روزرسانی چت'],['chat.delete','حذف از فهرست']]));
   out.push(actionCard('تغییر تنظیمات کانال یا گروه','برای تغییر هر گزینه، نوع تنظیم را انتخاب کنید.',[actionField('شناسه چت','chatId','شناسه عددی'),actionSelect('تنظیم','field',[['enabled','فعال / غیرفعال'],['mandatory','عضویت اجباری / اختیاری']])],[['chat.toggle','تغییر تنظیم']]));
   out.push(actionCard('مدیریت فصل بازی','با شروع فصل، بازیکنان فعال در جدول فصل ثبت می‌شوند.',[actionField('نام فصل','name','نام فصل جدید')],[['season.start','آغاز فصل جدید']]));
+  out.push(actionCard('حالت نگهداری ربات','در حالت نگهداری، عملیات بازی متوقف می‌شود. فقط هنگام تعمیر یا به‌روزرسانی فعال کنید.',[actionSelect('وضعیت','enabled',[['true','فعال‌سازی نگهداری'],['false','بازگشت به حالت عادی']])],[['settings.maintenance','ذخیره وضعیت']]));
   out.push(actionCard('پایان فصل فعال','پایان فصل، امتیازها و رتبه نهایی را محاسبه و در آرشیو ثبت می‌کند.',[actionField('شناسه فصل فعال','seasonId','شناسه فصل','number')],[['season.finish','محاسبه نتایج و پایان فصل']]));
   out.push(actionCard('انتشار خبر در کانال‌ها','خبر برای تمام کانال‌ها و گروه‌های فعال ثبت‌شده ارسال می‌شود.',[actionTextarea('متن خبر','message','متن خبر رسمی')],[['news.broadcast','انتشار خبر']]));
  }
@@ -1653,6 +1654,7 @@ export async function handleWebAdminRequest(
               (x.mandatory ? "عضویت اجباری" : "اختیاری"),
             when: "—",
           })),
+          { kind: "وضعیت سامانه", name: "حالت نگهداری", status: maintenance.on ? "فعال" : "غیرفعال", detail: "کنترل توقف موقت عملیات بازی", when: "—" },
         ];
         data = result(
           "تنظیمات و مدیریت ربات",
