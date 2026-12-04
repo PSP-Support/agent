@@ -710,6 +710,35 @@ export async function executeWebAdminAction({
         [player, other, "تغییر رابطه از پنل وب: " + relation],
       );
       await audit(client, actorId, "web_relation_changed", other, { playerId: player, relation });
+    } else if (action === "military.attack") {
+      const attackerId=positiveId(input.targetId),defenderId=positiveId(input.defenderId),key=String(input.weaponKey||"");
+      if(attackerId===defenderId) throw new Error("کشور نمی‌تواند به خودش حمله کند.");
+      if(!/^[a-z0-9_]{1,60}$/.test(key)) throw new Error("شناسه سلاح معتبر نیست.");
+      const weapon=Object.values(countryWeapons).flat().find(x=>x[0]===key);
+      if(!weapon) throw new Error("سلاح در کاتالوگ بازی پیدا نشد.");
+      const ids=[attackerId,defenderId].sort((a,b)=>BigInt(a)<BigInt(b)?-1:BigInt(a)>BigInt(b)?1:0);
+      for(const playerId of ids) await client.query("SELECT telegram_id FROM game_players WHERE telegram_id=$1 FOR UPDATE",[playerId]);
+      const attacker=(await client.query("SELECT treasury,fuel_stock,iron FROM game_players WHERE telegram_id=$1 AND approved=TRUE",[attackerId])).rows[0];
+      const defender=(await client.query("SELECT telegram_id,country_id,stability,army FROM game_players WHERE telegram_id=$1 AND approved=TRUE",[defenderId])).rows[0];
+      const stock=(await client.query("SELECT quantity,damaged FROM game_weapon_stock WHERE telegram_id=$1 AND weapon_key=$2 FOR UPDATE",[attackerId,key])).rows[0];
+      if(!attacker||!defender||!stock||Number(stock.quantity)<=Number(stock.damaged||0)) throw new Error("کشور یا تسلیحات آماده حمله موجود نیست.");
+      const costs=strategicResourceCosts.attack,short=resourceShortages(attacker,costs);
+      if(short.length) throw new Error("سوخت کافی برای حمله ندارید: "+short.map(([field,amount])=>field+" نیاز "+amount+" · موجود "+Number(attacker[field]||0)).join("، "));
+      await spendResources(client,attackerId,costs,"عملیات نظامی از پنل وب");
+      const enemy=(await client.query("SELECT weapon_key,quantity,damaged FROM game_weapon_stock WHERE telegram_id=$1 AND quantity>COALESCE(damaged,0) ORDER BY random() LIMIT 1 FOR UPDATE",[defenderId])).rows[0];
+      let damagedKey=null;
+      if(enemy){damagedKey=enemy.weapon_key;await client.query("UPDATE game_weapon_stock SET damaged=LEAST(quantity,COALESCE(damaged,0)+1) WHERE telegram_id=$1 AND weapon_key=$2",[defenderId,damagedKey]);}
+      else await client.query("UPDATE game_players SET stability=GREATEST(0,stability-5),army=GREATEST(0,army-1) WHERE telegram_id=$1",[defenderId]);
+      let attackerHit=false;
+      if(Math.random()<0.25){
+        const own=(await client.query("SELECT quantity,damaged FROM game_weapon_stock WHERE telegram_id=$1 AND weapon_key=$2 FOR UPDATE",[attackerId,key])).rows[0];
+        if(own&&Number(own.quantity)>Number(own.damaged||0)){await client.query("UPDATE game_weapon_stock SET damaged=LEAST(quantity,COALESCE(damaged,0)+1) WHERE telegram_id=$1 AND weapon_key=$2",[attackerId,key]);attackerHit=true;}
+      }
+      await client.query("INSERT INTO game_battles(attacker_id,defender_id,attacker_weapon,damaged_weapon,result) VALUES($1,$2,$3,$4,$5)",[attackerId,defenderId,key,damagedKey,enemy?"equipment_damaged":"stability_and_army"]);
+      for(const [a,b] of [[attackerId,defenderId],[defenderId,attackerId]]) await client.query("INSERT INTO game_relations(player_id,other_id,relation,trust) VALUES($1,$2,'war',0) ON CONFLICT(player_id,other_id) DO UPDATE SET relation='war',trust=GREATEST(0,game_relations.trust-25)",[a,b]);
+      await audit(client,actorId,"web_military_attack",defenderId,{attackerId,weaponKey:key,damagedKey,attackerHit});
+      notify={id:defenderId,text:"کشور شما مورد حمله قرار گرفت؛ "+(enemy?"یک واحد از تسلیحات شما آسیب دید.":"ثبات و ارتش کشور آسیب دید.")};
+      result={ok:true,damagedKey,attackerHit,defenderCountry:defender.country_id};
     } else if (action === "military.weapon.offer") {
       const seller = positiveId(input.targetId),
         key = String(input.weaponKey || "");
