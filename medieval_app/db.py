@@ -1,0 +1,35 @@
+from contextlib import contextmanager
+import psycopg
+from psycopg.rows import dict_row
+from .config import load
+
+DDL = """
+CREATE TABLE IF NOT EXISTS kok_players(id BIGSERIAL PRIMARY KEY, telegram_id BIGINT UNIQUE NOT NULL, username TEXT, display_name TEXT NOT NULL, realm TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_seen TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS kok_resources(player_id BIGINT REFERENCES kok_players(id) ON DELETE CASCADE, key TEXT NOT NULL, amount BIGINT NOT NULL DEFAULT 0 CHECK(amount>=0), PRIMARY KEY(player_id,key));
+CREATE TABLE IF NOT EXISTS kok_units(player_id BIGINT REFERENCES kok_players(id) ON DELETE CASCADE, key TEXT NOT NULL, amount BIGINT NOT NULL DEFAULT 0 CHECK(amount>=0), PRIMARY KEY(player_id,key));
+CREATE TABLE IF NOT EXISTS kok_buildings(player_id BIGINT REFERENCES kok_players(id) ON DELETE CASCADE, key TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level>=0), PRIMARY KEY(player_id,key));
+CREATE TABLE IF NOT EXISTS kok_offers(id BIGSERIAL PRIMARY KEY, seller_id BIGINT REFERENCES kok_players(id), buyer_id BIGINT REFERENCES kok_players(id), resource TEXT NOT NULL, quantity BIGINT NOT NULL CHECK(quantity>0), price BIGINT NOT NULL CHECK(price>=0), status TEXT NOT NULL DEFAULT 'open', created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS kok_relations(id BIGSERIAL PRIMARY KEY, from_player BIGINT REFERENCES kok_players(id), to_player BIGINT REFERENCES kok_players(id), kind TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ DEFAULT now(), UNIQUE(from_player,to_player,kind));
+CREATE TABLE IF NOT EXISTS kok_battles(id BIGSERIAL PRIMARY KEY, attacker BIGINT REFERENCES kok_players(id), defender BIGINT REFERENCES kok_players(id), result JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ DEFAULT now());
+CREATE TABLE IF NOT EXISTS kok_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS kok_otp(owner_id BIGINT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS kok_audit(id BIGSERIAL PRIMARY KEY, actor BIGINT, action TEXT NOT NULL, detail JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ DEFAULT now());
+CREATE INDEX IF NOT EXISTS kok_offers_status_idx ON kok_offers(status,created_at DESC);
+"""
+RESOURCES={"money":2000,"gold":2000,"iron":2000,"stones":2000,"wood":2000,"food":2000,"meat":2000,"clothes":2000}
+UNITS={"swordsmen":1500,"gunmen":1500,"cavalry_swordsmen":1500,"cavalry_gunmen":1500,"special_guard":1500,"medium_cannons":1500,"large_cannons":1500,"small_ships":1500,"medium_ships":1500,"large_ships":1500,"caravans":1500}
+BUILDINGS={"stone_factory":({"wood":500,"money":500},"stones",1500),"wood_factory":({"stones":500,"money":500},"wood",1500),"iron_factory":({"stones":500,"money":500},"iron",1500),"gold_mine":({"wood":500,"stones":500,"money":500},"gold",1500),"farm":({"wood":500,"stones":500},"food",1500),"animal_farm":({"wood":500,"iron":500,"stones":500},"meat",1500),"clothes_factory":({"gold":500,"money":500,"stones":500},"clothes",1500),"bank":({"stones":500,"iron":500,"gold":500},"money",1500),"swordsmen_camp":({"money":500,"stones":500,"wood":500},"swordsmen",500),"gunmen_camp":({"money":500,"gold":500,"iron":500},"gunmen",500),"cavalry_swordsmen_camp":({"iron":500,"gold":250,"stones":500,"money":250},"cavalry_swordsmen",500),"cavalry_gunmen_camp":({"gold":800,"stones":800,"money":500},"cavalry_gunmen",500),"special_guard_camp":({"money":1000,"stones":1000,"wood":1000},"special_guard",500),"medium_cannon_factory":({"iron":500,"money":250,"wood":250},"medium_cannons",1500),"large_cannon_factory":({"iron":500,"stones":500,"money":250,"gold":200},"large_cannons",1500),"small_shipyard":({"iron":200,"wood":200,"money":200},"small_ships",500),"medium_shipyard":({"iron":500,"wood":500,"money":500},"medium_ships",500),"large_shipyard":({"iron":1000,"wood":1000,"money":1000},"large_ships",500)}
+
+def connect():
+    s=load(); kwargs={"row_factory":dict_row,"connect_timeout":10}
+    if s.database_ssl in ("true","1","require") or ("railway" in s.database_url or "rlwy.net" in s.database_url): kwargs["sslmode"]="require"
+    elif s.database_ssl in ("false","0","disable"): kwargs["sslmode"]="disable"
+    return psycopg.connect(s.database_url,**kwargs)
+
+def initialize():
+    with connect() as c: c.execute(DDL)
+
+def seed_player(conn, player_id):
+    for table,values in (("kok_resources",RESOURCES),("kok_units",UNITS),("kok_buildings",{k:0 for k in BUILDINGS})):
+        col="amount" if table!="kok_buildings" else "level"
+        for key,val in values.items(): conn.execute(f"INSERT INTO {table}(player_id,key,{col}) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING",(player_id,key,val))
