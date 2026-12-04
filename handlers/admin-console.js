@@ -45,6 +45,7 @@ const SECTION_DEFS = {
         { text: "📜 دفتر ثبت عملیات", callback_data: "adminpanel:audit" },
       ],
       [{ text: "⛔ مسدودسازی بازیکنان", callback_data: "intlblock" }],
+      [{ text: "🔑 بازنشانی رمز ورود پنل", callback_data: "adminpanel:web:reset" }],
     ],
   },
   communications: {
@@ -119,6 +120,7 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
         "game_admin_roles",
         "game_admin_audit",
         "game_admin_security",
+        "game_web_admin_auth",
         "game_seasons",
       ];
       const result = await pool.query(
@@ -133,7 +135,7 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
       ]);
       const migrations = await pool.query("SELECT version FROM schema_migrations ORDER BY version");
       const applied = new Set(migrations.rows.map((row) => row.version));
-      const requiredVersions = ["001", "003", "004", "005", "006", "007"];
+      const requiredVersions = ["001", "003", "004", "005", "006", "007", "008"];
       const missingVersions = requiredVersions.filter((version) => !applied.has(version));
       checks.push([
         "مهاجرت‌های دیتابیس",
@@ -144,6 +146,34 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
       ]);
     } catch (error) {
       checks.push(["ساختار دیتابیس پنل", false, error.message]);
+    }
+    try {
+      const current = (
+        await pool.query("SELECT password_hash FROM game_web_admin_auth WHERE telegram_id=$1", [ownerTelegramId])
+      ).rows[0];
+      if (!current?.password_hash) {
+        const password = crypto.randomBytes(24).toString("base64url");
+        const salt = crypto.randomBytes(16).toString("hex");
+        const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+        await pool.query(
+          "INSERT INTO game_web_admin_auth(telegram_id,password_salt,password_hash,updated_at) VALUES($1,$2,$3,NOW()) ON CONFLICT(telegram_id) DO UPDATE SET password_salt=EXCLUDED.password_salt,password_hash=EXCLUDED.password_hash,password_failures=0,password_locked_until=NULL,session_token_hash=NULL,session_expires_at=NULL,updated_at=NOW()",
+          [ownerTelegramId, salt, hash],
+        );
+        try {
+          await bot.api.sendMessage(
+            Number(ownerTelegramId),
+            "🔐 <b>رمز اولیه پنل شاه شاهان</b>\n\n<code>" + password + "</code>\n\nاین رمز فقط یک‌بار تولید شده است. آن را در جای امن نگه دارید و با هیچ‌کس به اشتراک نگذارید.",
+            { parse_mode: "HTML" },
+          );
+          checks.push(["ساخت رمز اولیه و ارسال خصوصی", true, "رمز قوی ساخته و فقط برای مدیر ارشد ارسال شد"]);
+        } catch (error) {
+          checks.push(["ساخت رمز اولیه و ارسال خصوصی", false, "رمز ساخته شد اما پیام خصوصی ارسال نشد؛ از گزینه بازنشانی رمز استفاده کنید: " + error.message]);
+        }
+      } else {
+        checks.push(["رمز اولیه پنل", true, "رمز قبلاً تنظیم شده؛ برای تغییر آن از گزینه بازنشانی رمز استفاده کنید"]);
+      }
+    } catch (error) {
+      checks.push(["رمز اولیه پنل", false, error.message]);
     }
     try {
       const me = await bot.api.getMe();
@@ -339,6 +369,35 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
   }
 
   async function applyPendingOperation(ctx, operation) {
+    if (operation.type === "web_password_reset") {
+      const password = crypto.randomBytes(24).toString("base64url");
+      const salt = crypto.randomBytes(16).toString("hex");
+      const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+      await pool.query(
+        "UPDATE game_web_admin_auth SET password_salt=$2,password_hash=$3,password_failures=0,password_locked_until=NULL,otp_hash=NULL,otp_purpose=NULL,otp_expires_at=NULL,otp_failures=0,otp_locked_until=NULL,session_token_hash=NULL,session_expires_at=NULL,updated_at=NOW() WHERE telegram_id=$1",
+        [ownerTelegramId, salt, hash],
+      );
+      let sent = true;
+      try {
+        await bot.api.sendMessage(
+          Number(ownerTelegramId),
+          "🔐 <b>رمز جدید پنل شاه شاهان</b>\n\n<code>" + password + "</code>\n\nنشست‌های قبلی بسته شدند. این رمز را در جای امن نگه دارید.",
+          { parse_mode: "HTML" },
+        );
+      } catch {
+        sent = false;
+      }
+      await audit(ctx.from.id, "web_admin_password_reset", ownerTelegramId, sent, {});
+      pendingOtp.delete(ctx.from.id);
+      await edit(
+        ctx,
+        sent
+          ? "✅ رمز جدید ساخته و در پیام خصوصی مدیر ارشد ارسال شد. تمام نشست‌های قبلی نیز باطل شدند."
+          : "⚠️ رمز جدید ثبت شد، اما ارسال پیام خصوصی موفق نبود. ابتدا گفت‌وگوی خصوصی ربات را باز کنید و دوباره بازنشانی را انجام دهید.",
+        K([backRow("adminpanel:home")]),
+      );
+      return;
+    }
     if (operation.type === "assign") {
       const existing = (
         await pool.query("SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE", [
@@ -400,6 +459,12 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
   });
 
   bot.callbackQuery(/^adminpanel:web:setup$/, runPanelSetup);
+
+  bot.callbackQuery(/^adminpanel:web:reset$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    if (!(await requireChief(ctx))) return;
+    await issueOtp(ctx, { type: "web_password_reset" });
+  });
 
   bot.callbackQuery(
     /^adminpanel:section:(tasks|players|economy|security|communications|seasons|reports|backup)$/,
