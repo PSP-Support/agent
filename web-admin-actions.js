@@ -1,3 +1,4 @@
+import { ensureSeasonPlayers, calculateSeasonScores } from "./handlers/seasons.js";
 const resources = new Set([
   "treasury","grain","coal","iron","cloth","oil_stock","gold_stock","fuel_stock","electricity_stock",
 ]);
@@ -70,15 +71,16 @@ export async function executeWebAdminAction({pool,bot,ownerTelegramId,actorId,in
     } else if(action==="player.revoke_country"){
       const target=positiveId(input.targetId);
       if(target===String(ownerTelegramId)) throw new Error("سلب کشور از حساب مدیر ارشد مجاز نیست.");
-      const r=await client.query("UPDATE game_players SET approved=FALSE,country_id=NULL,ruler=NULL,government=NULL,selected_country_id=NULL,last_settlement=NOW() WHERE telegram_id=$1 AND approved=TRUE RETURNING country_id,display_name",[target]);
-      if(!r.rowCount) throw new Error("بازیکن کشور فعال ندارد.");
-      await audit(client,actorId,"web_country_revoked",target,{countryId:r.rows[0].country_id});
+      const before=(await client.query("SELECT country_id,display_name FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[target])).rows[0];
+      if(!before) throw new Error("بازیکن کشور فعال ندارد.");
+      await client.query("UPDATE game_players SET approved=FALSE,country_id=NULL,ruler=NULL,government=NULL,selected_country_id=NULL,last_settlement=NOW() WHERE telegram_id=$1",[target]);
+      await audit(client,actorId,"web_country_revoked",target,{countryId:before.country_id});
       notify={id:target,text:"سازمان بین‌الملل کشور شما را سلب کرد. دسترسی ربات شما همچنان فعال است؛ برای انتخاب کشور جدید /start را بفرستید."};
-      result.countryId=r.rows[0].country_id;
+      result.countryId=before.country_id;
     } else if(action==="player.grant"){
       const target=positiveId(input.targetId),field=String(input.resource||"");
       if(!resources.has(field)) throw new Error("نوع منبع مجاز نیست.");
-      const amount=finite(input.amount,"مقدار",0.000001,1e15);
+      const amount=Math.round(finite(input.amount,"مقدار",1,1e15));
       const r=await client.query("UPDATE game_players SET "+field+"=COALESCE("+field+",0)+$2 WHERE telegram_id=$1 AND approved=TRUE RETURNING "+field+" AS balance,display_name",[target,amount]);
       if(!r.rowCount) throw new Error("بازیکن فعال پیدا نشد.");
       if(field==="treasury") await client.query("INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",[target,"اعطای خزانه از پنل وب",amount,r.rows[0].balance]);
@@ -89,12 +91,12 @@ export async function executeWebAdminAction({pool,bot,ownerTelegramId,actorId,in
       const target=positiveId(input.targetId),field=String(input.field||"");
       const range=adjustments[field];
       if(!range) throw new Error("شاخص قابل تنظیم نیست.");
-      const value=finite(input.value,field,range[0],range[1]);
+      const value=Math.round(finite(input.value,field,range[0],range[1]));
       const r=await client.query("UPDATE game_players SET "+field+"=$2 WHERE telegram_id=$1 AND approved=TRUE RETURNING display_name",[target,value]);
       if(!r.rowCount) throw new Error("بازیکن فعال پیدا نشد.");
       await audit(client,actorId,"web_player_stat_adjusted",target,{field,value});
     } else if(action==="loan.issue"){
-      const target=positiveId(input.targetId),amount=finite(input.amount,"مبلغ وام",1,1e15);
+      const target=positiveId(input.targetId),amount=Math.round(finite(input.amount,"مبلغ وام",1,1e15));
       const interest=finite(input.interestPct??0,"درصد سود",0,100),days=Math.round(finite(input.days??30,"مهلت بازپرداخت",1,3650));
       const p=(await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[target])).rows[0];
       if(!p) throw new Error("بازیکن فعال پیدا نشد.");
@@ -205,10 +207,19 @@ export async function executeWebAdminAction({pool,bot,ownerTelegramId,actorId,in
       const count=Number((await client.query("SELECT COUNT(*)::int AS n FROM game_seasons")).rows[0].n)+1;
       const name=String(input.name||("فصل "+count)).trim().slice(0,80)||("فصل "+count);
       const season=(await client.query("INSERT INTO game_seasons(name,status,created_by) VALUES($1,'active',$2) RETURNING id,name",[name,actorId])).rows[0];
-      const players=(await client.query("SELECT telegram_id,display_name,username,country_id,treasury,population,stability,legitimacy,industry,agriculture,technology,infrastructure,education,health,army,navy,air_force,air_defense FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL ORDER BY telegram_id")).rows;
-      for(const p of players) await client.query("INSERT INTO game_season_players(season_id,telegram_id,player_name,username,country_id,joined_at,baseline) VALUES($1,$2,$3,$4,$5,NOW(),$6::jsonb) ON CONFLICT(season_id,telegram_id) DO NOTHING",[season.id,p.telegram_id,p.display_name||"بازیکن",p.username,p.country_id,JSON.stringify(p)]);
-      await audit(client,actorId,"web_season_started",null,{seasonId:season.id,name,players:players.length});
-      result={ok:true,seasonId:season.id,players:players.length};
+      await ensureSeasonPlayers(client,season.id);
+      const players=Number((await client.query("SELECT COUNT(*)::int AS n FROM game_season_players WHERE season_id=$1",[season.id])).rows[0].n);
+      await audit(client,actorId,"web_season_started",null,{seasonId:season.id,name,players});
+      result={ok:true,seasonId:season.id,players};
+    } else if(action==="season.finish"){
+      const seasonId=finite(input.seasonId,"شناسه فصل",1,Number.MAX_SAFE_INTEGER);
+      const season=(await client.query("SELECT * FROM game_seasons WHERE id=$1 AND status='active' FOR UPDATE",[seasonId])).rows[0];
+      if(!season) throw new Error("فصل فعال پیدا نشد.");
+      const players=await calculateSeasonScores(client,season);
+      for(const player of players) await client.query("UPDATE game_season_players SET scores=$3::jsonb,total_score=$4,rank=$5,snapshot_at=NOW() WHERE season_id=$1 AND telegram_id=$2",[season.id,player.telegram_id,JSON.stringify(player.scores),player.total_score,player.rank]);
+      await client.query("UPDATE game_seasons SET status='finished',ends_at=NOW(),finished_at=NOW() WHERE id=$1",[season.id]);
+      await audit(client,actorId,"web_season_finished",null,{seasonId:season.id,players:players.length,winner:players[0]?.telegram_id||null});
+      result={ok:true,seasonId:season.id,players:players.length,winner:players[0]?.player_name||null};
     } else if(action==="base.remove"){
       const baseId=finite(input.baseId,"شناسه پایگاه",1,Number.MAX_SAFE_INTEGER);
       const r=await client.query("DELETE FROM game_strategic_bases WHERE id=$1 RETURNING owner_id,host_country_id",[baseId]);
