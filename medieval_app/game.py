@@ -30,9 +30,32 @@ def register(bot, owner_id):
             try: bot.edit_message_text(txt,chat_id,message_id,reply_markup=kb,parse_mode="HTML"); return
             except Exception: pass
         bot.send_message(chat_id,txt,reply_markup=kb,parse_mode="HTML")
+    def bottom_keyboard(user_id):
+        keyboard = types.ReplyKeyboardMarkup(
+            row_width=2,
+            resize_keyboard=True,
+            is_persistent=True,
+            input_field_placeholder="انتخاب بخش موردنظر…",
+        )
+        keyboard.row(
+            types.KeyboardButton("🏰 شروع بازی"),
+            types.KeyboardButton("📊 وضعیت قلمرو"),
+        )
+        if user_id == owner_id:
+            keyboard.row(
+                types.KeyboardButton("♛ فرماندهی کل"),
+                types.KeyboardButton("🔐 کد ورود پنل"),
+            )
+        return keyboard
+
     @bot.message_handler(commands=["start","menu"])
     def start(m):
         try:
+            bot.send_message(
+                m.chat.id,
+                "منوی سریع بازی فعال شد؛ برای ورود به بخش‌ها از دکمه‌های پایین استفاده کنید.",
+                reply_markup=bottom_keyboard(m.from_user.id),
+            )
             with connect() as c:
                 p=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(m.from_user.id,)).fetchone()
                 if not p:
@@ -396,3 +419,23 @@ def register(bot, owner_id):
         bot.answer_callback_query(q.id,"درخواست پیمان ارسال شد.")
         kb=types.InlineKeyboardMarkup(); kb.add(types.InlineKeyboardButton("🔙 بازگشت",callback_data="home"))
         bot.edit_message_text("📜 درخواست پیمان ثبت شد و در انتظار پاسخ است.",q.message.chat.id,q.message.message_id,reply_markup=kb)
+
+    
+    @bot.message_handler(func=lambda m: bool(m.text) and m.text in {
+        "🏰 شروع بازی", "📊 وضعیت قلمرو", "♛ فرماندهی کل", "🔐 کد ورود پنل"
+    }, content_types=["text"])
+    def bottom_menu_action(m):
+        if m.text == "🏰 شروع بازی":
+            start(m)
+        elif m.text == "📊 وضعیت قلمرو":
+            player_status(m)
+        elif m.text == "♛ فرماندهی کل":
+            if m.from_user.id == owner_id:
+                admin_command(m)
+            else:
+                bot.send_message(m.chat.id, "⛔ این بخش فقط برای مالک بازی فعال است.")
+        elif m.text == "🔐 کد ورود پنل":
+            if m.from_user.id == owner_id:
+                admin_code(m)
+            else:
+                bot.send_message(m.chat.id, "⛔ دسترسی به پنل فقط برای مالک بازی مجاز است.")
