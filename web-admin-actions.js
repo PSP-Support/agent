@@ -1661,7 +1661,9 @@ export async function executeWebAdminAction({
       ).rows[0];
       if (!target || target.chat_type !== "channel" || !target.enabled)
         throw new Error("فقط یک کانال فعال و ثبت‌شده می‌تواند کانال خبری باشد.");
-      await client.query("UPDATE game_managed_chats SET is_news_channel=FALSE WHERE is_news_channel=TRUE");
+      await client.query(
+        "UPDATE game_managed_chats SET is_news_channel=FALSE WHERE is_news_channel=TRUE",
+      );
       await client.query(
         "UPDATE game_managed_chats SET is_news_channel=TRUE,updated_at=NOW() WHERE chat_id=$1",
         [chatId],
@@ -1804,7 +1806,8 @@ export async function executeWebAdminAction({
           "SELECT chat_id,title FROM game_managed_chats WHERE enabled=TRUE AND is_news_channel=TRUE AND chat_type='channel' ORDER BY title",
         )
       ).rows;
-      if (!chats.length) throw new Error("ابتدا در تنظیمات ربات یک کانال فعال را به‌عنوان کانال خبری تعیین کنید.");
+      if (!chats.length)
+        throw new Error("ابتدا در تنظیمات ربات یک کانال فعال را به‌عنوان کانال خبری تعیین کنید.");
       broadcast = { message, chats };
       await audit(client, actorId, "web_news_broadcast_requested", null, {
         length: message.length,
