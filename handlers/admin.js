@@ -183,7 +183,6 @@ bot.callbackQuery(/^intlhome$/, async (ctx) => {
       [{ text: "🚫 سلب کشور", callback_data: "intlrevoke:list" }],
       [{ text: "⛔ مسدودسازی ربات", callback_data: "intlblock" }],
       [{ text: "📢 مدیریت کانال‌ها و گروه‌ها", callback_data: "intlchats" }],
-      [{ text: "📰 ایجاد خبر در کانال", callback_data: "intlnews:new" }],
       [{ text: "💾 پشتیبان‌گیری و خروجی‌ها", callback_data: "backup:menu" }],
     ]),
   );
@@ -198,6 +197,7 @@ bot.callbackQuery(/^intlchats$/, async (ctx) => {
   }]);
   if (!rows.length) rows.push([{ text: "هنوز کانال یا گروهی ثبت نشده", callback_data: "noop" }]);
   rows.push([{ text: "➕ افزودن کانال یا گروه", callback_data: "intlchat:add" }]);
+  rows.push([{ text: "📰 ایجاد و ارسال خبر", callback_data: "intlnews:new" }]);
   rows.push([{ text: "↩️ سازمان بین‌الملل", callback_data: "intlhome" }]);
   await edit(ctx, "<b>📢 مدیریت کانال‌ها و گروه‌ها</b>\nربات باید در مقصد ادمین باشد. کانال/گروه اجباری برای ورود بازیکنان بررسی می‌شود.", K(rows));
 });
