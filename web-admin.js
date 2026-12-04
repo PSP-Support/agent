@@ -290,7 +290,7 @@ button:focus-visible,input:focus-visible{outline:2px solid #91a8c6;outline-offse
  .loginbox{padding:28px 18px}
 }
 
-.action-wide{grid-column:1/-1}.action-field textarea{width:100%;min-width:0;background:#0b1728;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px;resize:vertical;font:inherit;line-height:1.8}.action-panel{margin-top:16px}.action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.action-card{min-width:0;background:#0d1929;border:1px solid #2a3c52;border-radius:13px;padding:15px}.action-card h3{margin:0 0 7px;font-size:14px;color:#e3eaf3}.action-card p{margin:0 0 12px;color:var(--muted);font-size:11px;line-height:1.9}.action-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.action-field{display:flex;flex-direction:column;gap:6px;min-width:0;color:#aebdd0;font-size:11px}.action-field input,.action-field select{width:100%;min-width:0;height:40px;padding:8px 10px}.action-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.action-buttons .pill{min-height:40px}.action-buttons button:disabled{opacity:.55;cursor:wait}
+.action-wide{grid-column:1/-1}.action-field textarea{width:100%;min-width:0;background:#0b1728;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px;resize:vertical;font:inherit;line-height:1.8}.writer-output{white-space:pre-wrap;line-height:2;margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:#0b1728;color:var(--text);font-size:13px}.action-panel{margin-top:16px}.action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.action-card{min-width:0;background:#0d1929;border:1px solid #2a3c52;border-radius:13px;padding:15px}.action-card h3{margin:0 0 7px;font-size:14px;color:#e3eaf3}.action-card p{margin:0 0 12px;color:var(--muted);font-size:11px;line-height:1.9}.action-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.action-field{display:flex;flex-direction:column;gap:6px;min-width:0;color:#aebdd0;font-size:11px}.action-field input,.action-field select{width:100%;min-width:0;height:40px;padding:8px 10px}.action-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.action-buttons .pill{min-height:40px}.action-buttons button:disabled{opacity:.55;cursor:wait}
 @media(max-width:900px){.action-grid{grid-template-columns:1fr}.action-card{padding:14px}.action-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.action-fields{grid-template-columns:1fr}.action-buttons{display:grid;grid-template-columns:1fr}.action-buttons .pill{width:100%;min-height:44px}.action-card h3{font-size:14px}}
 @media(max-width:900px){body{min-width:320px}.shell,.shell.collapsed{min-width:0}.side{padding-top:calc(8px + env(safe-area-inset-top))}main{padding-bottom:calc(30px + env(safe-area-inset-bottom))}nav button{touch-action:pan-x}.pill,button{min-height:40px;touch-action:manipulation}}
@@ -431,6 +431,7 @@ function renderActionTools(section){
   out.push(actionCard('تغییر تنظیمات کانال یا گروه','برای تغییر هر گزینه، نوع تنظیم را انتخاب کنید.',[actionField('شناسه چت','chatId','شناسه عددی'),actionSelect('تنظیم','field',[['enabled','فعال / غیرفعال'],['mandatory','عضویت اجباری / اختیاری']])],[['chat.toggle','تغییر تنظیم']]));
   out.push(actionCard('مدیریت فصل بازی','با شروع فصل، بازیکنان فعال در جدول فصل ثبت می‌شوند.',[actionField('نام فصل','name','نام فصل جدید')],[['season.start','آغاز فصل جدید']]));
   out.push(actionCard('حالت نگهداری ربات','در حالت نگهداری، عملیات بازی متوقف می‌شود. فقط هنگام تعمیر یا به‌روزرسانی فعال کنید.',[actionSelect('وضعیت','enabled',[['true','فعال‌سازی نگهداری'],['false','بازگشت به حالت عادی']])],[['settings.maintenance','ذخیره وضعیت']]));
+  out.push('<div class="action-card"><h3>دبیرخانه هوشمند</h3><p>همان ابزار نگارش بات: رسمی‌سازی، بیانیه، نامه دیپلماتیک، رول تاریخی و ویرایش. سقف ۲۰ درخواست روزانه و فاصله ۱۲ ثانیه‌ای.</p><div class="action-fields"><label class="action-field"><span>نوع نگارش</span><select id="webWriterMode"><option value="formalize">رسمی‌سازی متن</option><option value="statement">بیانیه رسمی</option><option value="diplomacy">نامه دیپلماتیک</option><option value="roleplay">متن رول تاریخی</option><option value="edit">ویرایش و اصلاح</option></select></label><label class="action-field action-wide"><span>متن خام یا نکات اصلی · حداکثر ۲۵۰۰ نویسه</span><textarea id="webWriterText" rows="5" maxlength="2500" placeholder="متن خود را وارد کنید…"></textarea></label></div><div class="action-buttons"><button class="pill" type="button" id="webWriterRun">تولید متن پیشنهادی</button></div><div id="webWriterOutput" class="writer-output hidden"></div></div>');
   out.push(actionCard('پایان فصل فعال','پایان فصل، امتیازها و رتبه نهایی را محاسبه و در آرشیو ثبت می‌کند.',[actionField('شناسه فصل فعال','seasonId','شناسه فصل','number')],[['season.finish','محاسبه نتایج و پایان فصل']]));
   out.push(actionCard('انتشار خبر در کانال‌ها','خبر برای تمام کانال‌ها و گروه‌های فعال ثبت‌شده ارسال می‌شود.',[actionTextarea('متن خبر','message','متن خبر رسمی')],[['news.broadcast','انتشار خبر']]));
  }
@@ -451,6 +452,7 @@ async function runAdminAction(button){
  finally{button.disabled=false;button.textContent=original}
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)runAdminAction(b)});
+$('webWriterRun')?.addEventListener('click',async()=>{const button=$('webWriterRun'),output=$('webWriterOutput');try{const text=$('webWriterText').value.trim();if(!text||text.length>2500)throw new Error('متن باید بین ۱ تا ۲۵۰۰ نویسه باشد.');button.disabled=true;button.textContent='در حال نگارش…';const result=await api('/ai-writer',{method:'POST',body:JSON.stringify({mode:$('webWriterMode').value,text})});output.textContent=result.text;output.classList.remove('hidden');toast('متن پیشنهادی آماده شد.')}catch(e){toast(e.message)}finally{button.disabled=false;button.textContent='تولید متن پیشنهادی'}});
 
 let backupRestoreKey=null;
 async function loadBackupStatus(){try{return await api('/backup/status')}catch(e){return {lastBackup:null,lastStatus:'نامشخص',dirConfigured:false,encryptionEnabled:false,error:e.message}}}
@@ -972,33 +974,24 @@ export async function handleWebAdminRequest(
       await pool.query(
         "CREATE TABLE IF NOT EXISTS game_web_admin_ai_usage(telegram_id BIGINT NOT NULL,usage_date DATE NOT NULL,count INTEGER NOT NULL DEFAULT 0,last_requested_at TIMESTAMPTZ,PRIMARY KEY(telegram_id,usage_date))",
       );
-      const usageClient = await pool.connect();
-      try {
-        await usageClient.query("BEGIN");
-        const usage = (
-          await usageClient.query(
-            "SELECT count,last_requested_at FROM game_web_admin_ai_usage WHERE telegram_id=$1 AND usage_date=CURRENT_DATE FOR UPDATE",
+      const usage = await pool.query(
+        "INSERT INTO game_web_admin_ai_usage(telegram_id,usage_date,count,last_requested_at) VALUES($1,CURRENT_DATE,1,NOW()) ON CONFLICT(telegram_id,usage_date) DO UPDATE SET count=game_web_admin_ai_usage.count+1,last_requested_at=NOW() WHERE game_web_admin_ai_usage.count<20 AND (game_web_admin_ai_usage.last_requested_at IS NULL OR game_web_admin_ai_usage.last_requested_at<NOW()-INTERVAL '12 seconds') RETURNING count",
+        [id],
+      );
+      if (!usage.rowCount) {
+        const current = (
+          await pool.query(
+            "SELECT count,last_requested_at FROM game_web_admin_ai_usage WHERE telegram_id=$1 AND usage_date=CURRENT_DATE",
             [id],
           )
         ).rows[0];
-        if (usage && Number(usage.count) >= 20)
-          throw new Error("سهمیه روزانه ۲۰ درخواست دبیرخانه هوشمند به پایان رسیده است.");
-        if (
-          usage?.last_requested_at &&
-          Date.now() - new Date(usage.last_requested_at).getTime() < 12000
-        )
-          throw new Error("برای درخواست بعدی ۱۲ ثانیه صبر کنید.");
-        await usageClient.query(
-          "INSERT INTO game_web_admin_ai_usage(telegram_id,usage_date,count,last_requested_at) VALUES($1,CURRENT_DATE,1,NOW()) ON CONFLICT(telegram_id,usage_date) DO UPDATE SET count=game_web_admin_ai_usage.count+1,last_requested_at=NOW()",
-          [id],
-        );
-        await usageClient.query("COMMIT");
-      } catch (error) {
-        await usageClient.query("ROLLBACK");
-        json(res, 429, { error: error.message });
+        json(res, 429, {
+          error:
+            Number(current?.count || 0) >= 20
+              ? "سهمیه روزانه ۲۰ درخواست دبیرخانه هوشمند به پایان رسیده است."
+              : "برای درخواست بعدی ۱۲ ثانیه صبر کنید.",
+        });
         return true;
-      } finally {
-        usageClient.release();
       }
       const response = await fetch(
         "https://generativelanguage.googleapis.com/v1beta/models/" +
