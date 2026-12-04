@@ -21,6 +21,8 @@ jobs:
       - run: node --check backup.js
       - run: node --check index.js
       - run: node --check web-admin.js
+      - run: node --check web-admin-actions.js
+      - run: node --check handlers/seasons.js
       - run: node --check handlers/admin-console.js
       - run: node --check handlers/admin.js
       - run: node --check db.js
