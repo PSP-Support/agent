@@ -362,57 +362,54 @@ const nationReply = () =>
 const K = (rows) => new InlineKeyboard(rows),
   main = () =>
     K([
-      [
-        { text: "🏛️ ورود به دیوان سلطنتی", callback_data: "m:n" },
-        { text: "📜 تسویه‌ی نوبت", callback_data: "turn" },
-      ],
+      [{ text: "🏛️ ورود به دیوان سلطنتی", callback_data: "m:n" }],
       [{ text: "📚 راهنمای فرمانروا", callback_data: "help" }],
+      [{ text: "📜 تسویه‌ی نوبت", callback_data: "turn" }],
     ]);
 const nation = () =>
   K([
     [
       { text: "📊 گزارش ملی", callback_data: "n:status" },
-      { text: "💰 خزانه‌ی سلطنتی", callback_data: "n:money" },
+      { text: "💰 خزانه", callback_data: "n:money" },
     ],
     [
-      { text: "🧾 مالیات و عوارض", callback_data: "n:tax" },
-      { text: "🏭 صنعت و تولید", callback_data: "n:industry" },
+      { text: "🧾 مالیات", callback_data: "n:tax" },
+      { text: "🏭 صنعت", callback_data: "n:industry" },
+      { text: "👥 جامعه", callback_data: "n:people" },
     ],
     [
-      { text: "👥 جمعیت و جامعه", callback_data: "n:people" },
       { text: "🛡️ نیروهای مسلح", callback_data: "n:army" },
+      { text: "🤝 دیپلماسی", callback_data: "n:diplomacy" },
+      { text: "🛒 تجارت", callback_data: "n:stocks" },
     ],
     [
-      { text: "🤝 روابط دیپلماتیک", callback_data: "n:diplomacy" },
-      { text: "🛒 تجارت و بازار", callback_data: "n:stocks" },
+      { text: "🌐 مکاتبات", callback_data: "intlletters" },
+      { text: "🎯 راهبرد", callback_data: "n:strategy" },
+      { text: "🏛️ سیاست داخلی", callback_data: "n:internal" },
     ],
-    [{ text: "🌐 مکاتبات بین‌المللی", callback_data: "intlletters" }],
-    [{ text: "🎯 ستاد کل و راهبرد", callback_data: "n:strategy" }],
-    [{ text: "🏛️ سیاست داخلی و اداره‌ی امپراتوری", callback_data: "n:internal" }],
-    [{ text: "⚙️ تنظیمات سلطنتی", callback_data: "n:settings" }],
-    [{ text: "🏠 بازگشت به خانه", callback_data: "m:main" }],
+    [{ text: "⚙️ تنظیمات", callback_data: "n:settings" }],
+    [{ text: "🔙 بازگشت", callback_data: "m:main" }],
   ]);
 const back = () =>
-  K([
-    [
-      { text: "↩️ دربار", callback_data: "m:n" },
-      { text: "🏠 خانه", callback_data: "m:main" },
-    ],
-  ]);
+  K([[{ text: "🔙 بازگشت", callback_data: "m:n" }]]);
 const strategicMenu = () =>
   K([
-    [{ text: "🎖️ ستاد برگزاری مانور و تمرینات رزمی", callback_data: "str:exercise" }],
-    [{ text: "🕵️ سازمان اطلاعات و امنیت ملی", callback_data: "str:intel" }],
-    [{ text: "🏅 کادر فرماندهی و ستاد نظامی", callback_data: "str:command" }],
-    [{ text: "☢️ برنامه راهبردی هسته‌ای", callback_data: "str:nuclear" }],
-    [{ text: "🏗️ ساخت پایگاه عملیاتی خارجی", callback_data: "str:base" }],
     [
-      { text: "📍 پایگاه‌های عملیاتی من", callback_data: "str:mybases" },
-      { text: "🗺️ پایگاه‌های داخل کشور من", callback_data: "str:territory" },
+      { text: "🎖️ رزمایش", callback_data: "str:exercise" },
+      { text: "🕵️ اطلاعات", callback_data: "str:intel" },
+      { text: "🏅 فرماندهی", callback_data: "str:command" },
     ],
-    [{ text: "🤝 استقرار پایگاه در کشور متحد", callback_data: "str:allybases" }],
-    [{ text: "⚓ گشت و استقرار ناوگان", callback_data: "str:navy" }],
-    [{ text: "↩️ بازگشت به دربار", callback_data: "m:n" }],
+    [
+      { text: "☢️ برنامه هسته‌ای", callback_data: "str:nuclear" },
+      { text: "🏗️ پایگاه خارجی", callback_data: "str:base" },
+      { text: "⚓ گشت ناوگان", callback_data: "str:navy" },
+    ],
+    [
+      { text: "📍 پایگاه‌های من", callback_data: "str:mybases" },
+      { text: "🗺️ پایگاه‌های کشور", callback_data: "str:territory" },
+      { text: "🤝 پایگاه متحد", callback_data: "str:allybases" },
+    ],
+    [{ text: "🔙 بازگشت", callback_data: "m:n" }],
   ]);
 async function refreshCommodities() {
   await pool.query(
