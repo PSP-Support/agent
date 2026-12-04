@@ -134,3 +134,35 @@ RULER_SUGGESTIONS = {
     "europe": ["هانری", "شارل", "زیگیسموند"],
     "americas": ["اویتزوتل", "نتساهوال‌کویوتل", "یاوار واکاک"],
 }
+
+# Broad historical-scale estimates for initial game balance. Population figures are
+# rounded estimates, not census counts; resource/army multipliers are gameplay abstractions.
+_MAJOR = {
+    "ming","timurid","mamluk","ottoman","france","hre","lithuania","golden_horde",
+    "delhi","vijayanagara","majapahit","mali","abyssinia","poland","castile",
+    "england","hungary","japan","joseon","khmer","ayutthaya","byzantium",
+}
+_SMALL = {
+    "novgorod","tver","ryazan","florence","venice","genoa","milan","papal",
+    "naples","cyprus","granada","navarre","teutonic","brandenburg","saxony",
+    "bavaria","trebizond","malacca","ryukyu","makuria","kilwa","mossi",
+    "tenochtitlan","tarascan","muisca","chimu",
+}
+_POPULATION_ESTIMATES = {
+    "ming": 55000000, "france": 15000000, "hre": 12000000, "delhi": 12000000,
+    "timurid": 10000000, "vijayanagara": 8000000, "mamluk": 8000000,
+    "ottoman": 7000000, "bengal": 6000000, "mali": 5000000,
+    "castile": 5000000, "majapahit": 5000000, "england": 4000000,
+    "poland": 4000000, "lithuania": 4000000, "golden_horde": 4000000,
+    "japan": 10000000, "joseon": 5000000, "abyssinia": 3000000,
+}
+STARTING_PROFILES = {}
+for _realm in REALMS:
+    _rid = _realm["id"]
+    _tier = "major" if _rid in _MAJOR else ("small" if _rid in _SMALL else "regional")
+    STARTING_PROFILES[_rid] = {
+        "tier": _tier,
+        "population": _POPULATION_ESTIMATES.get(_rid, {"major": 8000000, "regional": 2500000, "small": 650000}[_tier]),
+        "resource_multiplier": {"major": 5, "regional": 2, "small": 1}[_tier],
+        "unit_multiplier": {"major": 4, "regional": 2, "small": 1}[_tier],
+    }
