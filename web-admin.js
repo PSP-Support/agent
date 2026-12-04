@@ -204,7 +204,10 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
       try {
         await pool.query(
           "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_admin_telegram_login_failed',FALSE,$2::jsonb)",
-          [attemptedId || ownerTelegramId, JSON.stringify({ reason: String(error.message || "login failed").slice(0, 160) })],
+          [
+            attemptedId || ownerTelegramId,
+            JSON.stringify({ reason: String(error.message || "login failed").slice(0, 160) }),
+          ],
         );
       } catch {}
       json(res, 401, { error: error.message || "ورود ناموفق بود." });
