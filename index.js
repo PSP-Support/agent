@@ -4496,21 +4496,21 @@ bot.callbackQuery(/^tc:accept:(\d+)$/, async (ctx) => {
       body:
         "<b>کشور طرف اول:</b> " +
         escapeNewsHtml(country(proposerPlayer?.country_id)?.[1] || "کشور فرستنده") +
-        "\\n<b>کشور طرف دوم:</b> " +
+        "\n<b>کشور طرف دوم:</b> " +
         escapeNewsHtml(country(buyer.country_id)?.[1] || "کشور گیرنده") +
-        "\\n<b>مبادله اول:</b> " +
+        "\n<b>مبادله اول:</b> " +
         escapeNewsHtml(resourceLabel(x.offer_resource)) +
         " × " +
         escapeNewsHtml(formatTradeQuantity(x.offer_resource, x.offer_quantity)) +
-        "\\n<b>مبادله دوم:</b> " +
+        "\n<b>مبادله دوم:</b> " +
         escapeNewsHtml(resourceLabel(x.want_resource)) +
         " × " +
         escapeNewsHtml(formatTradeQuantity(x.want_resource, x.want_quantity)) +
-        "\\n<b>مسیر ترانزیت:</b> " +
+        "\n<b>مسیر ترانزیت:</b> " +
         ({ sea: "دریایی", land: "زمینی", air: "هوایی" }[x.transport] || "ثبت‌شده") +
-        "\\n<b>هزینه ترانزیت:</b> " +
+        "\n<b>هزینه ترانزیت:</b> " +
         escapeNewsHtml(money(x.transit_cost)) +
-        "\\n<b>وضعیت:</b> ✅ قرارداد اجرا و انتقال نهایی شد",
+        "\n<b>وضعیت:</b> ✅ قرارداد اجرا و انتقال نهایی شد",
     });
     await say(
       ctx,
@@ -5054,13 +5054,13 @@ bot.callbackQuery(/^battleattack:(\d+):([a-z0-9_]+)$/, async (ctx) => {
       body:
         "<b>کشور مهاجم:</b> " +
         escapeNewsHtml(country((await get(ctx.from.id))?.country_id)?.[1] || "کشور مهاجم") +
-        "\\n<b>کشور هدف:</b> " +
+        "\n<b>کشور هدف:</b> " +
         escapeNewsHtml(country(defender.country_id)?.[1] || "کشور هدف") +
-        "\\n<b>نیروی به‌کاررفته:</b> " +
+        "\n<b>نیروی به‌کاررفته:</b> " +
         escapeNewsHtml(weaponLabel(weapon)) +
-        "\\n<b>نتیجه اولیه:</b> " +
+        "\n<b>نتیجه اولیه:</b> " +
         (enemy ? "آسیب به یک واحد از تجهیزات کشور هدف" : "آسیب به ثبات و ارتش کشور هدف") +
-        "\\n<b>وضعیت:</b> ثبت موفق در میدان نبرد",
+        "\n<b>وضعیت:</b> ثبت موفق در میدان نبرد",
     });
     const w = Object.values(countryWeapons)
       .flat()
