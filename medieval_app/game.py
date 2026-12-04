@@ -23,9 +23,9 @@ def register(bot, owner_id):
         with connect() as c:
             player=c.execute("SELECT realm,display_name FROM kok_players WHERE telegram_id=%s",(user_id,)).fetchone()
         if player:
-            txt=f"🏰 <b>فرمانروایی قرون‌وسطایی</b>\\n👑 {html.escape(player['display_name'])} — {html.escape(player['realm'])}\\nاز اینجا قلمرو خود را اداره کنید."
+            txt=f"🏰 <b>فرمانروایی قرون‌وسطایی</b>\n👑 {html.escape(player['display_name'])} — {html.escape(player['realm'])}\nاز اینجا قلمرو خود را اداره کنید."
         else:
-            txt="🏰 <b>فرمانروایی قرون‌وسطایی</b>\\nاز اینجا قلمرو خود را اداره کنید."
+            txt="🏰 <b>فرمانروایی قرون‌وسطایی</b>\nاز اینجا قلمرو خود را اداره کنید."
         if message_id:
             try: bot.edit_message_text(txt,chat_id,message_id,reply_markup=kb,parse_mode="HTML"); return
             except Exception: pass
@@ -73,7 +73,7 @@ def register(bot, owner_id):
             # Send diagnostic details only to the configured owner, never to ordinary players.
             try:
                 if owner_id:
-                    bot.send_message(owner_id,"🛠 خطای اجرای /start\\nکاربر: "+str(m.from_user.id)+"\\n\\n"+error_text[-3000:])
+                    bot.send_message(owner_id,"🛠 خطای اجرای /start\nکاربر: "+str(m.from_user.id)+"\n\n"+error_text[-3000:])
             except Exception:
                 logging.exception("Could not deliver /start diagnostic to owner")
             try:
