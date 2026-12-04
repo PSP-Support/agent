@@ -523,7 +523,11 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
     for (const role of roles)
       rows.push([
         {
-          text: "👤 " + (role.username ? "@" + role.username : "نام کاربری ثبت نشده") + " · " + roleTitle(role.role),
+          text:
+            "👤 " +
+            (role.username ? "@" + role.username : "نام کاربری ثبت نشده") +
+            " · " +
+            roleTitle(role.role),
           callback_data: "adminpanel:roles:revoke:" + role.telegram_id,
         },
       ]);
