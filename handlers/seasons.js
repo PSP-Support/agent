@@ -215,12 +215,25 @@ export function registerSeasonHandlers({ bot, pool, internationalAllowed, edit, 
       await client.query("ROLLBACK");
       return edit(ctx, "❌ ثبت نتایج نهایی ناموفق بود: " + safe(error.message), K([[{ text: "↩️ مدیریت فصل‌ها", callback_data: "season:home" }]]));
     } finally { client.release(); }
-    const top = players.slice(0, 3).map((player, index) => ["🥇", "🥈", "🥉"][index] + " " + safe(player.player_name) + " — " + player.total_score.toFixed(1)).join("\n") || "بازیکنی در این فصل ثبت نشده است.";
+    const top = players.slice(0, 10).map((player, index) => {
+      const medal = index === 0 ? "🥇" : index === 1 ? "🥈" : index === 2 ? "🥉" : String(index + 1) + ".";
+      return medal + " " + safe(player.player_name) + " — " + player.total_score.toFixed(1) + " از ۱۰۰";
+    }).join("\n") || "بازیکنی در این فصل ثبت نشده است.";
+    const awardKeys = ["activity", "governance", "diplomacy", "development", "defense", "economy", "operations"];
+    const categoryWinners = awardKeys.map((key) => {
+      const winner = players.slice().sort((a, b) => number(b.scores[key]) - number(a.scores[key]))[0];
+      return winner ? CATEGORY_META[key][0] + ": " + safe(winner.player_name) + " · " + number(winner.scores[key]).toFixed(1) : null;
+    }).filter(Boolean).join("\n");
+    const resultText = "🏆 نتایج نهایی " + season.name + " در شاه شاهان\n\n🏅 ده نفر برتر فصل\n" + top +
+      (categoryWinners ? "\n\n🎖 قهرمانان شاخص‌ها\n" + categoryWinners : "") +
+      "\n\nافتخارات این فصل در آرشیو بازی ثبت شد. دارایی‌ها و کشورها حفظ شدند؛ فصل بعدی به‌زودی آغاز می‌شود.";
     if (gameChannelId) {
-      try { await bot.api.sendMessage(gameChannelId, "🏆 نتایج نهایی " + season.name + " در شاه شاهان\n\n" + top + "\n\nافتخارات این فصل در آرشیو بازی ثبت شد. فصل بعدی به‌زودی آغاز می‌شود."); }
+      try { await bot.api.sendMessage(gameChannelId, resultText); }
       catch (error) { console.warn("Season result announcement failed:", error.message); }
     }
-    await edit(ctx, "<b>🏆 نتایج " + safe(season.name) + " ثبت شد.</b>\n\n" + top + "\n\nامتیازها قفل شدند و در آرشیو باقی می‌مانند. دارایی‌ها و کشورها بدون تغییر حفظ شدند.", K([
+    await edit(ctx, "<b>🏆 نتایج " + safe(season.name) + " ثبت شد.</b>\n\n" + top +
+      (categoryWinners ? "\n\n🎖 قهرمانان شاخص‌ها\n" + categoryWinners : "") +
+      "\n\nامتیازها قفل شدند و در آرشیو باقی می‌مانند. دارایی‌ها و کشورها بدون تغییر حفظ شدند.", K([
       [{ text: "📊 مشاهده رتبه‌بندی نهایی", callback_data: "season:rankings:" + season.id }],
       [{ text: "🏅 آرشیو فصل‌ها", callback_data: "season:archive" }],
       [{ text: "↩️ مدیریت فصل‌ها", callback_data: "season:home" }],
