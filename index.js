@@ -4908,7 +4908,7 @@ bot.callbackQuery(
       buttons.push([{ text: "↩️ بازگشت به سازمان بین‌الملل", callback_data: "intlhome" }]);
       await edit(
         ctx,
-        "<b>🪪 فهرست درخواست‌های کشور</b>\\nبرای مشاهده مشخصات، روی نام بازیکن بزنید.\\n📨 درخواست‌های در انتظار: " + rows.length,
+        "<b>🪪 فهرست درخواست‌های کشور</b>\nبرای مشاهده مشخصات، روی نام بازیکن بزنید.\n📨 درخواست‌های در انتظار: " + rows.length,
         K(buttons),
       );
       return;
@@ -4974,7 +4974,7 @@ bot.callbackQuery(
       }]);
       if (!rows.length) rows.push([{ text: "کشور فعالی برای اعطای منابع وجود ندارد.", callback_data: "noop" }]);
       rows.push([{ text: "❌ لغو عملیات", callback_data: "intlgrantcancel" }]);
-      await ctx.reply("📦 <b>اعطای منابع از سازمان بین‌الملل</b>\\nابتدا کشور موردنظر را انتخاب کنید:", {
+      await ctx.reply("📦 <b>اعطای منابع از سازمان بین‌الملل</b>\nابتدا کشور موردنظر را انتخاب کنید:", {
         parse_mode: "HTML",
         reply_markup: K(rows),
       });
@@ -5052,8 +5052,8 @@ bot.callbackQuery(/^intlgrantpick:(\d+)$/, async (ctx) => {
   });
   await ctx.reply(
     "📦 کشور انتخاب‌شده: " + (country(p.country_id)?.[1] || "کشور") +
-    "\\n👤 بازیکن: " + (p.display_name || p.telegram_id) +
-    "\\nنوع منبع موردنظر را انتخاب کنید:",
+    "\n👤 بازیکن: " + (p.display_name || p.telegram_id) +
+    "\nنوع منبع موردنظر را انتخاب کنید:",
     { reply_markup: K([
       [{ text: "🌾 غله", callback_data: "intlgrantresource:grain" }, { text: "🪨 زغال‌سنگ", callback_data: "intlgrantresource:coal" }],
       [{ text: "⛓️ آهن", callback_data: "intlgrantresource:iron" }, { text: "🧵 پارچه", callback_data: "intlgrantresource:cloth" }],
