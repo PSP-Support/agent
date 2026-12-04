@@ -103,26 +103,49 @@ bot.use(async (ctx, next) => {
   const data = String(ctx.callbackQuery?.data || "");
   if (!data) return next();
   const isOwner = String(ctx.from?.id) === String(ownerTelegramId);
-  if (isOwner) return next();
   const adminAction = /^(adminpanel:|intl|approve_country:|reject_country:|reject_country_reason:|season:|backup:)/.test(data);
   if (!adminAction) return next();
-  const roleResult = await pool.query(
-    "SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",
-    [ctx.from.id],
-  );
-  const role = roleResult.rows[0]?.role || null;
-  let permission = "chief";
-  if (/^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlhome$|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlblock$|intlchats$|intlchat:open:)/.test(data)) permission = "read";
-  if (/^(intlresources$|intlgrant|intlchat:(?!open:)|intlnews:|approve_country:|reject_country:|reject_country_reason:|intlremove:country:|intlblock:\\d+$|intlblockplayer:\\d+$)/.test(data)) permission = "execute";
-  if (/^adminpanel:roles/.test(data) || /^backup:/.test(data) || /^intlloans/.test(data) ||
-      /^season:(?!home$|rankings:\\d+$|rank:(activity|governance|diplomacy|development|defense|economy|operations|total):\\d+$|player:\\d+:\\d+$|archive$)/.test(data)) permission = "chief";
-  const allowed = role === "executive" && ["read", "execute"].includes(permission) ||
-    role === "observer" && permission === "read";
-  if (!allowed) {
-    if (ctx.callbackQuery) await ctx.answerCallbackQuery({ text: "سطح دسترسی شما برای این عملیات کافی نیست.", show_alert: true });
-    return;
+  if (!isOwner) {
+    const roleResult = await pool.query(
+      "SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",
+      [ctx.from.id],
+    );
+    const role = roleResult.rows[0]?.role || null;
+    let permission = "chief";
+    if (/^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlhome$|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlblock$|intlchats$|intlchat:open:)/.test(data)) permission = "read";
+    if (/^(intlresources$|intlgrant|intlchat:(?!open:)|intlnews:|approve_country:|reject_country:|reject_country_reason:|intlremove:country:|intlblock:\\d+$|intlblockplayer:\\d+$)/.test(data)) permission = "execute";
+    if (/^adminpanel:roles/.test(data) || /^backup:/.test(data) || /^intlloans/.test(data) ||
+        /^season:(?!home$|rankings:\\d+$|rank:(activity|governance|diplomacy|development|defense|economy|operations|total):\\d+$|player:\\d+:\\d+$|archive$)/.test(data)) permission = "chief";
+    const allowed = role === "executive" && ["read", "execute"].includes(permission) ||
+      role === "observer" && permission === "read";
+    if (!allowed) {
+      await ctx.answerCallbackQuery({ text: "سطح دسترسی شما برای این عملیات کافی نیست.", show_alert: true });
+      return;
+    }
   }
-  return next();
+  const mutation = /^(intlgrantconfirm|intlblock:\\d+$|intlblockplayer:\\d+$|intlremove:country:|intlchat:(?!open:)|intlnews:publish|season:start|season:finish:confirm:|backup:restore)/.test(data);
+  try {
+    await next();
+    if (mutation) {
+      const target = data.match(/^(?:intlblock|intlblockplayer|intlgrantpick):(\\d+)$/)?.[1] || null;
+      await pool.query(
+        "INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,success,details) VALUES($1,$2,$3,TRUE,$4::jsonb)",
+        [ctx.from.id, "admin_callback:" + data.split(":")[0], target, JSON.stringify({ callbackData: data, messageId: ctx.callbackQuery?.message?.message_id || null })],
+      );
+    }
+  } catch (error) {
+    if (mutation) {
+      try {
+        await pool.query(
+          "INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,$2,FALSE,$3::jsonb)",
+          [ctx.from.id, "admin_callback:" + data.split(":")[0], JSON.stringify({ callbackData: data, error: String(error.message || error).slice(0, 300) })],
+        );
+      } catch (auditError) {
+        console.error("Admin audit write failed:", auditError.message);
+      }
+    }
+    throw error;
+  }
 });
 registerBackupFeatures(bot, backupOptions);
 bot.use(async (ctx, next) => {
