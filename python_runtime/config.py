@@ -43,11 +43,10 @@ class Settings:
     owner_telegram_id: int
     port: int
     database_ssl: str
-    telegram_gateway_token: str | None
     web_admin_session_secret: str | None
     public_base_url: str | None
     bot_username: str | None
-    news_channel_id: str | None
+    channel_id: str | None
     war_channel_id: str | None
     backup_enabled: bool
     backup_interval_hours: float
@@ -57,8 +56,6 @@ class Settings:
     backup_keep: int
     openai_api_key: str | None
     openai_model: str | None
-    gemini_api_key: str | None
-    gemini_model: str | None
 
 
 def load_settings(env: Mapping[str, str] | None = None) -> Settings:
@@ -117,8 +114,10 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
                 if parsed > 0:
                     backup_ids.add(parsed)
 
-    news_channel = (source.get("NEWS_CHANNEL_ID") or source.get("CHANNEL_ID") or "").strip() or None
-    war_channel = (source.get("WAR_CHANNEL_ID") or "").strip() or news_channel
+    # Optional aliases consumed by the reference bot. The existing game's
+    # canonical news-channel setting remains stored in PostgreSQL.
+    channel_id = (source.get("CHANNEL_ID") or "").strip() or None
+    war_channel = (source.get("WAR_CHANNEL_ID") or "").strip() or channel_id
 
     return Settings(
         app_env=app_env,
@@ -127,11 +126,10 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         owner_telegram_id=owner_id,
         port=port,
         database_ssl=ssl_mode,
-        telegram_gateway_token=(source.get("TELEGRAM_GATEWAY_TOKEN") or "").strip() or None,
         web_admin_session_secret=(source.get("WEB_ADMIN_SESSION_SECRET") or "").strip() or None,
         public_base_url=(source.get("PUBLIC_BASE_URL") or "").strip() or None,
         bot_username=(source.get("BOT_USERNAME") or "").strip().lstrip("@") or None,
-        news_channel_id=news_channel,
+        channel_id=channel_id,
         war_channel_id=war_channel,
         backup_enabled=_bool(source.get("BACKUP_ENABLED"), True),
         backup_interval_hours=interval,
@@ -140,7 +138,5 @@ def load_settings(env: Mapping[str, str] | None = None) -> Settings:
         backup_dir=(source.get("BACKUP_DIR") or "").strip() or None,
         backup_keep=keep,
         openai_api_key=(source.get("OPENAI_API_KEY") or "").strip() or None,
-        openai_model=(source.get("OPENAI_MODEL") or "").strip() or None,
-        gemini_api_key=(source.get("GEMINI_API_KEY") or "").strip() or None,
-        gemini_model=(source.get("GEMINI_MODEL") or "").strip() or None,
+        openai_model=(source.get("OPENAI_MODEL") or "gpt-6.2-sol").strip() or "gpt-6.2-sol",
     )
