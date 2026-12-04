@@ -5,6 +5,7 @@ import html
 from .realms import REALMS, REALM_BY_ID, CONTINENTS, CONTINENT_BY_ID, regions_for, realms_for, REGION_NAMES, RULER_SUGGESTIONS
 
 SEARCH_WAITING = set()
+LIST_CONTEXT = {}
 
 
 def register(bot, owner_id):
@@ -125,13 +126,16 @@ def register(bot, owner_id):
             text="🌍 <b>انتخاب قاره</b>\nقلمروهای جهان در سال ۱۴۰۰ میلادی"
             for key,label in CONTINENTS:
                 kb.add(types.InlineKeyboardButton(label,callback_data="sel:c:"+key))
+            if user_id==owner_id:
+                kb.add(types.InlineKeyboardButton("♛ فرماندهی کل / مدیریت",callback_data="admin:home"))
         elif region is None:
             text="🗺 <b>انتخاب منطقه</b>"
             for key,label in regions_for(continent):
                 kb.add(types.InlineKeyboardButton(label,callback_data=f"sel:r:{continent}:{key}"))
             kb.add(types.InlineKeyboardButton("🔙 بازگشت به قاره‌ها",callback_data="sel:back"))
         else:
-            rows=realms_for(continent,region); pages=max(1,(len(rows)+7)//8); page=max(0,min(page,pages-1))
+            rows=realms_for(continent,region); pages=max(1,(len(rows)+7)//8); page=max(0,min(page,pages-1));
+            LIST_CONTEXT[user_id]=(continent,region,page))
             text=f"🏰 <b>{REGION_NAMES[continent][region]}</b>\nصفحه {page+1} از {pages}\nبرای مشاهده مشخصات انتخاب کنید:"
             for realm in rows[page*8:(page+1)*8]:
                 kb.add(types.InlineKeyboardButton(realm["name"],callback_data="sel:d:"+realm["id"]))
@@ -149,6 +153,12 @@ def register(bot, owner_id):
     @bot.callback_query_handler(func=lambda q: q.data.startswith("sel:"))
     def realm_select(q):
         parts=q.data.split(":")
+        if parts[1]=="prev":
+            context=LIST_CONTEXT.get(q.from_user.id)
+            bot.answer_callback_query(q.id)
+            if context: realm_menu(q.message.chat.id,q.from_user.id,q.message.message_id,continent=context[0],region=context[1],page=context[2])
+            else: realm_menu(q.message.chat.id,q.from_user.id,q.message.message_id)
+            return
         if parts[1]=="back": realm_menu(q.message.chat.id,q.from_user.id,q.message.message_id); bot.answer_callback_query(q.id); return
         if parts[1]=="c": realm_menu(q.message.chat.id,q.from_user.id,q.message.message_id,continent=parts[2]); bot.answer_callback_query(q.id); return
         if parts[1]=="r": realm_menu(q.message.chat.id,q.from_user.id,q.message.message_id,continent=parts[2],region=parts[3]); bot.answer_callback_query(q.id); return
@@ -156,7 +166,9 @@ def register(bot, owner_id):
         if parts[1]=="search":
             SEARCH_WAITING.add(q.from_user.id)
             bot.answer_callback_query(q.id)
-            bot.send_message(q.message.chat.id,"نام قلمرو را برای جستجو بفرستید:")
+            kb=types.InlineKeyboardMarkup()
+            kb.add(types.InlineKeyboardButton("🔙 بازگشت به فهرست",callback_data="sel:prev"))
+            bot.send_message(q.message.chat.id,"نام قلمرو را برای جستجو بفرستید:",reply_markup=kb)
             return
         if parts[1]=="d":
             realm=REALM_BY_ID.get(parts[2])
@@ -164,7 +176,7 @@ def register(bot, owner_id):
             kb=types.InlineKeyboardMarkup(row_width=1)
             kb.add(types.InlineKeyboardButton("👑 انتخاب نام پیشنهادی",callback_data="ruler:suggest:"+realm["id"]))
             kb.add(types.InlineKeyboardButton("✍️ وارد کردن نام دلخواه",callback_data="ruler:custom:"+realm["id"]))
-            kb.add(types.InlineKeyboardButton("🔙 بازگشت به فهرست",callback_data=f"sel:r:{realm['continent']}:{realm['region']}"))
+            kb.add(types.InlineKeyboardButton("🔙 بازگشت به فهرست",callback_data="sel:prev"))
             bot.answer_callback_query(q.id)
             bot.edit_message_text(f"🏰 <b>{realm['name']}</b>\nنوع حکومت: {realm['type']}\nپایتخت: {realm['capital']}\n\nوضعیت سیاسی در ۱۴۰۰: {realm['historical_status']}\n\nنام فرمانروای خود را انتخاب کنید:",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
 
@@ -175,7 +187,9 @@ def register(bot, owner_id):
         if mode=="custom":
             SEARCH_WAITING.discard(q.from_user.id)
             bot.answer_callback_query(q.id)
-            bot.send_message(q.message.chat.id,"نام فرمانروای دلخواه را در یک پیام بفرستید. (حداکثر ۴۰ نویسه)")
+            kb=types.InlineKeyboardMarkup()
+            kb.add(types.InlineKeyboardButton("🔙 بازگشت",callback_data="sel:prev"))
+            bot.send_message(q.message.chat.id,"نام فرمانروای دلخواه را در یک پیام بفرستید. (حداکثر ۴۰ نویسه)",reply_markup=kb)
             RULER_WAITING[q.from_user.id]=rid
             return
         suggestions=RULER_SUGGESTIONS[realm["continent"]]
