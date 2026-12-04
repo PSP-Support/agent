@@ -295,43 +295,81 @@ bot.callbackQuery(/^intlplayers$/, async (ctx) => {
 bot.callbackQuery(/^intlplayer:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
-  const id = ctx.match[1],
-    p = await get(id);
-  if (!p) {
-    await say(ctx, "بازیکن یافت نشد.");
-    return;
-  }
+  const id = ctx.match[1], p = await get(id);
+  if (!p) return edit(ctx, "بازیکن یافت نشد.", K([[{ text: "↩️ فهرست بازیکنان", callback_data: "intlplayers" }]]));
   const c = country(p.country_id);
+  const joined = (await pool.query(
+    "SELECT MIN(created_at) AS joined_at FROM game_country_requests WHERE telegram_id=$1",
+    [id],
+  )).rows[0]?.joined_at || p.last_settlement;
+  const activity = (await pool.query(
+    "SELECT MAX(activity_at) AS last_activity FROM (" +
+      "SELECT created_at AS activity_at FROM game_ledger WHERE telegram_id=$1 " +
+      "UNION ALL SELECT created_at FROM game_diplomacy_log WHERE player_id=$1 " +
+      "UNION ALL SELECT created_at FROM game_trade WHERE seller_id=$1 OR buyer_id=$1 " +
+      "UNION ALL SELECT created_at FROM game_trade_contracts WHERE proposer_id=$1 OR recipient_id=$1 " +
+      "UNION ALL SELECT created_at FROM game_battles WHERE attacker_id=$1 OR defender_id=$1" +
+    ") events",
+    [id],
+  )).rows[0]?.last_activity;
+  let membership = "قابل بررسی نیست";
+  if (gameChannelId) {
+    try {
+      const member = await bot.api.getChatMember(gameChannelId, Number(id));
+      membership = ["creator", "administrator", "member"].includes(member.status) ||
+        (member.status === "restricted" && member.is_member) ? "عضو کانال" : "عضو نیست";
+    } catch { membership = "بررسی ناموفق؛ دسترسی ربات/کانال را بررسی کنید"; }
+  } else membership = "شناسه کانال تنظیم نشده";
+  const date = (value) => value
+    ? new Intl.DateTimeFormat("fa-IR", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Tehran" }).format(new Date(value))
+    : "ثبت نشده";
   await edit(
     ctx,
-    "<b>🔍 گزارش بازرسی</b>\n👤 " +
-      p.display_name +
-      "\n🆔 " +
-      id +
-      "\n🌍 " +
-      (c?.[1] || "بدون کشور") +
-      "\n💰 خزانه: " +
-      money(p.treasury) +
-      "\n👥 جمعیت: " +
-      fmt(p.population) +
-      "\n📦 منابع: غله " +
-      fmt(p.grain) +
-      " | زغال " +
-      fmt(p.coal) +
-      " | آهن " +
-      fmt(p.iron) +
-      " | پارچه " +
-      fmt(p.cloth) +
-      "\n⛔ مسدود: " +
-      (p.bot_blocked ? "بله" : "خیر") +
-      "\n\nعملیات مدیریتی مستقل:",
+    "<b>🔍 پرونده کامل بازیکن</b>\n━━━━━━━━━━━━━━━━━━" +
+      "\n👤 نام: " + (p.display_name || "—") +
+      "\n🆔 شناسه تلگرام: <code>" + id + "</code>" +
+      (p.username ? "\n🔗 نام کاربری: @" + p.username : "") +
+      "\n🌍 کشور: " + (c?.[1] || "بدون کشور") +
+      "\n👑 فرمانروا: " + (p.ruler || "—") +
+      "\n🏛 حکومت: " + (p.government || "—") +
+      "\n📅 تاریخ ورود: " + date(joined) +
+      "\n🕒 آخرین فعالیت ثبت‌شده: " + date(activity) +
+      "\n📢 عضویت کانال رسمی: " + membership +
+      "\n💰 خزانه: " + money(p.treasury) +
+      "\n👥 جمعیت: " + fmt(p.population) +
+      "\n📊 ثبات: " + fmt(p.stability) + "٪ · مشروعیت: " + fmt(p.legitimacy) + "٪" +
+      "\n📦 منابع: غله " + fmt(p.grain) + " · زغال " + fmt(p.coal) +
+      " · آهن " + fmt(p.iron) + " · پارچه " + fmt(p.cloth) + " · نفت " + fmt(p.oil_stock) +
+      "\n⛔ مسدودیت ربات: " + (p.bot_blocked ? "فعال" : "غیرفعال") +
+      "\n━━━━━━━━━━━━━━━━━━\nعملیات مدیریتی:",
     K([
-      [{ text: "💳 ثبت وام با مبلغ دلخواه", callback_data: "loan:admin:new:" + id }],
-      [{ text: "🧾 مدیریت وام‌ها و معافیت", callback_data: "loan:manage:" + id }],
-
-      [{ text: "↩️ فهرست", callback_data: "intlplayers" }],
+      [{ text: "📦 افزودن پول و منابع", callback_data: "intlgrantpick:" + id }, { text: "🚫 سلب کشور", callback_data: "intlremove:" + id }],
+      [{ text: p.bot_blocked ? "🔓 رفع مسدودی" : "⛔ مسدودسازی", callback_data: "intlblock:" + id }, { text: "📈 گزارش فعالیت", callback_data: "intlactivity:" + id }],
+      [{ text: "💳 مدیریت وام‌ها", callback_data: "loan:manage:" + id }],
+      [{ text: "↩️ بازگشت به فهرست", callback_data: "intlplayers" }],
     ]),
   );
+});
+bot.callbackQuery(/^intlactivity:(\d+)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  if (!(await internationalAllowed(ctx))) return;
+  const id = ctx.match[1];
+  const [ledger, diplomacy, trades, battles] = await Promise.all([
+    pool.query("SELECT COUNT(*)::int AS n,MAX(created_at) AS last_at FROM game_ledger WHERE telegram_id=$1", [id]),
+    pool.query("SELECT COUNT(*)::int AS n FROM game_diplomacy_log WHERE player_id=$1", [id]),
+    pool.query("SELECT COUNT(*)::int AS n FROM game_trade WHERE seller_id=$1 OR buyer_id=$1", [id]),
+    pool.query("SELECT COUNT(*)::int AS n FROM game_battles WHERE attacker_id=$1 OR defender_id=$1", [id]),
+  ]);
+  const date = ledger.rows[0]?.last_at
+    ? new Intl.DateTimeFormat("fa-IR", { dateStyle: "full", timeStyle: "short", timeZone: "Asia/Tehran" }).format(new Date(ledger.rows[0].last_at))
+    : "ثبت نشده";
+  await edit(ctx, "<b>📈 گزارش فعالیت بازیکن</b>\n🆔 <code>" + id + "</code>" +
+    "\n📒 رویدادهای دفتر مالی: " + ledger.rows[0].n +
+    "\n🤝 رویدادهای دیپلماسی: " + diplomacy.rows[0].n +
+    "\n📦 معاملات: " + trades.rows[0].n +
+    "\n⚔️ نبردها: " + battles.rows[0].n +
+    "\n🕒 آخرین رویداد مالی: " + date,
+    K([[{ text: "↩️ بازگشت به پرونده بازیکن", callback_data: "intlplayer:" + id }]]));
 });
 bot.callbackQuery(/^intlloans$/, async(ctx)=>{await ctx.answerCallbackQuery();if(!(await internationalAllowed(ctx)))return;const r=await pool.query("SELECT p.telegram_id,p.display_name,COALESCE(SUM(CASE WHEN l.status='active' AND l.forgiven_at IS NULL THEN GREATEST(0,l.amount+ROUND(l.amount*l.interest_pct/100)::BIGINT-l.paid_amount) ELSE 0 END),0) outstanding FROM game_players p LEFT JOIN game_international_loans l ON l.player_id=p.telegram_id WHERE p.approved=TRUE AND p.country_id IS NOT NULL GROUP BY p.telegram_id,p.display_name ORDER BY p.display_name LIMIT 30");const rows=r.rows.map(x=>[{text:x.display_name+" · مانده "+money(x.outstanding),callback_data:"intlplayer:"+x.telegram_id}]);if(!rows.length)rows.push([{text:"بازیکنی ثبت نشده",callback_data:"noop"}]);rows.push([{text:"↩️ سازمان بین‌الملل",callback_data:"intlhome"}]);await edit(ctx,"<b>💳 دفتر وام‌ها</b>\nبازیکن را انتخاب کنید:",K(rows));});
 bot.callbackQuery(/^loan:manage:(\d+)$/,async(ctx)=>{await ctx.answerCallbackQuery();if(!(await internationalAllowed(ctx)))return;const id=ctx.match[1],r=await pool.query("SELECT id,amount,interest_pct,paid_amount,due_at,exempt_until,status FROM game_international_loans WHERE player_id=$1 ORDER BY created_at DESC LIMIT 20",[id]);if(!r.rows.length)return say(ctx,"برای این بازیکن وامی ثبت نشده است.");const rows=[];for(const l of r.rows){const total=Math.round(Number(l.amount)*(1+Number(l.interest_pct)/100)),remaining=Math.max(0,total-Number(l.paid_amount));rows.push([{text:"وام #"+l.id+" · "+money(remaining)+" · "+l.status,callback_data:"noop"}]);if(l.status==="active"){rows.push([{text:"⏳ معافیت ۷ روز",callback_data:"loan:exempt:"+l.id+":7"},{text:"⏳ ۳۰ روز",callback_data:"loan:exempt:"+l.id+":30"},{text:"⏳ ۹۰ روز",callback_data:"loan:exempt:"+l.id+":90"}]);rows.push([{text:"♾️ معافیت کلی / بخشودگی",callback_data:"loan:forgive:"+l.id}]);}}rows.push([{text:"↩️ بازگشت به بازیکن",callback_data:"intlplayer:"+id}]);await edit(ctx,"<b>🧾 مدیریت وام‌ها</b>\nبرای هر وام می‌توانید مهلت موقت بدهید یا کل بدهی را ببخشید.",K(rows));});
