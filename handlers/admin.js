@@ -172,21 +172,7 @@ bot.callbackQuery(/^intlrequest:(\d+)$/, async (ctx) => {
 bot.callbackQuery(/^intlhome$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
-  await edit(
-    ctx,
-    "<b>🌐 سازمان بین‌الملل</b>",
-    K([
-      [{ text: "🪪 درخواست‌ها", callback_data: "intlrequests" }],
-      [{ text: "🔍 بازرسی", callback_data: "intlplayers" }],
-      [{ text: "💳 وام", callback_data: "intlloans" }],
-      [{ text: "📦 منابع", callback_data: "intlresources" }],
-      [{ text: "🚫 سلب کشور", callback_data: "intlrevoke:list" }],
-      [{ text: "⛔ مسدودسازی ربات", callback_data: "intlblock" }],
-      [{ text: "🏆 مدیریت فصل‌ها و افتخارات", callback_data: "season:home" }],
-      [{ text: "📢 مدیریت کانال‌ها و گروه‌ها", callback_data: "intlchats" }],
-      [{ text: "💾 پشتیبان‌گیری و خروجی‌ها", callback_data: "backup:menu" }],
-    ]),
-  );
+  await showAdminPanel(ctx);
 });
 bot.callbackQuery(/^intlchats$/, async (ctx) => {
   await ctx.answerCallbackQuery();
