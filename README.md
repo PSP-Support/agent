@@ -8,9 +8,15 @@ Required environment variables:
 - `BOT_TOKEN`: Telegram bot token from BotFather
 - `DATABASE_URL`: Railway PostgreSQL connection string
 - `OWNER_TELEGRAM_ID`: numeric Telegram ID of the international organization/admin
+- `TELEGRAM_GATEWAY_TOKEN`: official Telegram Gateway API token for web-admin verification codes
+- `WEB_ADMIN_SESSION_SECRET`: strong random secret (at least 32 characters) for admin sessions and encryption of the stored phone number
 - `PORT`: optional; Railway provides this automatically
 
 The service starts with `npm start` and exposes a simple HTTP health response while the Telegram bot runs in long polling mode. Run only one polling instance per bot token.
+
+## Web administration login
+
+The web administration panel authenticates the chief administrator with the Telegram Login Widget and then sends a six-digit code through the official Telegram Gateway `Verification Codes` chat. On first login, the administrator must enter their own Telegram-linked phone number in E.164 format and explicitly consent to its use for verification. The number is encrypted in PostgreSQL. Codes expire after three minutes; three failed code attempts trigger a 15-minute lock. Set `TELEGRAM_GATEWAY_TOKEN` and `WEB_ADMIN_SESSION_SECRET` in the hosting environment before enabling this login flow. Gateway delivery is subject to Telegram's account balance and pricing; testing to the Gateway account owner's own phone number is free.
 
 ## Gameplay
 
