@@ -359,40 +359,60 @@ const nationReply = () =>
     .row()
     .text("🏠 منوی اصلی")
     .resized();
-const K = (rows) => new InlineKeyboard(rows),
-  main = () =>
-    K([
-      [{ text: "🏛️ ورود به دیوان سلطنتی", callback_data: "m:n" }],
-      [{ text: "📚 راهنمای فرمانروا", callback_data: "help" }],
-      [{ text: "📜 تسویه‌ی نوبت", callback_data: "turn" }],
-    ]);
+const K = (rows) => new InlineKeyboard(rows);
+const playerK = (rows) => {
+  const actions = [];
+  const backs = [];
+  for (const row of rows) {
+    const current = [];
+    for (const button of row) {
+      if (
+        button &&
+        typeof button.text === "string" &&
+        (button.text.includes("بازگشت") || button.text.includes("↩️"))
+      ) {
+        backs.push({ ...button, text: "🔙 بازگشت" });
+      } else {
+        current.push(button);
+      }
+    }
+    if (current.length) actions.push(current);
+  }
+  return new InlineKeyboard([...actions, ...backs]);
+};
+const main = () =>
+  playerK([
+    [{ text: "🏰 ورود به دربار", callback_data: "m:n" }],
+    [{ text: "📚 راهنمای فرمانروا", callback_data: "help" }],
+    [{ text: "⏳ پایان نوبت", callback_data: "turn" }],
+  ]);
 const nation = () =>
-  K([
+  playerK([
     [
-      { text: "📊 گزارش ملی", callback_data: "n:status" },
+      { text: "📜 گزارش قلمرو", callback_data: "n:status" },
       { text: "💰 خزانه", callback_data: "n:money" },
     ],
     [
-      { text: "🧾 مالیات", callback_data: "n:tax" },
-      { text: "🏭 صنعت", callback_data: "n:industry" },
-      { text: "👥 جامعه", callback_data: "n:people" },
+      { text: "🧾 خراج", callback_data: "n:tax" },
+      { text: "🏭 صنعت و کارگاه‌ها", callback_data: "n:industry" },
+      { text: "👥 مردم", callback_data: "n:people" },
     ],
     [
-      { text: "🛡️ نیروهای مسلح", callback_data: "n:army" },
-      { text: "🤝 دیپلماسی", callback_data: "n:diplomacy" },
-      { text: "🛒 تجارت", callback_data: "n:stocks" },
+      { text: "⚔️ سپاه", callback_data: "n:army" },
+      { text: "🕊️ دیپلماسی", callback_data: "n:diplomacy" },
+      { text: "🛒 بازار", callback_data: "n:stocks" },
     ],
     [
-      { text: "🌐 مکاتبات", callback_data: "intlletters" },
-      { text: "🎯 راهبرد", callback_data: "n:strategy" },
-      { text: "🏛️ سیاست داخلی", callback_data: "n:internal" },
+      { text: "✉️ مکاتبات", callback_data: "intlletters" },
+      { text: "🧭 راهبرد", callback_data: "n:strategy" },
+      { text: "🏛️ سیاست دربار", callback_data: "n:internal" },
     ],
     [{ text: "⚙️ تنظیمات", callback_data: "n:settings" }],
     [{ text: "🔙 بازگشت", callback_data: "m:main" }],
   ]);
-const back = () => K([[{ text: "🔙 بازگشت", callback_data: "m:n" }]]);
+const back = () => playerK([[{ text: "🔙 بازگشت", callback_data: "m:n" }]]);
 const strategicMenu = () =>
-  K([
+  playerK([
     [
       { text: "🎖️ رزمایش", callback_data: "str:exercise" },
       { text: "🕵️ اطلاعات", callback_data: "str:intel" },
@@ -6771,7 +6791,7 @@ registerDiplomacyHandlers({
   ready,
   say,
   edit,
-  K,
+  K: playerK,,
   get,
   country,
   diplomacyResourceCosts,
@@ -6787,7 +6807,7 @@ registerMilitaryHandlers({
   ready,
   say,
   edit,
-  K,
+  K: playerK,,
   nation,
   money,
   getCountryWeapons,
@@ -6804,7 +6824,7 @@ registerMarketHandlers({
   pool,
   ready,
   say,
-  K,
+  K: playerK,,
   nation,
   resourceNames,
   resourceLabel,
