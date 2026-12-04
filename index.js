@@ -5911,7 +5911,7 @@ if (!isTest) {
       }
       let delivered = 0, failed = 0;
       const noticeText =
-        "🔄 نسخه جدید شاه شاهان فعال شد.\\n\\nبرای دریافت منوها و تغییرات جدید، لطفاً دستور /start را ارسال کنید.";
+        "🔄 نسخه جدید شاه شاهان فعال شد.\n\nبرای دریافت منوها و تغییرات جدید، لطفاً دستور /start را ارسال کنید.";
       for (const recipient of recipients) {
         try {
           await bot.api.sendMessage(recipient.telegram_id, noticeText);
