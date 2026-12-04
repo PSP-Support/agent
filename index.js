@@ -390,8 +390,7 @@ const nation = () =>
     [{ text: "⚙️ تنظیمات", callback_data: "n:settings" }],
     [{ text: "🔙 بازگشت", callback_data: "m:main" }],
   ]);
-const back = () =>
-  K([[{ text: "🔙 بازگشت", callback_data: "m:n" }]]);
+const back = () => K([[{ text: "🔙 بازگشت", callback_data: "m:n" }]]);
 const strategicMenu = () =>
   K([
     [
