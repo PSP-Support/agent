@@ -88,9 +88,8 @@ const decryptGatewayPhone = (record, secret) => {
   ]).toString("utf8");
 };
 async function ensureGatewayAuthSchema(pool) {
-  await pool.query(
-    "CREATE TABLE IF NOT EXISTS game_web_admin_gateway_auth (telegram_id BIGINT PRIMARY KEY, phone_ciphertext TEXT, phone_iv TEXT, phone_tag TEXT, pending_phone_ciphertext TEXT, pending_phone_iv TEXT, pending_phone_tag TEXT, gateway_request_id TEXT, gateway_expires_at TIMESTAMPTZ, gateway_failures INTEGER NOT NULL DEFAULT 0, gateway_locked_until TIMESTAMPTZ, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())",
-  );
+  await pool.query("CREATE TABLE IF NOT EXISTS game_web_admin_gateway_auth (telegram_id BIGINT PRIMARY KEY, phone_ciphertext TEXT, phone_iv TEXT, phone_tag TEXT, pending_phone_ciphertext TEXT, pending_phone_iv TEXT, pending_phone_tag TEXT, gateway_request_id TEXT, gateway_expires_at TIMESTAMPTZ, gateway_failures INTEGER NOT NULL DEFAULT 0, gateway_locked_until TIMESTAMPTZ, gateway_last_sent_at TIMESTAMPTZ, updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW())");
+  await pool.query("ALTER TABLE game_web_admin_gateway_auth ADD COLUMN IF NOT EXISTS gateway_last_sent_at TIMESTAMPTZ");
 }
 async function gatewayCall(method, payload) {
   const token = String(process.env.TELEGRAM_GATEWAY_TOKEN || "").trim();
@@ -114,25 +113,15 @@ async function gatewayCall(method, payload) {
   }
   return result.result || {};
 }
-async function issueGatewayCode(pool, id, phone, pendingPhone = false, secret) {
-  const result = await gatewayCall("sendVerificationMessage", {
-    phone_number: phone,
-    code_length: 6,
-    ttl: 180,
-    payload: "shah-admin:" + String(id),
-  });
-  if (!result.request_id) throw new Error("تلگرام شناسه درخواست کد را برنگرداند.");
-  const encrypted = pendingPhone ? encryptGatewayPhone(phone, secret) : null;
+async function issueGatewayCode(pool,id,phone,pendingPhone=false,secret) {
+  const recent=(await pool.query("SELECT gateway_last_sent_at FROM game_web_admin_gateway_auth WHERE telegram_id=$1",[id])).rows[0];
+  if(recent?.gateway_last_sent_at && Date.now()-new Date(recent.gateway_last_sent_at).getTime()<30000) throw new Error("برای جلوگیری از ارسال تکراری، ۳۰ ثانیه صبر کن و دوباره تلاش کن.");
+  const result=await gatewayCall("sendVerificationMessage",{phone_number:phone,code_length:6,ttl:180,payload:"shah-admin:"+String(id)});
+  if(!result.request_id) throw new Error("تلگرام شناسه درخواست کد را برنگرداند.");
+  const encrypted=pendingPhone?encryptGatewayPhone(phone,secret):null;
   await pool.query(
-    "INSERT INTO game_web_admin_gateway_auth (telegram_id,pending_phone_ciphertext,pending_phone_iv,pending_phone_tag,gateway_request_id,gateway_expires_at,gateway_failures,gateway_locked_until,updated_at) VALUES ($1,$2,$3,$4,$5,NOW()+INTERVAL '3 minutes',0,NULL,NOW()) ON CONFLICT (telegram_id) DO UPDATE SET pending_phone_ciphertext=CASE WHEN $6 THEN EXCLUDED.pending_phone_ciphertext ELSE game_web_admin_gateway_auth.pending_phone_ciphertext END,pending_phone_iv=CASE WHEN $6 THEN EXCLUDED.pending_phone_iv ELSE game_web_admin_gateway_auth.pending_phone_iv END,pending_phone_tag=CASE WHEN $6 THEN EXCLUDED.pending_phone_tag ELSE game_web_admin_gateway_auth.pending_phone_tag END,gateway_request_id=EXCLUDED.gateway_request_id,gateway_expires_at=EXCLUDED.gateway_expires_at,gateway_failures=0,gateway_locked_until=NULL,updated_at=NOW()",
-    [
-      id,
-      encrypted?.ciphertext || null,
-      encrypted?.iv || null,
-      encrypted?.tag || null,
-      result.request_id,
-      Boolean(pendingPhone),
-    ],
+    "INSERT INTO game_web_admin_gateway_auth (telegram_id,pending_phone_ciphertext,pending_phone_iv,pending_phone_tag,gateway_request_id,gateway_expires_at,gateway_failures,gateway_locked_until,gateway_last_sent_at,updated_at) VALUES ($1,$2,$3,$4,$5,NOW()+INTERVAL '3 minutes',0,NULL,NOW(),NOW()) ON CONFLICT (telegram_id) DO UPDATE SET pending_phone_ciphertext=CASE WHEN $6 THEN EXCLUDED.pending_phone_ciphertext ELSE game_web_admin_gateway_auth.pending_phone_ciphertext END,pending_phone_iv=CASE WHEN $6 THEN EXCLUDED.pending_phone_iv ELSE game_web_admin_gateway_auth.pending_phone_iv END,pending_phone_tag=CASE WHEN $6 THEN EXCLUDED.pending_phone_tag ELSE game_web_admin_gateway_auth.pending_phone_tag END,gateway_request_id=EXCLUDED.gateway_request_id,gateway_expires_at=EXCLUDED.gateway_expires_at,gateway_failures=0,gateway_locked_until=NULL,gateway_last_sent_at=NOW(),updated_at=NOW()",
+    [id,encrypted?.ciphertext||null,encrypted?.iv||null,encrypted?.tag||null,result.request_id,Boolean(pendingPhone)]
   );
 }
 
