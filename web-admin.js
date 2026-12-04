@@ -61,7 +61,6 @@ const page = (
 <section id="players" class="view hidden"><div class="panel"><h2>فهرست بازیکنان</h2><div class="toolbar"><input id="playerSearch" placeholder="جست‌وجو با نام، شناسه یا کشور"><button class="pill" id="searchPlayers">جست‌وجو</button></div><div class="tablewrap"><table><thead><tr><th>بازیکن</th><th>شناسه تلگرام</th><th>کشور</th><th>خزانه</th><th>وضعیت</th><th>ثبات</th></tr></thead><tbody id="playersRows"></tbody></table></div></div></section>
 <section id="requests" class="view hidden"><div class="panel"><h2>درخواست‌های کشور</h2><div class="tablewrap"><table><thead><tr><th>بازیکن</th><th>شناسه تلگرام</th><th>کشور درخواستی</th><th>زمان درخواست</th><th>وضعیت</th></tr></thead><tbody id="requestsRows"></tbody></table></div></div></section>
 <section id="audit" class="view hidden"><div class="panel"><h2>دفتر ثبت عملیات مدیریتی</h2><div class="tablewrap"><table><thead><tr><th>عملیات</th><th>مدیر</th><th>هدف</th><th>نتیجه</th><th>زمان</th><th>جزئیات</th></tr></thead><tbody id="auditRows"></tbody></table></div></div></section><div id="error" class="notice"></div></main></div>
-<script async src="https://telegram.org/js/telegram-widget.js?22" data-telegram-login="${username}" data-size="large" data-userpic="false" data-request-access="write" data-onauth="onTelegramAuth(user)"></script>
 <script>
 const $=id=>document.getElementById(id),fmt=n=>Number(n||0).toLocaleString('fa-IR'),date=v=>v?new Date(v).toLocaleString('fa-IR'):'—',esc=v=>String(v??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function api(path,opts={}){const r=await fetch('/api/admin'+path,{credentials:'same-origin',...opts,headers:{'content-type':'application/json',...(opts.headers||{})}});const d=await r.json();if(!r.ok)throw Error(d.error||'خطای ارتباط با سرور');return d}
@@ -89,7 +88,11 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
   if (pathname === "/admin" || pathname === "/admin/") {
     try {
       const me = await bot.api.getMe(),
-        username = process.env.BOT_USERNAME || me.username;
+        username = String(process.env.BOT_USERNAME || me.username || "").replace(/^@/, "").trim();
+      if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) {
+        json(res, 503, { error: "نام کاربری ربات برای ورود تلگرام تنظیم نشده است." });
+        return true;
+      }
       res.writeHead(200, {
         "content-type": "text/html; charset=utf-8",
         "cache-control": "no-store",
