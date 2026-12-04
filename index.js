@@ -1377,9 +1377,10 @@ bot.callbackQuery(/^weaponmarketbuy:(\d+)$/, async (ctx) => {
       return;
     }
     const buyer = (
-      await client.query("SELECT treasury,country_id FROM game_players WHERE telegram_id=$1 FOR UPDATE", [
-        ctx.from.id,
-      ])
+      await client.query(
+        "SELECT treasury,country_id FROM game_players WHERE telegram_id=$1 FOR UPDATE",
+        [ctx.from.id],
+      )
     ).rows[0];
     if (!buyer || Number(buyer.treasury) < Number(offer.unit_price)) {
       await client.query("ROLLBACK");
@@ -4493,12 +4494,22 @@ bot.callbackQuery(/^tc:accept:(\d+)$/, async (ctx) => {
     await publishNewsEvent(bot, pool, {
       heading: "📦 انتقال بین‌المللی بر اساس قرارداد",
       body:
-        "<b>کشور طرف اول:</b> " + escapeNewsHtml(country(proposerPlayer?.country_id)?.[1] || "کشور فرستنده") +
-        "\\n<b>کشور طرف دوم:</b> " + escapeNewsHtml(country(buyer.country_id)?.[1] || "کشور گیرنده") +
-        "\\n<b>مبادله اول:</b> " + escapeNewsHtml(resourceLabel(x.offer_resource)) + " × " + escapeNewsHtml(formatTradeQuantity(x.offer_resource, x.offer_quantity)) +
-        "\\n<b>مبادله دوم:</b> " + escapeNewsHtml(resourceLabel(x.want_resource)) + " × " + escapeNewsHtml(formatTradeQuantity(x.want_resource, x.want_quantity)) +
-        "\\n<b>مسیر ترانزیت:</b> " + ({ sea: "دریایی", land: "زمینی", air: "هوایی" }[x.transport] || "ثبت‌شده") +
-        "\\n<b>هزینه ترانزیت:</b> " + escapeNewsHtml(money(x.transit_cost)) +
+        "<b>کشور طرف اول:</b> " +
+        escapeNewsHtml(country(proposerPlayer?.country_id)?.[1] || "کشور فرستنده") +
+        "\\n<b>کشور طرف دوم:</b> " +
+        escapeNewsHtml(country(buyer.country_id)?.[1] || "کشور گیرنده") +
+        "\\n<b>مبادله اول:</b> " +
+        escapeNewsHtml(resourceLabel(x.offer_resource)) +
+        " × " +
+        escapeNewsHtml(formatTradeQuantity(x.offer_resource, x.offer_quantity)) +
+        "\\n<b>مبادله دوم:</b> " +
+        escapeNewsHtml(resourceLabel(x.want_resource)) +
+        " × " +
+        escapeNewsHtml(formatTradeQuantity(x.want_resource, x.want_quantity)) +
+        "\\n<b>مسیر ترانزیت:</b> " +
+        ({ sea: "دریایی", land: "زمینی", air: "هوایی" }[x.transport] || "ثبت‌شده") +
+        "\\n<b>هزینه ترانزیت:</b> " +
+        escapeNewsHtml(money(x.transit_cost)) +
         "\\n<b>وضعیت:</b> ✅ قرارداد اجرا و انتقال نهایی شد",
     });
     await say(
@@ -4615,13 +4626,19 @@ bot.callbackQuery(/^dipmsg:list$/, async (ctx) => {
     "SELECT telegram_id,country_id,display_name FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL AND telegram_id<>$1 ORDER BY display_name LIMIT 50",
     [ctx.from.id],
   );
-  const rows = r.rows.map((x) => [{
-    text: "🌐 " + (country(x.country_id)?.[1] || x.display_name),
-    callback_data: "dipmsg:to:" + x.telegram_id,
-  }]);
+  const rows = r.rows.map((x) => [
+    {
+      text: "🌐 " + (country(x.country_id)?.[1] || x.display_name),
+      callback_data: "dipmsg:to:" + x.telegram_id,
+    },
+  ]);
   if (!rows.length) rows.push([{ text: "کشور دیگری فعال نیست", callback_data: "noop" }]);
   rows.push([{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]);
-  await edit(ctx, "<b>✉️ مکاتبه محرمانه دیپلماتیک</b>\n\nکشور گیرنده را انتخاب کنید. این پیام فقط برای همان کشور ارسال می‌شود و در کانال خبری منتشر نخواهد شد.", K(rows));
+  await edit(
+    ctx,
+    "<b>✉️ مکاتبه محرمانه دیپلماتیک</b>\n\nکشور گیرنده را انتخاب کنید. این پیام فقط برای همان کشور ارسال می‌شود و در کانال خبری منتشر نخواهد شد.",
+    K(rows),
+  );
 });
 bot.callbackQuery(/^dipmsg:to:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
@@ -4639,7 +4656,8 @@ bot.callbackQuery(/^dipmsg:to:(\d+)$/, async (ctx) => {
     senderCountry: country(p.country_id)?.[1] || p.display_name,
   });
   await ctx.reply(
-    "✉️ متن پیام محرمانه خطاب به " + (country(target.country_id)?.[1] || target.display_name) +
+    "✉️ متن پیام محرمانه خطاب به " +
+      (country(target.country_id)?.[1] || target.display_name) +
       " را ارسال کنید. این مکاتبه فقط به همان کشور می‌رسد.",
     { reply_markup: { force_reply: true, selective: true } },
   );
@@ -4647,7 +4665,11 @@ bot.callbackQuery(/^dipmsg:to:(\d+)$/, async (ctx) => {
 bot.callbackQuery(/^letter:cancel$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   pendingLetters.delete(ctx.from.id);
-  await say(ctx, "ارسال نامه لغو شد.", K([[{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]]));
+  await say(
+    ctx,
+    "ارسال نامه لغو شد.",
+    K([[{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]]),
+  );
 });
 bot.callbackQuery(/^letter:confirm$/, async (ctx) => {
   await ctx.answerCallbackQuery();
@@ -4659,13 +4681,26 @@ bot.callbackQuery(/^letter:confirm$/, async (ctx) => {
       heading: "📜 نامه سرگشاده به سازمان بین‌الملل",
       body:
         "<b>خطاب:</b> سازمان بین‌الملل و همه کشورهای جهان" +
-        "\\n<b>کشور فرستنده:</b> " + escapeNewsHtml(state.countryName) +
-        "\\n\\n<blockquote>" + escapeNewsHtml(state.text) + "</blockquote>" +
-        "\\n<b>شناسه بازیکن:</b> <code>" + escapeNewsHtml(ctx.from.id) + "</code>",
+        "\\n<b>کشور فرستنده:</b> " +
+        escapeNewsHtml(state.countryName) +
+        "\\n\\n<blockquote>" +
+        escapeNewsHtml(state.text) +
+        "</blockquote>" +
+        "\\n<b>شناسه بازیکن:</b> <code>" +
+        escapeNewsHtml(ctx.from.id) +
+        "</code>",
     });
-    if (!sent) return say(ctx, "انتشار انجام نشد. کانال خبری را در پنل بررسی کنید و مطمئن شوید ربات در آن دسترسی ارسال پیام دارد.");
+    if (!sent)
+      return say(
+        ctx,
+        "انتشار انجام نشد. کانال خبری را در پنل بررسی کنید و مطمئن شوید ربات در آن دسترسی ارسال پیام دارد.",
+      );
     pendingLetters.delete(ctx.from.id);
-    return say(ctx, "✅ نامه سرگشاده با موفقیت در کانال خبری شاه شاهان منتشر شد.", K([[{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]]));
+    return say(
+      ctx,
+      "✅ نامه سرگشاده با موفقیت در کانال خبری شاه شاهان منتشر شد.",
+      K([[{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]]),
+    );
   }
   if (state.kind === "private") {
     const target = await get(state.targetId);
@@ -4677,16 +4712,26 @@ bot.callbackQuery(/^letter:confirm$/, async (ctx) => {
       await bot.api.sendMessage(
         state.targetId,
         "<b>♛ شاه شاهان | مکاتبه محرمانه دیپلماتیک</b>\\n━━━━━━━━━━━━━━━━━━" +
-          "\\n<b>از کشور:</b> " + escapeNewsHtml(state.senderCountry) +
-          "\\n\\n<blockquote>" + escapeNewsHtml(state.text) + "</blockquote>" +
+          "\\n<b>از کشور:</b> " +
+          escapeNewsHtml(state.senderCountry) +
+          "\\n\\n<blockquote>" +
+          escapeNewsHtml(state.text) +
+          "</blockquote>" +
           "\\n━━━━━━━━━━━━━━━━━━",
         { parse_mode: "HTML" },
       );
       pendingLetters.delete(ctx.from.id);
-      return say(ctx, "✅ پیام محرمانه فقط برای " + state.targetCountry + " ارسال شد.", K([[{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]]));
+      return say(
+        ctx,
+        "✅ پیام محرمانه فقط برای " + state.targetCountry + " ارسال شد.",
+        K([[{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]]),
+      );
     } catch (error) {
       console.warn("Private diplomatic message failed:", error?.message || error);
-      return say(ctx, "ارسال پیام به کشور مقصد ناموفق بود. ممکن است ربات هنوز نتواند به آن بازیکن پیام خصوصی بدهد.");
+      return say(
+        ctx,
+        "ارسال پیام به کشور مقصد ناموفق بود. ممکن است ربات هنوز نتواند به آن بازیکن پیام خصوصی بدهد.",
+      );
     }
   }
 });
@@ -4988,12 +5033,13 @@ bot.callbackQuery(/^battleattack:(\d+):([a-z0-9_]+)$/, async (ctx) => {
       "INSERT INTO game_battles(attacker_id,defender_id,attacker_weapon,damaged_weapon,result) VALUES($1,$2,$3,$4,$5)",
       [ctx.from.id, target, key, damagedKey, enemy ? "equipment_damaged" : "stability_and_army"],
     );
-    const wasAtWar = (
-      await client.query(
-        "SELECT relation FROM game_relations WHERE player_id=$1 AND other_id=$2",
-        [ctx.from.id, target],
-      )
-    ).rows[0]?.relation === "war";
+    const wasAtWar =
+      (
+        await client.query(
+          "SELECT relation FROM game_relations WHERE player_id=$1 AND other_id=$2",
+          [ctx.from.id, target],
+        )
+      ).rows[0]?.relation === "war";
     await client.query(
       "INSERT INTO game_relations(player_id,other_id,relation,trust) VALUES($1,$2,'war',0) ON CONFLICT(player_id,other_id) DO UPDATE SET relation='war',trust=GREATEST(0,game_relations.trust-25)",
       [ctx.from.id, target],
@@ -5006,10 +5052,14 @@ bot.callbackQuery(/^battleattack:(\d+):([a-z0-9_]+)$/, async (ctx) => {
     await publishNewsEvent(bot, pool, {
       heading: wasAtWar ? "⚔️ گزارش عملیات نظامی" : "🚨 اعلام آغاز جنگ",
       body:
-        "<b>کشور مهاجم:</b> " + escapeNewsHtml(country((await get(ctx.from.id))?.country_id)?.[1] || "کشور مهاجم") +
-        "\\n<b>کشور هدف:</b> " + escapeNewsHtml(country(defender.country_id)?.[1] || "کشور هدف") +
-        "\\n<b>نیروی به‌کاررفته:</b> " + escapeNewsHtml(weaponLabel(weapon)) +
-        "\\n<b>نتیجه اولیه:</b> " + (enemy ? "آسیب به یک واحد از تجهیزات کشور هدف" : "آسیب به ثبات و ارتش کشور هدف") +
+        "<b>کشور مهاجم:</b> " +
+        escapeNewsHtml(country((await get(ctx.from.id))?.country_id)?.[1] || "کشور مهاجم") +
+        "\\n<b>کشور هدف:</b> " +
+        escapeNewsHtml(country(defender.country_id)?.[1] || "کشور هدف") +
+        "\\n<b>نیروی به‌کاررفته:</b> " +
+        escapeNewsHtml(weaponLabel(weapon)) +
+        "\\n<b>نتیجه اولیه:</b> " +
+        (enemy ? "آسیب به یک واحد از تجهیزات کشور هدف" : "آسیب به ثبات و ارتش کشور هدف") +
         "\\n<b>وضعیت:</b> ثبت موفق در میدان نبرد",
     });
     const w = Object.values(countryWeapons)
