@@ -98,6 +98,31 @@ const backupOptions = {
 if (!backupOptions.passphrase && !isTest)
   console.warn("BACKUP_PASSPHRASE is empty; backup files will not be encrypted.");
 bot.use(createCallbackGuard());
+// Enforce admin roles centrally so legacy callback buttons cannot bypass the permission matrix.
+bot.use(async (ctx, next) => {
+  const data = String(ctx.callbackQuery?.data || "");
+  if (!data) return next();
+  const isOwner = String(ctx.from?.id) === String(ownerTelegramId);
+  if (isOwner) return next();
+  const adminAction = /^(adminpanel:|intl|approve_country:|reject_country:|season:|backup:)/.test(data);
+  if (!adminAction) return next();
+  const roleResult = await pool.query(
+    "SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",
+    [ctx.from.id],
+  );
+  const role = roleResult.rows[0]?.role || null;
+  let permission = "chief";
+  if (/^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlblock$|intlchats$)/.test(data)) permission = "read";
+  if (/^(approve_country:|reject_country:|intlremove:country:|intlblock:\\d+$|intlblockplayer:\\d+$|intlgrant|intlchat:|intlnews:)/.test(data)) permission = "execute";
+  if (/^adminpanel:roles/.test(data) || /^season:/.test(data) || /^backup:/.test(data) || /^intlloans/.test(data)) permission = "chief";
+  const allowed = role === "executive" && ["read", "execute"].includes(permission) ||
+    role === "observer" && permission === "read";
+  if (!allowed) {
+    if (ctx.callbackQuery) await ctx.answerCallbackQuery({ text: "سطح دسترسی شما برای این عملیات کافی نیست.", show_alert: true });
+    return;
+  }
+  return next();
+});
 registerBackupFeatures(bot, backupOptions);
 bot.use(async (ctx, next) => {
   if (!ctx.from || String(ctx.from.id) === ownerTelegramId) return next();
