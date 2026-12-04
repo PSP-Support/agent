@@ -10,6 +10,23 @@ export const escapeNewsHtml = (value) =>
       })[ch],
   );
 
+export function formatImperialNews({ heading, body }) {
+  return (
+    "<b>♛ شاه شاهان ♛</b>\n" +
+    "<i>GAZETTE IMPÉRIALE · 1914</i>\n" +
+    "━━━━━━━━━━━━━━━━━━\n\n" +
+    "<b>📜 " +
+    escapeNewsHtml(heading) +
+    "</b>\n" +
+    "━━━━━━━━━━━━━━━━━━\n\n" +
+    body +
+    "\n\n━━━━━━━━━━━━━━━━━━\n" +
+    "<b>🏛️ دیوان سلطنتی شاه شاهان</b>\n" +
+    "<i>🌐 سازمان بین‌الملل · بخش اخبار رسمی</i>\n" +
+    "<i>KING OF KINGS · OFFICIAL IMPERIAL NEWS</i>"
+  );
+}
+
 export async function publishNewsEvent(bot, pool, { heading, body }) {
   let target;
   try {
@@ -26,15 +43,7 @@ export async function publishNewsEvent(bot, pool, { heading, body }) {
     console.warn("News event not published: no active news channel is configured.");
     return false;
   }
-  const message =
-    "<b>♛ شاه شاهان</b>\n" +
-    "━━━━━━━━━━━━━━━━━━\n" +
-    "<b>" +
-    escapeNewsHtml(heading) +
-    "</b>\n\n" +
-    body +
-    "\n\n━━━━━━━━━━━━━━━━━━\n" +
-    "<i>دیوان عالی سازمان بین‌الملل · سال ۱۹۱۴</i>";
+  const message = formatImperialNews({ heading, body });
   try {
     await bot.api.sendMessage(target.chat_id, message, {
       parse_mode: "HTML",
