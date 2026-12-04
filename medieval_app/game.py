@@ -43,7 +43,7 @@ def register(bot, owner_id):
     def admin_menu(chat_id, message_id=None, page="home"):
         if page=="home":
             kb=types.InlineKeyboardMarkup(row_width=2)
-            items=[("📊 داشبورد و آمار","overview"),("👥 مدیریت بازیکنان","players"),("🏰 قلمروها","realms"),("⚔️ نبردها","battles"),("🤝 دیپلماسی","diplomacy"),("💱 بازار و تجارت","market"),("🌍 رویدادهای جهانی","events"),("⚙️ تنظیمات بازی","settings"),("📑 گزارش‌ها","reports"),("🔐 امنیت سامانه","security")]
+            items=[("📊 داشبورد و آمار","overview"),("📨 درخواست‌های فرمانروایی","applications"),("👥 مدیریت بازیکنان","players"),("🏰 قلمروها","realms"),("⚔️ نبردها","battles"),("🤝 دیپلماسی","diplomacy"),("💱 بازار و تجارت","market"),("🌍 رویدادهای جهانی","events"),("⚙️ تنظیمات بازی","settings"),("📑 گزارش‌ها","reports"),("🔐 امنیت سامانه","security")]
             for label,key in items: kb.add(types.InlineKeyboardButton(label,callback_data="admin:"+key))
             text="♛ <b>فرماندهی کل پادشاهی‌ها</b>\nپنل اختصاصی مالک بازی"
         else:
@@ -54,6 +54,11 @@ def register(bot, owner_id):
                 if page in ("overview","reports"):
                     s=c.execute("SELECT (SELECT count(*) FROM kok_players) players,(SELECT count(*) FROM kok_offers WHERE status='open') offers,(SELECT count(*) FROM kok_battles) battles,(SELECT count(*) FROM kok_relations WHERE status='pending') diplomacy").fetchone()
                     text=("📊 <b>داشبورد مدیریتی</b>\n" if page=="overview" else "📑 <b>گزارش وضعیت بازی</b>\n")+f"👥 بازیکنان: {s['players']}\n🏪 پیشنهادهای فعال: {s['offers']}\n⚔️ نبردهای ثبت‌شده: {s['battles']}\n🤝 درخواست‌های دیپلماتیک: {s['diplomacy']}"
+                elif page=="applications":
+                    rows=c.execute("SELECT id,telegram_id,display_name,realm_name,created_at FROM kok_applications WHERE status='pending' ORDER BY created_at LIMIT 30").fetchall()
+                    text="📨 <b>درخواست‌های در انتظار بررسی</b>\\n"+("\\n".join("#"+str(x["id"])+" | "+html.escape(x["realm_name"])+" | "+html.escape(x["display_name"])+" | <code>"+str(x["telegram_id"])+"</code>" for x in rows) if rows else "درخواست بازی جدیدی وجود ندارد.")
+                    for x in rows:
+                        kb.add(types.InlineKeyboardButton("بررسی درخواست #"+str(x["id"]),callback_data="admin:application:view:"+str(x["id"])))
                 elif page in ("players","realms"):
                     rows=c.execute("SELECT telegram_id,username,display_name,realm,created_at FROM kok_players ORDER BY id DESC LIMIT 25").fetchall()
                     text=("👥 <b>آخرین بازیکنان</b>\n" if page=="players" else "🏰 <b>قلمروهای ثبت‌شده</b>\n")
@@ -100,13 +105,13 @@ def register(bot, owner_id):
         if m.from_user.id!=owner_id: return
         admin_menu(m.chat.id)
 
-    @bot.callback_query_handler(func=lambda q: q.data.startswith("admin:"))
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("admin:") and not q.data.startswith("admin:application:"))
     def admin_callback(q):
         if q.from_user.id!=owner_id:
             bot.answer_callback_query(q.id,"دسترسی فقط برای مالک بازی مجاز است.",show_alert=True)
             return
         page=q.data.split(":",1)[1]
-        allowed={"home","overview","players","realms","battles","diplomacy","market","events","settings","reports","security"}
+        allowed={"home","overview","applications","players","realms","battles","diplomacy","market","events","settings","reports","security"}
         valid_player_page = page.startswith("player:") and page.split(":",1)[1].isdigit()
         if page not in allowed and not valid_player_page:
             bot.answer_callback_query(q.id,"بخش نامعتبر است.",show_alert=True)
@@ -226,6 +231,21 @@ def register(bot, owner_id):
         kb.add(types.InlineKeyboardButton("🔙 بازگشت به قاره‌ها",callback_data="sel:back"))
         bot.send_message(m.chat.id,"🔎 <b>نتایج جستجو</b>\n"+("\n".join(x["name"] for x in matches) if matches else "قلمرویی پیدا نشد."),reply_markup=kb,parse_mode="HTML")
 
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("admin:application:view:"))
+    def application_view(q):
+        if q.from_user.id!=owner_id:
+            bot.answer_callback_query(q.id,"فقط مالک مجاز است.",show_alert=True); return
+        app_id=int(q.data.rsplit(":",1)[1])
+        with connect() as c:
+            row=c.execute("SELECT * FROM kok_applications WHERE id=%s AND status='pending'",(app_id,)).fetchone()
+        if not row:
+            bot.answer_callback_query(q.id,"درخواست پیدا نشد.",show_alert=True); return
+        kb=types.InlineKeyboardMarkup()
+        kb.row(types.InlineKeyboardButton("✅ تأیید",callback_data="admin:application:approve:"+str(row["telegram_id"])),types.InlineKeyboardButton("❌ رد",callback_data="admin:application:reject:"+str(row["telegram_id"])))
+        kb.add(types.InlineKeyboardButton("🔙 بازگشت",callback_data="admin:applications"))
+        bot.answer_callback_query(q.id)
+        text="📨 <b>بررسی درخواست</b>\\nقلمرو: "+html.escape(row["realm_name"])+"\\nفرمانروا: "+html.escape(row["display_name"])+"\\nشناسه تلگرام: <code>"+str(row["telegram_id"])+"</code>\\nنام کاربری: @"+html.escape(row["username"] or "ندارد")
+        bot.edit_message_text(text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
     @bot.callback_query_handler(func=lambda q: q.data.startswith("admin:application:"))
     def application_decision(q):
         if q.from_user.id!=owner_id:
