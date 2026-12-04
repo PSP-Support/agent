@@ -31,11 +31,11 @@ bot.callbackQuery(/^intlrequests$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   const r = await pool.query(
-    "SELECT id,telegram_id,country_id FROM game_country_requests WHERE status='pending' ORDER BY id LIMIT 20",
+    "SELECT r.id,r.telegram_id,r.country_id,COALESCE(p.display_name,CASE WHEN p.username IS NOT NULL THEN '@'||p.username END,'بازیکن') AS player_name FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.status='pending' ORDER BY r.created_at DESC NULLS LAST,r.id DESC LIMIT 50",
   );
   const rows = r.rows.map((x) => [
     {
-      text: (country(x.country_id)?.[1] || x.country_id) + " · " + x.telegram_id,
+      text: "👤 " + x.player_name + " · 🆔 " + x.telegram_id,
       callback_data: "intlrequest:" + x.id,
     },
   ]);
@@ -47,7 +47,7 @@ bot.callbackQuery(/^intlrequests$/, async (ctx) => {
     K(rows),
   );
 });
-bot.callbackQuery(/^intlrequest:(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^intlrequest:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   const id = Number(ctx.match[1]);
