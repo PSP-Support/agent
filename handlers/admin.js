@@ -451,7 +451,7 @@ export function registerAdminHandlers({
     await ctx.answerCallbackQuery();
     if (!(await internationalAllowed(ctx))) return;
     await pool.query(
-      "UPDATE game_managed_chats SET enabled=NOT enabled,updated_at=NOW() WHERE chat_id=$1",
+      "UPDATE game_managed_chats SET enabled=NOT enabled,is_news_channel=CASE WHEN enabled=TRUE THEN FALSE ELSE is_news_channel END,updated_at=NOW() WHERE chat_id=$1",
       [ctx.match[1]],
     );
     await edit(
@@ -474,13 +474,13 @@ export function registerAdminHandlers({
     await ctx.answerCallbackQuery();
     if (!(await internationalAllowed(ctx))) return;
     const count = (
-      await pool.query("SELECT COUNT(*)::int AS n FROM game_managed_chats WHERE enabled=TRUE")
+      await pool.query("SELECT COUNT(*)::int AS n FROM game_managed_chats WHERE enabled=TRUE AND is_news_channel=TRUE AND chat_type='channel'")
     ).rows[0].n;
-    if (!count) return say(ctx, "ابتدا حداقل یک کانال یا گروه را از بخش مدیریت مقصدها اضافه کنید.");
+    if (!count) return say(ctx, "ابتدا از بخش مدیریت کانال‌ها، یک کانال فعال را به‌عنوان کانال خبری شاه شاهان انتخاب کنید.");
     pendingChannelActions.set(ctx.from.id, { step: "news" });
     await say(
       ctx,
-      "📰 متن خبر را ارسال کنید. این خبر پس از تأیید شما به تمام کانال‌ها و گروه‌های فعال ارسال می‌شود.",
+      "📰 متن خبر را ارسال کنید. این خبر پس از تأیید شما فقط در کانال خبری تعیین‌شده منتشر می‌شود.",
     );
   });
   bot.callbackQuery(/^intlnews:publish$/, async (ctx) => {
@@ -491,7 +491,7 @@ export function registerAdminHandlers({
       return say(ctx, "پیش‌نویس خبر پیدا نشد؛ دوباره خبر را ایجاد کنید.");
     const targets = (
       await pool.query(
-        "SELECT chat_id,title FROM game_managed_chats WHERE enabled=TRUE ORDER BY title",
+        "SELECT chat_id,title FROM game_managed_chats WHERE enabled=TRUE AND is_news_channel=TRUE AND chat_type='channel' ORDER BY title",
       )
     ).rows;
     let sent = 0,
