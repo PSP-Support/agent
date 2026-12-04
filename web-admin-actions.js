@@ -1683,6 +1683,9 @@ export async function executeWebAdminAction({
           field +
           "=NOT " +
           field +
+          (field === "enabled"
+            ? ",is_news_channel=CASE WHEN enabled=TRUE THEN FALSE ELSE is_news_channel END"
+            : "") +
           ",updated_at=NOW() WHERE chat_id=$1 RETURNING title," +
           field,
         [chatId],
