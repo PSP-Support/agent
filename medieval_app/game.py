@@ -38,36 +38,36 @@ def register(bot, owner_id):
             kb=types.InlineKeyboardMarkup(row_width=2)
             items=[("📊 داشبورد و آمار","overview"),("👥 مدیریت بازیکنان","players"),("🏰 قلمروها","realms"),("⚔️ نبردها","battles"),("🤝 دیپلماسی","diplomacy"),("💱 بازار و تجارت","market"),("🌍 رویدادهای جهانی","events"),("⚙️ تنظیمات بازی","settings"),("📑 گزارش‌ها","reports"),("🔐 امنیت سامانه","security")]
             for label,key in items: kb.add(types.InlineKeyboardButton(label,callback_data="admin:"+key))
-            text="♛ <b>فرماندهی کل پادشاهی‌ها</b>\\nپنل اختصاصی مالک بازی"
+            text="♛ <b>فرماندهی کل پادشاهی‌ها</b>\nپنل اختصاصی مالک بازی"
         else:
             kb=types.InlineKeyboardMarkup(row_width=1)
             back=types.InlineKeyboardButton("🔙 بازگشت به منوی مدیریت",callback_data="admin:home")
             with connect() as c:
                 if page in ("overview","reports"):
                     s=c.execute("SELECT (SELECT count(*) FROM kok_players) players,(SELECT count(*) FROM kok_offers WHERE status='open') offers,(SELECT count(*) FROM kok_battles) battles,(SELECT count(*) FROM kok_relations WHERE status='pending') diplomacy").fetchone()
-                    text=("📊 <b>داشبورد مدیریتی</b>\\n" if page=="overview" else "📑 <b>گزارش وضعیت بازی</b>\\n")+f"👥 بازیکنان: {s['players']}\\n🏪 پیشنهادهای فعال: {s['offers']}\\n⚔️ نبردهای ثبت‌شده: {s['battles']}\\n🤝 درخواست‌های دیپلماتیک: {s['diplomacy']}"
+                    text=("📊 <b>داشبورد مدیریتی</b>\n" if page=="overview" else "📑 <b>گزارش وضعیت بازی</b>\n")+f"👥 بازیکنان: {s['players']}\n🏪 پیشنهادهای فعال: {s['offers']}\n⚔️ نبردهای ثبت‌شده: {s['battles']}\n🤝 درخواست‌های دیپلماتیک: {s['diplomacy']}"
                 elif page in ("players","realms"):
                     rows=c.execute("SELECT telegram_id,username,display_name,realm,created_at FROM kok_players ORDER BY id DESC LIMIT 25").fetchall()
-                    text=("👥 <b>آخرین بازیکنان</b>\\n" if page=="players" else "🏰 <b>قلمروهای ثبت‌شده</b>\\n")
-                    text += ("\\n".join(f"• {html.escape(str(x['display_name']))} — {html.escape(str(x['realm']))}\\n  @{html.escape(str(x['username'] or 'ندارد'))} | ID: <code>{x['telegram_id']}</code>" for x in rows) if rows else "هنوز بازیکنی ثبت نشده است.")
+                    text=("👥 <b>آخرین بازیکنان</b>\n" if page=="players" else "🏰 <b>قلمروهای ثبت‌شده</b>\n")
+                    text += ("\n".join(f"• {html.escape(str(x['display_name']))} — {html.escape(str(x['realm']))}\n  @{html.escape(str(x['username'] or 'ندارد'))} | ID: <code>{x['telegram_id']}</code>" for x in rows) if rows else "هنوز بازیکنی ثبت نشده است.")
                 elif page=="battles":
                     rows=c.execute("SELECT id,attacker,defender,result,created_at FROM kok_battles ORDER BY id DESC LIMIT 20").fetchall()
-                    text="⚔️ <b>سوابق نبردها</b>\\n"+("\\n".join(f"#{x['id']} | مهاجم: {x['attacker']} | مدافع: {x['defender']} | {x['created_at']:%Y-%m-%d}" for x in rows) if rows else "هنوز نبردی ثبت نشده است.")
+                    text="⚔️ <b>سوابق نبردها</b>\n"+("\n".join(f"#{x['id']} | مهاجم: {x['attacker']} | مدافع: {x['defender']} | {x['created_at']:%Y-%m-%d}" for x in rows) if rows else "هنوز نبردی ثبت نشده است.")
                 elif page=="diplomacy":
                     rows=c.execute("SELECT r.id,a.realm source,b.realm target,r.kind,r.status FROM kok_relations r JOIN kok_players a ON a.id=r.from_player JOIN kok_players b ON b.id=r.to_player ORDER BY r.id DESC LIMIT 20").fetchall()
-                    text="🤝 <b>روابط و درخواست‌های دیپلماتیک</b>\\n"+("\\n".join(f"#{x['id']} {html.escape(x['source'])} ← {html.escape(x['target'])} | {x['kind']} | {x['status']}" for x in rows) if rows else "درخواستی ثبت نشده است.")
+                    text="🤝 <b>روابط و درخواست‌های دیپلماتیک</b>\n"+("\n".join(f"#{x['id']} {html.escape(x['source'])} ← {html.escape(x['target'])} | {x['kind']} | {x['status']}" for x in rows) if rows else "درخواستی ثبت نشده است.")
                 elif page=="market":
                     rows=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price,o.status FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id ORDER BY o.id DESC LIMIT 20").fetchall()
-                    text="💱 <b>بازار و تجارت</b>\\n"+("\\n".join(f"#{x['id']} {html.escape(x['realm'])}: {x['resource']} ×{x['quantity']} | {x['price']} | {x['status']}" for x in rows) if rows else "پیشنهاد تجاری ثبت نشده است.")
+                    text="💱 <b>بازار و تجارت</b>\n"+("\n".join(f"#{x['id']} {html.escape(x['realm'])}: {x['resource']} ×{x['quantity']} | {x['price']} | {x['status']}" for x in rows) if rows else "پیشنهاد تجاری ثبت نشده است.")
                 elif page=="settings":
                     rows=c.execute("SELECT key,value FROM kok_settings ORDER BY key LIMIT 50").fetchall()
-                    text="⚙️ <b>تنظیمات ذخیره‌شده</b>\\n"+("\\n".join(f"• <code>{html.escape(x['key'])}</code> = {html.escape(x['value'])}" for x in rows) if rows else "هنوز تنظیم اختصاصی ثبت نشده است.")
-                    text+="\\n\\nبرای تغییر تنظیمات پیشرفته از پنل وب مالک استفاده کنید."
+                    text="⚙️ <b>تنظیمات ذخیره‌شده</b>\n"+("\n".join(f"• <code>{html.escape(x['key'])}</code> = {html.escape(x['value'])}" for x in rows) if rows else "هنوز تنظیم اختصاصی ثبت نشده است.")
+                    text+="\n\nبرای تغییر تنظیمات پیشرفته از پنل وب مالک استفاده کنید."
                 elif page=="events":
                     rows=c.execute("SELECT key,value FROM kok_settings WHERE key LIKE 'event.%' ORDER BY key LIMIT 20").fetchall()
-                    text="🌍 <b>رویدادهای جهانی</b>\\n"+("\\n".join(f"• {html.escape(x['key'][6:])}: {html.escape(x['value'])}" for x in rows) if rows else "رویداد فعالی ثبت نشده است. رویدادها هنوز از پنل قابل ایجاد نیستند.")
+                    text="🌍 <b>رویدادهای جهانی</b>\n"+("\n".join(f"• {html.escape(x['key'][6:])}: {html.escape(x['value'])}" for x in rows) if rows else "رویداد فعالی ثبت نشده است. رویدادها هنوز از پنل قابل ایجاد نیستند.")
                 else:
-                    text="🔐 <b>امنیت سامانه</b>\\nدسترسی مدیریت فقط برای شناسه مالک تنظیم‌شده در OWNER_TELEGRAM_ID مجاز است.\\nورود پنل وب با کد یک‌بارمصرف /admincode انجام می‌شود."
+                    text="🔐 <b>امنیت سامانه</b>\nدسترسی مدیریت فقط برای شناسه مالک تنظیم‌شده در OWNER_TELEGRAM_ID مجاز است.\nورود پنل وب با کد یک‌بارمصرف /admincode انجام می‌شود."
             kb.add(back)
         if message_id:
             try: bot.edit_message_text(text,chat_id,message_id,reply_markup=kb,parse_mode="HTML"); return
