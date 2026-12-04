@@ -22,6 +22,44 @@ CREATE INDEX IF NOT EXISTS kok_offers_status_idx ON kok_offers(status,created_at
 """
 RESOURCES={"money":2000,"gold":2000,"iron":2000,"stones":2000,"wood":2000,"food":2000,"meat":2000,"clothes":2000}
 UNITS={"swordsmen":1500,"gunmen":1500,"cavalry_swordsmen":1500,"cavalry_gunmen":1500,"special_guard":1500,"medium_cannons":1500,"large_cannons":1500,"small_ships":1500,"medium_ships":1500,"large_ships":1500,"caravans":1500}
+
+RESOURCE_LABELS = {
+    "money": "سکه و خزانه", "gold": "طلا", "iron": "آهن",
+    "stones": "سنگ", "wood": "چوب", "food": "غلات و آذوقه",
+    "meat": "گوشت و دام", "clothes": "پارچه و پوشاک",
+}
+UNIT_LABELS = {
+    "swordsmen": "شمشیرزنان پیاده", "gunmen": "تفنگ‌داران",
+    "cavalry_swordsmen": "سواره‌نظام شمشیرزن",
+    "cavalry_gunmen": "سواره‌نظام تفنگ‌دار",
+    "special_guard": "گارد ویژه فرمانروا",
+    "medium_cannons": "توپخانه متوسط", "large_cannons": "توپخانه سنگین",
+    "small_ships": "کشتی‌های سبک", "medium_ships": "کشتی‌های متوسط",
+    "large_ships": "کشتی‌های سنگین", "caravans": "کاروان‌های بازرگانی",
+}
+BUILDING_LABELS = {
+    "stone_factory": "کارگاه سنگ‌بری", "wood_factory": "کارگاه چوب‌بری",
+    "iron_factory": "کوره آهن‌گری", "gold_mine": "معدن طلا",
+    "farm": "مزرعه غلات", "animal_farm": "دامداری",
+    "clothes_factory": "کارگاه پارچه‌بافی", "bank": "خزانه‌داری",
+    "swordsmen_camp": "اردوگاه شمشیرزنان", "gunmen_camp": "اردوگاه تفنگ‌داران",
+    "cavalry_swordsmen_camp": "اصطبل سواره‌نظام شمشیرزن",
+    "cavalry_gunmen_camp": "اصطبل سواره‌نظام تفنگ‌دار",
+    "special_guard_camp": "پادگان گارد ویژه",
+    "medium_cannon_factory": "کارگاه توپ‌سازی متوسط",
+    "large_cannon_factory": "کارگاه توپ‌سازی سنگین",
+    "small_shipyard": "کشتی‌سازی سبک", "medium_shipyard": "کشتی‌سازی متوسط",
+    "large_shipyard": "کشتی‌سازی سنگین",
+}
+
+def resource_label(key):
+    return RESOURCE_LABELS.get(key, key.replace("_", " ").capitalize())
+
+def unit_label(key):
+    return UNIT_LABELS.get(key, key.replace("_", " ").capitalize())
+
+def building_label(key):
+    return BUILDING_LABELS.get(key, key.replace("_", " ").capitalize())
 BUILDINGS={"stone_factory":({"wood":500,"money":500},"stones",1500),"wood_factory":({"stones":500,"money":500},"wood",1500),"iron_factory":({"stones":500,"money":500},"iron",1500),"gold_mine":({"wood":500,"stones":500,"money":500},"gold",1500),"farm":({"wood":500,"stones":500},"food",1500),"animal_farm":({"wood":500,"iron":500,"stones":500},"meat",1500),"clothes_factory":({"gold":500,"money":500,"stones":500},"clothes",1500),"bank":({"stones":500,"iron":500,"gold":500},"money",1500),"swordsmen_camp":({"money":500,"stones":500,"wood":500},"swordsmen",500),"gunmen_camp":({"money":500,"gold":500,"iron":500},"gunmen",500),"cavalry_swordsmen_camp":({"iron":500,"gold":250,"stones":500,"money":250},"cavalry_swordsmen",500),"cavalry_gunmen_camp":({"gold":800,"stones":800,"money":500},"cavalry_gunmen",500),"special_guard_camp":({"money":1000,"stones":1000,"wood":1000},"special_guard",500),"medium_cannon_factory":({"iron":500,"money":250,"wood":250},"medium_cannons",1500),"large_cannon_factory":({"iron":500,"stones":500,"money":250,"gold":200},"large_cannons",1500),"small_shipyard":({"iron":200,"wood":200,"money":200},"small_ships",500),"medium_shipyard":({"iron":500,"wood":500,"money":500},"medium_ships",500),"large_shipyard":({"iron":1000,"wood":1000,"money":1000},"large_ships",500)}
 
 def connect():
@@ -37,8 +75,8 @@ def seed_player(conn, player_id, realm_id=None):
     from .realms import STARTING_PROFILES
     profile = STARTING_PROFILES.get(realm_id, {"population": 1000000, "resource_multiplier": 1, "unit_multiplier": 1})
     conn.execute("UPDATE kok_players SET population=%s WHERE id=%s", (profile["population"], player_id))
-    resources = {key: int(value * profile["resource_multiplier"]) for key, value in RESOURCES.items()}
-    units = {key: int(value * profile["unit_multiplier"]) for key, value in UNITS.items()}
+    resources = profile.get("resource_amounts") or {key: int(value * profile["resource_multiplier"]) for key, value in RESOURCES.items()}
+    units = profile.get("unit_amounts") or {key: int(value * profile["unit_multiplier"]) for key, value in UNITS.items()}
     for table,values in (("kok_resources",resources),("kok_units",units),("kok_buildings",{k:0 for k in BUILDINGS})):
         col="amount" if table!="kok_buildings" else "level"
         for key,val in values.items(): conn.execute(f"INSERT INTO {table}(player_id,key,{col}) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING",(player_id,key,val))
