@@ -648,6 +648,7 @@ async function chooseCountry(ctx) {
 const pendingCountrySearch = new Set();
 const pendingTradeInput = new Map();
 const pendingAdminGrant = new Map();
+const pendingRejectNotes = new Map();
 const resourceNames = {
   grain: "غله",
   coal: "زغال‌سنگ",
@@ -1470,6 +1471,14 @@ bot.command("cancel", async (ctx) => {
   await say(ctx, "عملیات جاری لغو شد.", main());
 });
 bot.on("message:text", async (ctx) => {
+  const rejection = pendingRejectNotes.get(ctx.from.id);
+  if (rejection) {
+    const note = String(ctx.message.text || "").trim().slice(0, 500);
+    if (!note) { await ctx.reply("توضیح خالی است؛ لطفاً توضیح کوتاهی ارسال کنید."); return; }
+    pendingRejectNotes.delete(ctx.from.id);
+    await finalizeCountryRejection(ctx, rejection.requestId, rejection.reason, note);
+    return;
+  }
   if (await handleChannelAdminText(ctx, { ownerTelegramId, pool, bot })) return;
   if (await handleLoanAdminText(ctx, { ownerTelegramId, money, getEconomyScale: () => economyScale })) return;
   const menuText = ctx.message.text.trim();
@@ -2408,33 +2417,71 @@ bot.callbackQuery(/^approve_country:(\d+)$/, async (ctx) => {
 });
 bot.callbackQuery(/^reject_country:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
-  if (String(ctx.from.id) !== ownerTelegramId) {
-    await say(ctx, "این عملیات فقط برای مدیر بازی مجاز است.");
-    return;
-  }
   const id = Number(ctx.match[1]);
-  const req = (
-    await pool.query(
-      "UPDATE game_country_requests SET status='rejected',processed_at=NOW() WHERE id=$1 AND status='pending' RETURNING telegram_id",
-      [id],
-    )
-  ).rows[0];
-  if (!req) {
-    await say(ctx, "این درخواست قبلاً بررسی شده یا وجود ندارد.");
+  const reasons = [
+    ["1", "کشور قبلاً به بازیکن دیگری واگذار شده است"],
+    ["2", "عضویت در کانال رسمی بازی تأیید نشده است"],
+    ["3", "اطلاعات درخواست ناقص یا نامعتبر است"],
+    ["4", "شرایط ورود بازیکن احراز نشده است"],
+    ["5", "درخواست تکراری است"],
+    ["6", "سایر موارد (ثبت توضیح مدیر)"],
+  ];
+  const rows = reasons.map(([code, label]) => [{ text: label, callback_data: "reject_country_reason:" + id + ":" + code }]);
+  rows.push([{ text: "↩️ بازگشت به مشخصات درخواست", callback_data: "intlrequest:" + id }]);
+  await edit(ctx, "<b>❌ علت رد درخواست را انتخاب کنید</b>\nبازیکن علت رد را به‌صورت شخصی‌سازی‌شده دریافت می‌کند.", K(rows));
+});
+bot.callbackQuery(/^reject_country_reason:(\d+):([1-6])$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  const id = Number(ctx.match[1]), code = ctx.match[2];
+  const labels = {
+    "1": "کشور قبلاً به بازیکن دیگری واگذار شده است",
+    "2": "عضویت در کانال رسمی بازی تأیید نشده است",
+    "3": "اطلاعات درخواست ناقص یا نامعتبر است",
+    "4": "شرایط ورود بازیکن احراز نشده است",
+    "5": "درخواست تکراری است",
+    "6": "سایر موارد",
+  };
+  if (code === "6") {
+    pendingRejectNotes.set(ctx.from.id, { requestId: id, reason: labels[code] });
+    await edit(ctx, "توضیح تکمیلی علت رد را ارسال کنید. برای لغو به فهرست درخواست‌ها بازگردید.", K([[{ text: "↩️ بازگشت به درخواست", callback_data: "intlrequest:" + id }]]));
     return;
   }
+  await finalizeCountryRejection(ctx, id, labels[code], "");
+});
+async function finalizeCountryRejection(ctx, id, reason, note) {
+  const req = (await pool.query(
+    "UPDATE game_country_requests SET status='rejected',processed_at=NOW() WHERE id=$1 AND status='pending' RETURNING telegram_id,country_id",
+    [id],
+  )).rows[0];
+  if (!req) {
+    await edit(ctx, "این درخواست قبلاً بررسی شده یا وجود ندارد.", K([[{ text: "↩️ فهرست درخواست‌ها", callback_data: "intlrequests" }]]));
+    return;
+  }
+  const player = (await pool.query("SELECT display_name,username FROM game_players WHERE telegram_id=$1", [req.telegram_id])).rows[0];
+  const countryName = country(req.country_id)?.[1] || req.country_id;
+  await pool.query(
+    "INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,target_country_id,success,details) VALUES($1,'country_request_rejected',$2,$3,TRUE,$4::jsonb)",
+    [ctx.from.id, req.telegram_id, req.country_id, JSON.stringify({ reason, note })],
+  );
   try {
     await bot.api.sendMessage(
       req.telegram_id,
-      "❌ درخواست تصاحب کشور شما رد شد. می‌توانید کشور دیگری انتخاب کنید.",
+      "❌ نتیجه بررسی درخواست کشور\n\n👤 بازیکن: " + (player?.display_name || (player?.username ? "@" + player.username : "فرمانروا")) +
+      "\n🌍 کشور درخواستی: " + countryName + "\n📋 علت رد: " + reason +
+      (note ? "\n📝 توضیح سازمان: " + note : "") +
+      "\n\nمی‌توانید پس از رفع مورد اعلام‌شده، کشور دیگری را انتخاب و درخواست جدید ثبت کنید.",
       { reply_markup: K([[{ text: "🌍 انتخاب کشور دیگر", callback_data: "start" }]]) },
     );
-  } catch {}
-  await edit(
-    ctx,
-    "❌ درخواست رد شد. بازیکن مطلع شد.",
-    K([[{ text: "↩️ بازگشت به فهرست درخواست‌ها", callback_data: "intlrequests" }],[{ text: "🌐 سازمان بین‌الملل", callback_data: "intlhome" }]]),
-  );
+  } catch (error) {
+    await pool.query(
+      "INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,target_country_id,success,details) VALUES($1,'country_rejection_notification_failed',$2,$3,FALSE,$4::jsonb)",
+      [ctx.from.id, req.telegram_id, req.country_id, JSON.stringify({ error: String(error.message || error).slice(0, 300) })],
+    );
+  }
+  await edit(ctx, "❌ درخواست رد شد و نتیجه برای بازیکن ارسال شد.", K([
+    [{ text: "↩️ بازگشت به فهرست درخواست‌ها", callback_data: "intlrequests" }],
+    [{ text: "🌐 بازگشت به سازمان بین‌الملل", callback_data: "intlhome" }],
+  ]));
 });
 bot.callbackQuery(/^n:status$/, async (ctx) => {
   try {
