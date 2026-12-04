@@ -6400,6 +6400,8 @@ const server = http.createServer((req, res) => {
       ownerTelegramId,
       bot,
       botToken: token,
+      oilField,
+      oilStartingStock,
     }).catch((error) => {
       console.error("Web admin server error:", error);
       if (!res.headersSent) {
