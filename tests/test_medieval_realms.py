@@ -2,7 +2,7 @@ import unittest
 
 from medieval_app.realms import (
     REALMS, REALM_BY_ID, CONTINENTS, REGION_NAMES, regions_for, realms_for,
-    RULER_SUGGESTIONS,
+    RULER_SUGGESTIONS, STARTING_PROFILES,
 )
 
 
@@ -31,6 +31,14 @@ class RealmCatalogueTests(unittest.TestCase):
         self.assertIn("crimea", REALM_BY_ID)
         self.assertIn("moscow", REALM_BY_ID)
         self.assertIn("bohemia", REALM_BY_ID)
+
+    def test_each_realm_has_distinct_starting_profile(self):
+        self.assertEqual(set(STARTING_PROFILES), set(REALM_BY_ID))
+        for profile in STARTING_PROFILES.values():
+            self.assertGreater(profile["population"], 0)
+            self.assertGreater(profile["resource_multiplier"], 0)
+            self.assertGreater(profile["unit_multiplier"], 0)
+        self.assertGreater(STARTING_PROFILES["ming"]["population"], STARTING_PROFILES["venice"]["population"])
 
     def test_each_region_has_name_suggestions(self):
         self.assertEqual(set(RULER_SUGGESTIONS), set(dict(CONTINENTS)))
