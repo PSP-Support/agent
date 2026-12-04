@@ -108,7 +108,7 @@ bot.use(async (ctx, next) => {
   if (!data) return next();
   const isOwner = String(ctx.from?.id) === String(ownerTelegramId);
   const adminAction =
-    /^(adminpanel:|intl|approve_country:|reject_country:|reject_country_reason:|season:|backup:)/.test(
+    /^(adminpanel:|intl|approve_country:|reject_country:|reject_country_reason:|season:|backup:|loan:admin:|loan:manage:|loan:exempt:|loan:forgive:)/.test(
       data,
     );
   if (!adminAction) return next();
@@ -120,13 +120,13 @@ bot.use(async (ctx, next) => {
     const role = roleResult.rows[0]?.role || null;
     let permission = "chief";
     if (
-      /^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlhome$|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlblock$|intlchats$|intlchat:open:)/.test(
+      /^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlhome$|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlremove:\\d+$|intlblock$|intlchats$|intlchat:open:|intlactivity:\\d+$)/.test(
         data,
       )
     )
       permission = "read";
     if (
-      /^(intlresources$|intlgrant|intlchat:(?!open:)|intlnews:|approve_country:|reject_country:|reject_country_reason:|intlremove:country:|intlblock:\\d+$|intlblockplayer:\\d+$)/.test(
+      /^(intlresources$|intlgrant|intlchat:(?!open:)|intlnews:|approve_country:|reject_country:|reject_country_reason:|intlremove:country:|intlremove:confirm:\\d+$|intlblock:\\d+$|intlblockplayer:\\d+$)/.test(
         data,
       )
     )
@@ -135,6 +135,7 @@ bot.use(async (ctx, next) => {
       /^adminpanel:roles/.test(data) ||
       /^backup:/.test(data) ||
       /^intlloans/.test(data) ||
+      /^loan:(admin:|manage:|exempt:|forgive:)/.test(data) ||
       /^season:(?!home$|rankings:\\d+$|rank:(activity|governance|diplomacy|development|defense|economy|operations|total):\\d+$|player:\\d+:\\d+$|archive$)/.test(
         data,
       )
