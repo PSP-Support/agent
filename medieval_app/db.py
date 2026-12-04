@@ -5,6 +5,9 @@ from .config import load
 
 DDL = """
 CREATE TABLE IF NOT EXISTS kok_players(id BIGSERIAL PRIMARY KEY, telegram_id BIGINT UNIQUE NOT NULL, username TEXT, display_name TEXT NOT NULL, realm TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_seen TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS kok_applications(id BIGSERIAL PRIMARY KEY, telegram_id BIGINT NOT NULL, username TEXT, display_name TEXT NOT NULL, realm_id TEXT NOT NULL, realm_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), reviewed_at TIMESTAMPTZ);
+CREATE INDEX IF NOT EXISTS kok_applications_status_idx ON kok_applications(status,created_at DESC);
+
 CREATE TABLE IF NOT EXISTS kok_resources(player_id BIGINT REFERENCES kok_players(id) ON DELETE CASCADE, key TEXT NOT NULL, amount BIGINT NOT NULL DEFAULT 0 CHECK(amount>=0), PRIMARY KEY(player_id,key));
 CREATE TABLE IF NOT EXISTS kok_units(player_id BIGINT REFERENCES kok_players(id) ON DELETE CASCADE, key TEXT NOT NULL, amount BIGINT NOT NULL DEFAULT 0 CHECK(amount>=0), PRIMARY KEY(player_id,key));
 CREATE TABLE IF NOT EXISTS kok_buildings(player_id BIGINT REFERENCES kok_players(id) ON DELETE CASCADE, key TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level>=0), PRIMARY KEY(player_id,key));
