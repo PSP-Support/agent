@@ -1351,6 +1351,7 @@ export async function handleWebAdminRequest(
         rows: r.rows.map((p) => ({
           ...p,
           name: p.display_name || (p.username ? "@" + p.username : "بازیکن"),
+          country_id: countries.find((x) => x[0] === p.country_id)?.[1] || p.country_id,
         })),
       });
     } else if (
@@ -1382,7 +1383,7 @@ export async function handleWebAdminRequest(
         json(res, 404, { error: "بازیکن پیدا نشد." });
       } else {
         json(res, 200, {
-          player: player.rows[0],
+          player: { ...player.rows[0], country_id: countries.find((x) => x[0] === player.rows[0].country_id)?.[1] || player.rows[0].country_id },
           ledger: ledger.rows,
           buildings: buildings.rows,
           weapons: weapons.rows,
