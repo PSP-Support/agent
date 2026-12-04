@@ -259,7 +259,8 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
     const rows = (await pool.query("SELECT actor_telegram_id,action,target_telegram_id,success,created_at,details FROM game_admin_audit ORDER BY id DESC LIMIT 15")).rows;
     const lines = rows.map(r => {
       const when = new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(r.created_at));
-      return "• "+escapeHtml(r.action)+" | مدیر "+r.actor_telegram_id+" | هدف "+(r.target_telegram_id||"—")+" | "+(r.success?"موفق":"ناموفق")+" | "+when;
+      const details = escapeHtml(JSON.stringify(r.details || {}).slice(0, 180));
+      return "• "+escapeHtml(r.action)+" | مدیر "+r.actor_telegram_id+" | هدف "+(r.target_telegram_id||"—")+" | "+(r.success?"موفق":"ناموفق")+" | "+when+"\\n  جزئیات: "+details;
     });
     await edit(ctx,"<b>♛ دفتر ثبت عملیات ♛</b>\n"+(lines.join("\n")||"هنوز سابقه‌ای ثبت نشده است."),K([backRow()]));
   });
