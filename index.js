@@ -2470,8 +2470,8 @@ bot.callbackQuery(/^request_country$/, async (ctx) => {
       ownerTelegramId,
       "🏛 درخواست تصاحب کشور — شاه شاهان\n\n👤 بازیکن: " +
         playerName +
-        "\n🆔 آیدی تلگرام: " +
-        ctx.from.id +
+        "\n🔗 نام کاربری تلگرام: " +
+        (ctx.from.username ? "@" + ctx.from.username : "نام کاربری ثبت نشده") +
         "\n🌐 کشور: " +
         c[1] +
         "\n👑 فرمانروا: " +
