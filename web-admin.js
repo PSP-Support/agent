@@ -944,6 +944,7 @@ export async function handleWebAdminRequest(
         oilField,
         oilStartingStock,
         settleOne,
+        maintenance,
       });
       json(res, 200, result);
     } else if (pathname === "/api/admin/backup/status" && req.method === "GET") {
