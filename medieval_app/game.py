@@ -42,7 +42,8 @@ def register(bot, owner_id):
             text="♛ <b>فرماندهی کل پادشاهی‌ها</b>\nپنل اختصاصی مالک بازی"
         else:
             kb=types.InlineKeyboardMarkup(row_width=1)
-            back=types.InlineKeyboardButton("🔙 بازگشت به منوی مدیریت",callback_data="admin:home")
+            back_page = "players" if page.startswith("player:") else "home"
+            back=types.InlineKeyboardButton("🔙 بازگشت به مرحله قبل",callback_data="admin:"+back_page)
             with connect() as c:
                 if page in ("overview","reports"):
                     s=c.execute("SELECT (SELECT count(*) FROM kok_players) players,(SELECT count(*) FROM kok_offers WHERE status='open') offers,(SELECT count(*) FROM kok_battles) battles,(SELECT count(*) FROM kok_relations WHERE status='pending') diplomacy").fetchone()
