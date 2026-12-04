@@ -6408,6 +6408,7 @@ const server = http.createServer((req, res) => {
         process.env.REQUIRED_CHANNEL_ID ||
         process.env.CHANNEL_ID ||
         null,
+      economyScale,
     }).catch((error) => {
       console.error("Web admin server error:", error);
       if (!res.headersSent) {
