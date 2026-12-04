@@ -29,7 +29,7 @@ function percentileScores(players, key) {
   });
 }
 
-async function ensureSeasonPlayers(db, seasonId) {
+export async function ensureSeasonPlayers(db, seasonId) {
   const sql = "INSERT INTO game_season_players(season_id,telegram_id,player_name,username,country_id,joined_at,baseline) " +
     "SELECT $1,p.telegram_id,p.display_name,p.username,p.country_id,NOW(), " +
     "jsonb_build_object('treasury',COALESCE(p.treasury,0),'stability',COALESCE(p.stability,0)," +
@@ -45,7 +45,7 @@ async function ensureSeasonPlayers(db, seasonId) {
   await db.query(sql, [seasonId]);
 }
 
-async function calculateSeasonScores(db, season) {
+export async function calculateSeasonScores(db, season) {
   await ensureSeasonPlayers(db, season.id);
   const sql = "SELECT sp.telegram_id,sp.player_name,sp.username,sp.country_id,sp.baseline,sp.joined_at, " +
     "p.treasury,p.stability,p.legitimacy,p.industry,p.agriculture,p.technology,p.infrastructure,p.education,p.health, " +
