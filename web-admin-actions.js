@@ -473,6 +473,8 @@ export async function executeWebAdminAction({
       ).rows[0];
       if (!stock || Number(stock.balance) < offerQuantity)
         throw new Error("موجودی فرستنده برای رزرو قرارداد کافی نیست.");
+      const pact = (await client.query("SELECT relation FROM game_relations WHERE player_id=$1 AND other_id=$2",[proposer,recipient])).rows[0];
+      if(pact?.relation!=="trade_pact") throw new Error("برای ارسال قرارداد باید پیمان تجاری با کشور مقصد فعال باشد.");
       const blocked = (
         await client.query(
           "SELECT EXISTS(SELECT 1 FROM game_sanctions WHERE active=TRUE AND ((issuer_id=$1 AND target_id=$2) OR (issuer_id=$2 AND target_id=$1))) AS blocked",
