@@ -88,7 +88,9 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
   if (pathname === "/admin" || pathname === "/admin/") {
     try {
       const me = await bot.api.getMe(),
-        username = String(process.env.BOT_USERNAME || me.username || "").replace(/^@/, "").trim();
+        username = String(process.env.BOT_USERNAME || me.username || "")
+          .replace(/^@/, "")
+          .trim();
       if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) {
         json(res, 503, { error: "نام کاربری ربات برای ورود تلگرام تنظیم نشده است." });
         return true;
