@@ -7,11 +7,17 @@ export const escapeNewsHtml = (value) =>
   })[ch]);
 
 export async function publishNewsEvent(bot, pool, { heading, body }) {
-  const target = (
-    await pool.query(
-      "SELECT chat_id,title FROM game_managed_chats WHERE enabled=TRUE AND is_news_channel=TRUE AND chat_type='channel' LIMIT 1",
-    )
-  ).rows[0];
+  let target;
+  try {
+    target = (
+      await pool.query(
+        "SELECT chat_id,title FROM game_managed_chats WHERE enabled=TRUE AND is_news_channel=TRUE AND chat_type='channel' LIMIT 1",
+      )
+    ).rows[0];
+  } catch (error) {
+    console.warn("News channel lookup failed:", error?.message || error);
+    return false;
+  }
   if (!target) {
     console.warn("News event not published: no active news channel is configured.");
     return false;
