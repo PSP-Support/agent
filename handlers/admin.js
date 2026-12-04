@@ -83,20 +83,20 @@ bot.callbackQuery(/^intlrequest:(\\d+)$/, async (ctx) => {
   }
   await edit(
     ctx,
-    "<b>🪪 مشخصات درخواست کشور</b>\\n━━━━━━━━━━━━━━━━━━" +
-      "\\n👤 نام بازیکن: " + safe(playerName) +
-      "\\n🆔 آیدی تلگرام: <code>" + safe(req.telegram_id) + "</code>" +
-      (req.username ? "\\n🔗 نام کاربری: @" + safe(req.username) : "") +
-      "\\n🌍 کشور درخواستی: " + safe(c?.[1] || req.country_id) +
-      "\\n👑 فرمانروا: " + safe(c?.[2] || "—") +
-      "\\n🏙 پایتخت: " + safe(c?.[3] || "—") +
-      "\\n👥 جمعیت آغازین: " + (c ? fmt(c[4]) : "—") +
-      "\\n💰 خزانه آغازین: " + (c ? money(c[5]) : "—") +
-      "\\n🕒 زمان ثبت درخواست: " + safe(submittedAt) +
-      "\\n📢 عضویت در کانال بازی: " + safe(membership) +
-      "\\n🤖 وضعیت حساب در بازی: " + (req.approved ? "دارای کشور تأییدشده" : "هنوز تأیید نشده") +
-      "\\n⛔ مسدودیت ربات: " + (req.bot_blocked ? "بله" : "خیر") +
-      "\\n━━━━━━━━━━━━━━━━━━",
+    "<b>🪪 مشخصات درخواست کشور</b>\n━━━━━━━━━━━━━━━━━━" +
+      "\n👤 نام بازیکن: " + safe(playerName) +
+      "\n🆔 آیدی تلگرام: <code>" + safe(req.telegram_id) + "</code>" +
+      (req.username ? "\n🔗 نام کاربری: @" + safe(req.username) : "") +
+      "\n🌍 کشور درخواستی: " + safe(c?.[1] || req.country_id) +
+      "\n👑 فرمانروا: " + safe(c?.[2] || "—") +
+      "\n🏙 پایتخت: " + safe(c?.[3] || "—") +
+      "\n👥 جمعیت آغازین: " + (c ? fmt(c[4]) : "—") +
+      "\n💰 خزانه آغازین: " + (c ? money(c[5]) : "—") +
+      "\n🕒 زمان ثبت درخواست: " + safe(submittedAt) +
+      "\n📢 عضویت در کانال بازی: " + safe(membership) +
+      "\n🤖 وضعیت حساب در بازی: " + (req.approved ? "دارای کشور تأییدشده" : "هنوز تأیید نشده") +
+      "\n⛔ مسدودیت ربات: " + (req.bot_blocked ? "بله" : "خیر") +
+      "\n━━━━━━━━━━━━━━━━━━",
     K([
       [{ text: "✅ تأیید و واگذاری کشور", callback_data: "approve_country:" + id }],
       [{ text: "❌ رد درخواست", callback_data: "reject_country:" + id }],
