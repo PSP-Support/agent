@@ -279,9 +279,9 @@ bot.use(async (ctx, next) => {
             text: "ابتدا عضویت اجباری را تکمیل کنید.",
             show_alert: true,
           });
-          await ctx.reply(text, { reply_markup: K(rows) });
+          await ctx.reply(text, { reply_markup: playerK(rows) });
         } else if (ctx.message) {
-          await ctx.reply(text, { reply_markup: K(rows) });
+          await ctx.reply(text, { reply_markup: playerK(rows) });
         }
         return;
       }
@@ -317,7 +317,7 @@ bot.use(async (ctx, next) => {
           else if (ctx.message)
             await ctx.reply(
               "⛔️ امکانات بازی شما تا تسویه وام سررسیدشده موقتاً قفل است. فقط بازپرداخت بدهی فعال است.",
-              { reply_markup: K(rows) },
+              { reply_markup: playerK(rows) },
             );
           return;
         }
@@ -759,14 +759,14 @@ const countryMenu = async (ctx, continent = "all", page = 0, editMode = false) =
     "\nکشورها: " +
     filtered.length +
     "\n\nکشور مورد نظر را انتخاب کنید:";
-  if (editMode) await edit(ctx, text, K(rows));
-  else await say(ctx, text, K(rows));
+  if (editMode) await edit(ctx, text, playerK(rows));
+  else await say(ctx, text, playerK(rows));
 };
 async function chooseCountry(ctx) {
   await say(
     ctx,
     "<b>مرحله ۱ از ۳ — انتخاب کشور</b>\n\nسناریوی تاریخی سال ۱۹۱۴. ابتدا قاره را انتخاب کنید یا در میان همه‌ی کشورها جستجو کنید:",
-    K([
+    playerK([
       [
         { text: continentNames.europe, callback_data: "cc:europe" },
         { text: continentNames.asia, callback_data: "cc:asia" },
@@ -951,7 +951,7 @@ async function openStore(ctx) {
   await edit(
     ctx,
     "<b>🏪 فروشگاه کشور</b>\nساخت پروژه فقط مواد اولیه مصرف می‌کند؛ خزانه کسر نمی‌شود. ارزش مرجع برای مقایسه نمایش داده می‌شود.\nدسته را انتخاب کنید:",
-    K([
+    playerK([
       ...storeCats.map((c) => [{ text: c.name, callback_data: "shopcat:" + c.id }]),
       [{ text: "🛡️ تسلیحات مخصوص کشور", callback_data: "shopweapons" }],
       [{ text: "🏛️ بازگشت به دربار", callback_data: "m:n" }],
@@ -976,7 +976,7 @@ async function openStoreCategory(ctx, id) {
     "<b>" +
       c.name +
       "</b>\n\nابتدا نام و قیمت پروژه‌ها را ببینید. برای مشاهده‌ی کاربرد، اثر، مواد اولیه و هزینه‌های آن، پروژه را انتخاب کنید.\n\n💵 قیمت‌ها دلاری هستند.",
-    K(rows),
+    playerK(rows),
   );
 }
 
@@ -1018,7 +1018,7 @@ bot.command("start", async (ctx) => {
   await say(
     ctx,
     "<b>شاه شاهان</b>\n\nبازی راهبرد و اداره‌ی کشور در جهان تاریخی سال ۱۹۱۴.\n\nبرای آغاز حکومت، کشور خود را انتخاب کنید.",
-    K([[{ text: "📜 آغاز بازی", callback_data: "start" }]]),
+    playerK([[{ text: "📜 آغاز بازی", callback_data: "start" }]]),
   );
 });
 bot.command("admin", async (ctx) => {
@@ -1077,7 +1077,7 @@ bot.callbackQuery(/^shopweapons$/, async (ctx) => {
   await edit(
     ctx,
     "<b>🛡️ صنایع و بازار تسلیحات</b>\n\nسلاح‌های بومی کشور در دسته‌ی مربوط تولید می‌شوند. سلاح خارجی فقط از کشورهایی که آن را در انبار دارند خریداری می‌شود.",
-    K([
+    playerK([
       [
         { text: "🪖 نیروی زمینی", callback_data: "weaponcat:land" },
         { text: "✈️ نیروی هوایی", callback_data: "weaponcat:air" },
@@ -1111,7 +1111,7 @@ bot.callbackQuery(/^weaponcat:(land|air|navy)$/, async (ctx) => {
       "</b>\n\n" +
       weaponCategoryInfo[cat].desc +
       "\n\nفقط سلاح‌های بومی ثبت‌شده برای کشور شما در اینجا قابل تولید هستند.",
-    K(rows),
+    playerK(rows),
   );
 });
 bot.callbackQuery(/^shopdetail:([a-z_]+)$/, async (ctx) => {
@@ -1141,7 +1141,7 @@ bot.callbackQuery(/^shopdetail:([a-z_]+)$/, async (ctx) => {
       "\n🧱 <b>مواد اولیه:</b> " +
       materials +
       "\n🔧 <b>هزینه‌های دوره‌ای:</b> پس از ساخت در گزارش مالی و وضعیت کشور محاسبه می‌شود.\n\nبا زدن دکمه‌ی تأیید، فقط مواد اولیه از انبار کم می‌شود؛ خزانه تغییری نمی‌کند.",
-    K([
+    playerK([
       [{ text: "✅ تأیید ساخت · بدون پرداخت نقدی", callback_data: "shopbuy:" + item[0] }],
       [{ text: "↩️ بازگشت به فهرست", callback_data: "shopcat:" + (cat?.id || "buildings") }],
       [{ text: "🏪 فروشگاه", callback_data: "shop" }],
@@ -1178,7 +1178,7 @@ bot.callbackQuery(/^shopbuy:([a-z_]+)$/, async (ctx) => {
                 .map(([r, n]) => resourceNames[r] + " " + fmt(n - Number(row[r] || 0)))
                 .join("، ")
             : "موجودی پول کافی نیست."),
-        K([
+        playerK([
           [{ text: "🏪 فروشگاه", callback_data: "shop" }],
           [{ text: "🏛️ دربار", callback_data: "m:n" }],
         ]),
@@ -1227,7 +1227,7 @@ bot.callbackQuery(/^shopbuy:([a-z_]+)$/, async (ctx) => {
         "\n💰 خزانه تغییر نکرد: " +
         money(Number(row.treasury)) +
         "\n\n🔧 هزینه‌های نگهداری/درآمد دوره‌ای در بخش وضعیت کشور و گزارش مالی قابل مشاهده است.",
-      K([
+      playerK([
         [
           {
             text: "🏪 ادامه ساخت",
@@ -1281,7 +1281,7 @@ bot.callbackQuery(/^weaponlist$/, async (ctx) => {
   await edit(
     ctx,
     "<b>📦 عرضه‌ی تسلیحات از انبار</b>\n\nبا انتخاب هر سلاح، یک واحد از انبار برای فروش عرضه می‌شود. قیمت فروش ۱۲۵٪ قیمت پایه‌ی تولید است و پس از معامله به خزانه‌ی شما واریز می‌شود.",
-    K(rows),
+    playerK(rows),
   );
 });
 bot.callbackQuery(/^weaponoffer:([a-z0-9_]+)$/, async (ctx) => {
@@ -1323,7 +1323,7 @@ bot.callbackQuery(/^weaponoffer:([a-z0-9_]+)$/, async (ctx) => {
     await say(
       ctx,
       "📨 یک واحد " + weaponLabel(w) + " با قیمت " + money(price) + " برای فروش عرضه شد.",
-      K([
+      playerK([
         [{ text: "🛒 مشاهده‌ی بازار", callback_data: "weaponmarket" }],
         [{ text: "📦 انبار", callback_data: "weaponlist" }],
       ]),
@@ -1372,7 +1372,7 @@ bot.callbackQuery(/^weaponmarket$/, async (ctx) => {
   await edit(
     ctx,
     "<b>🛒 بازار بین‌المللی تسلیحات</b>\n\nسلاح‌های عرضه‌شده توسط دیگر کشورها را بخرید. مبلغ معامله مستقیم به خزانه‌ی فروشنده واریز می‌شود.",
-    K(rows),
+    playerK(rows),
   );
 });
 bot.callbackQuery(/^weaponmarketbuy:(\d+)$/, async (ctx) => {
@@ -1450,7 +1450,7 @@ bot.callbackQuery(/^weaponmarketbuy:(\d+)$/, async (ctx) => {
         money(offer.unit_price) +
         "\nخزانه‌ی شما: " +
         money(Number(buyer.treasury) - Number(offer.unit_price)),
-      K([
+      playerK([
         [{ text: "🛒 بازار تسلیحات", callback_data: "weaponmarket" }],
         [{ text: "🛡️ تسلیحات", callback_data: "shopweapons" }],
       ]),
@@ -1487,7 +1487,7 @@ bot.callbackQuery(/^weaponinfo:([a-z0-9_]+)$/, async (ctx) => {
       "\n📌 <b>کاربرد:</b> " +
       use +
       "\n🏭 <b>پیش‌نیاز:</b> کارخانه تسلیحات فعال\n📦 <b>محل تحویل:</b> انبار تسلیحات کشور\n🔧 <b>نگهداری:</b> تجهیزات مصرف‌شده در نیروها هزینه نگهداری دارند؛ موجودی انبار به‌تنهایی نیروی فعال محسوب نمی‌شود.\n\nبرای تولید یک واحد، تأیید کنید.",
-    K([
+    playerK([
       [{ text: "✅ تولید با مصرف منابع", callback_data: "weaponbuy:" + w[0] }],
       [{ text: "↩️ فهرست تسلیحات", callback_data: "shopweapons" }],
     ]),
@@ -1523,7 +1523,7 @@ bot.callbackQuery(/^weaponbuy:([a-z0-9_]+)$/, async (ctx) => {
       await say(
         ctx,
         "برای تولید سلاح ابتدا کارخانه تسلیحات بسازید.",
-        K([
+        playerK([
           [{ text: "🏭 ساخت کارخانه", callback_data: "shopbuy:arms_factory" }],
           [{ text: "↩️ تسلیحات", callback_data: "shopweapons" }],
         ]),
@@ -1565,7 +1565,7 @@ bot.callbackQuery(/^weaponbuy:([a-z0-9_]+)$/, async (ctx) => {
         resourceCostDescription(costs) +
         "\nخزانه تغییر نکرد: " +
         money(Number(row.treasury)),
-      K([
+      playerK([
         [{ text: "🛡️ ادامه تسلیحات", callback_data: "shopweapons" }],
         [{ text: "🏛️ دربار", callback_data: "m:n" }],
       ]),
@@ -1641,7 +1641,7 @@ bot.on("message:text", async (ctx) => {
           "</blockquote>";
     await ctx.reply(preview, {
       parse_mode: "HTML",
-      reply_markup: K([
+      reply_markup: playerK([
         [{ text: "✅ تأیید و ارسال", callback_data: "letter:confirm" }],
         [{ text: "❌ انصراف", callback_data: "letter:cancel" }],
       ]),
@@ -1705,7 +1705,7 @@ bot.on("message:text", async (ctx) => {
           (country(target.country_id)?.[1] || "کشور") +
           "\n\nنوع منبع را انتخاب کنید:",
         {
-          reply_markup: K([
+          reply_markup: playerK([
             [
               { text: "🌾 غله (تن)", callback_data: "intlgrantresource:grain" },
               { text: "🪨 زغال‌سنگ (تن)", callback_data: "intlgrantresource:coal" },
@@ -1764,7 +1764,7 @@ bot.on("message:text", async (ctx) => {
           unit +
           "\n\nآیا این اعطا انجام شود؟",
         {
-          reply_markup: K([
+          reply_markup: playerK([
             [
               { text: "✅ تأیید و اعطا", callback_data: "intlgrantconfirm" },
               { text: "❌ لغو", callback_data: "intlgrantcancel" },
@@ -1787,25 +1787,25 @@ bot.on("message:text", async (ctx) => {
     }
     if (menuText === "🪪 درخواست‌های کشور") {
       await ctx.reply("درخواست‌های کشور:", {
-        reply_markup: K([[{ text: "🪪 باز کردن درخواست‌ها", callback_data: "intlrequests" }]]),
+        reply_markup: playerK([[{ text: "🪪 باز کردن درخواست‌ها", callback_data: "intlrequests" }]]),
       });
       return;
     }
     if (menuText === "🔍 بازرسی") {
       await ctx.reply("بازرسی کشورها:", {
-        reply_markup: K([[{ text: "🔍 فهرست بازیکنان", callback_data: "intlplayers" }]]),
+        reply_markup: playerK([[{ text: "🔍 فهرست بازیکنان", callback_data: "intlplayers" }]]),
       });
       return;
     }
     if (menuText === "💳 وام‌دهی") {
       await ctx.reply("وام‌دهی:", {
-        reply_markup: K([[{ text: "💳 دفتر وام‌ها", callback_data: "intlloans" }]]),
+        reply_markup: playerK([[{ text: "💳 دفتر وام‌ها", callback_data: "intlloans" }]]),
       });
       return;
     }
     if (menuText === "📦 افزودن منابع") {
       await ctx.reply("افزودن منابع:", {
-        reply_markup: K([[{ text: "📦 انتخاب کشور", callback_data: "intlresources" }]]),
+        reply_markup: playerK([[{ text: "📦 انتخاب کشور", callback_data: "intlresources" }]]),
       });
       return;
     }
@@ -1891,7 +1891,7 @@ bot.on("message:text", async (ctx) => {
         { parse_mode: "HTML", reply_markup: nationReply() },
       );
       await ctx.reply("دفتر حساب:", {
-        reply_markup: K([[{ text: "📒 دفتر حساب", callback_data: "ledger" }]]),
+        reply_markup: playerK([[{ text: "📒 دفتر حساب", callback_data: "ledger" }]]),
       });
       return;
     }
@@ -1901,7 +1901,7 @@ bot.on("message:text", async (ctx) => {
         reply_markup: nationReply(),
       });
       await ctx.reply("تنظیم مالیات و تعرفه:", {
-        reply_markup: K([
+        reply_markup: playerK([
           [
             { text: "➖ مالیات", callback_data: "adj:tax:-1" },
             { text: "➕ مالیات", callback_data: "adj:tax:1" },
@@ -1920,7 +1920,7 @@ bot.on("message:text", async (ctx) => {
         { parse_mode: "HTML", reply_markup: nationReply() },
       );
       await ctx.reply("توسعه‌ی تولید:", {
-        reply_markup: K([
+        reply_markup: playerK([
           [{ text: "🏭 توسعه‌ی صنعت", callback_data: "build:industry" }],
           [{ text: "🌾 توسعه‌ی کشاورزی", callback_data: "build:agriculture" }],
           [{ text: "🛤 بهبود زیرساخت", callback_data: "build:infrastructure" }],
@@ -1934,7 +1934,7 @@ bot.on("message:text", async (ctx) => {
         { parse_mode: "HTML", reply_markup: nationReply() },
       );
       await ctx.reply("تنظیم حقوق و خدمات:", {
-        reply_markup: K([
+        reply_markup: playerK([
           [
             { text: "➖ حقوق", callback_data: "adj:wage:-10" },
             { text: "➕ حقوق", callback_data: "adj:wage:10" },
@@ -1958,7 +1958,7 @@ bot.on("message:text", async (ctx) => {
           "\n\n👇 نوع تجهیز را انتخاب کنید:",
         {
           parse_mode: "HTML",
-          reply_markup: K([
+          reply_markup: playerK([
             [{ text: "🪖 واحد زمینی — 40 آهن +20 پارچه +50 غله", callback_data: "mil:army" }],
             [{ text: "✈️ گروه هوایی — 120 آهن +60 پارچه +20 سوخت", callback_data: "mil:air" }],
             [{ text: "⚓ واحد ناوگانی — 600 آهن +300 زغال +100 سوخت", callback_data: "mil:navy" }],
@@ -1989,7 +1989,7 @@ bot.on("message:text", async (ctx) => {
           "\n\nاز بخش موردنظر انتخاب کنید:",
         {
           parse_mode: "HTML",
-          reply_markup: K([
+          reply_markup: playerK([
             [{ text: "📈 بورس بین‌المللی کالاها · نفت، طلا و غلات", callback_data: "n:stocks" }],
             [{ text: "📋 قراردادها و پیمان‌های من · پیگیری", callback_data: "tc:center" }],
             [{ text: "📜 پیشنهاد قرارداد تجاری", callback_data: "tradeoffer" }],
@@ -2012,7 +2012,7 @@ bot.on("message:text", async (ctx) => {
       await say(
         ctx,
         "🛒 بازار بین کشورها",
-        K([
+        playerK([
           [{ text: "📈 ورود به بورس و کالا", callback_data: "n:stocks" }],
           [{ text: "📜 مرکز قراردادهای تجاری", callback_data: "tc:center" }],
         ]),
@@ -2022,7 +2022,7 @@ bot.on("message:text", async (ctx) => {
     if (k === "settings") {
       await ctx.reply("⚙️ تنظیمات اداره", { reply_markup: nationReply() });
       await ctx.reply("مقادیر اداره:", {
-        reply_markup: K([
+        reply_markup: playerK([
           [
             { text: "➖ مالیات", callback_data: "adj:tax:-1" },
             { text: "➕ مالیات", callback_data: "adj:tax:1" },
@@ -2149,7 +2149,7 @@ bot.on("message:text", async (ctx) => {
             money(tradeState.quantity * price) +
             "\n\nدارایی تا فروش یا لغو سفارش در امانت بازار است.",
           {
-            reply_markup: K([
+            reply_markup: playerK([
               [{ text: "📈 مشاهده‌ی سفارش‌ها", callback_data: "n:stocks" }],
               [{ text: "💼 پشتوانه بورسی", callback_data: "assetportfolio" }],
             ]),
@@ -2211,7 +2211,7 @@ bot.on("message:text", async (ctx) => {
       await edit(
         ctx,
         "مرحله ۲: منبعی را که در مقابل می‌خواهید دریافت کنید انتخاب کنید.",
-        K([
+        playerK([
           [
             { text: "🌾 غله", callback_data: "tc:want:grain" },
             { text: "🪨 زغال", callback_data: "tc:want:coal" },
@@ -2247,7 +2247,7 @@ bot.on("message:text", async (ctx) => {
           " به‌ازای هر واحد حمل\n✈️ هوایی: " +
           money(economyScale * 4) +
           " به‌ازای هر واحد حمل",
-        K([
+        playerK([
           [{ text: "🚢 دریایی", callback_data: "tc:route:sea" }],
           [{ text: "🚆 زمینی", callback_data: "tc:route:land" }],
           [{ text: "✈️ هوایی", callback_data: "tc:route:air" }],
@@ -2337,7 +2337,7 @@ bot.on("message:text", async (ctx) => {
             money(tradeState.quantity * price) +
             "\n\nمنابع تا زمان فروش در امانت بازار نگه داشته می‌شوند.",
           {
-            reply_markup: K([
+            reply_markup: playerK([
               [{ text: "🛒 مشاهده‌ی بازار", callback_data: "n:trade" }],
               [{ text: "🏛️ دربار", callback_data: "m:n" }],
             ]),
@@ -2363,7 +2363,7 @@ bot.on("message:text", async (ctx) => {
     await say(
       ctx,
       "کشوری با این عبارت پیدا نشد. دوباره جستجو کنید.",
-      K([
+      playerK([
         [{ text: "🔎 جستجوی دوباره", callback_data: "cs" }],
         [{ text: "↩️ قاره‌ها", callback_data: "start" }],
       ]),
@@ -2387,7 +2387,7 @@ bot.on("message:text", async (ctx) => {
     [{ text: "🔎 جستجوی دوباره", callback_data: "cs" }],
     [{ text: "↩️ قاره‌ها", callback_data: "start" }],
   );
-  await say(ctx, "<b>نتایج جستجو</b>\n\nنتایج: " + matches.length, K(rows));
+  await say(ctx, "<b>نتایج جستجو</b>\n\nنتایج: " + matches.length, playerK(rows));
 });
 bot.callbackQuery(/^lockedcountry:(.+)$/, async (ctx) => {
   await ctx.answerCallbackQuery({
@@ -2416,7 +2416,7 @@ bot.callbackQuery(/^c:(.+)$/, async (ctx) => {
     await say(
       ctx,
       "🔒 این کشور در اختیار بازیکن دیگری است و نمی‌توانید برای آن درخواست بدهید.",
-      K([[{ text: "🌍 انتخاب کشور دیگر", callback_data: "start" }]]),
+      playerK([[{ text: "🌍 انتخاب کشور دیگر", callback_data: "start" }]]),
     );
     return;
   }
@@ -2427,7 +2427,7 @@ bot.callbackQuery(/^c:(.+)$/, async (ctx) => {
   await say(
     ctx,
     "<b>تأیید انتخاب کشور</b>\n\nآیا می‌خواهید درخواست تصاحب این کشور را برای مدیر بازی ارسال کنید؟\n\nنام و مشخصات کشور تا زمان تأیید نمایش داده نمی‌شود.",
-    K([
+    playerK([
       [{ text: "✅ تأیید و ارسال درخواست", callback_data: "request_country" }],
       [{ text: "🔄 انتخاب دوباره", callback_data: "start" }],
     ]),
@@ -2440,7 +2440,7 @@ bot.callbackQuery(/^request_country$/, async (ctx) => {
     await say(
       ctx,
       "ابتدا یک کشور انتخاب کنید.",
-      K([[{ text: "انتخاب کشور", callback_data: "start" }]]),
+      playerK([[{ text: "انتخاب کشور", callback_data: "start" }]]),
     );
     return;
   }
@@ -2469,7 +2469,7 @@ bot.callbackQuery(/^request_country$/, async (ctx) => {
     await say(
       ctx,
       "🔒 این کشور همین حالا به بازیکن دیگری واگذار شده است. لطفاً کشور دیگری انتخاب کنید.",
-      K([[{ text: "🌍 انتخاب کشور دیگر", callback_data: "start" }]]),
+      playerK([[{ text: "🌍 انتخاب کشور دیگر", callback_data: "start" }]]),
     );
     return;
   }
@@ -2499,7 +2499,7 @@ bot.callbackQuery(/^request_country$/, async (ctx) => {
         "\n💵 خزانه‌ی آغازین: " +
         money(c[5]),
       {
-        reply_markup: K([
+        reply_markup: playerK([
           [{ text: "✅ تأیید و واگذاری", callback_data: "approve_country:" + req.id }],
           [{ text: "❌ رد درخواست", callback_data: "reject_country:" + req.id }],
         ]),
@@ -2603,7 +2603,7 @@ bot.callbackQuery(/^approve_country:(\d+)$/, async (ctx) => {
     await edit(
       ctx,
       "✅ درخواست تأیید شد و کشور واگذار شد.",
-      K([
+      playerK([
         [{ text: "↩️ بازگشت به فهرست درخواست‌ها", callback_data: "intlrequests" }],
         [{ text: "🌐 سازمان بین‌الملل", callback_data: "intlhome" }],
       ]),
@@ -2633,7 +2633,7 @@ bot.callbackQuery(/^reject_country:(\d+)$/, async (ctx) => {
   await edit(
     ctx,
     "<b>❌ علت رد درخواست را انتخاب کنید</b>\nبازیکن علت رد را به‌صورت شخصی‌سازی‌شده دریافت می‌کند.",
-    K(rows),
+    playerK(rows),
   );
 });
 bot.callbackQuery(/^reject_country_reason:(\d+):([1-6])$/, async (ctx) => {
@@ -2653,7 +2653,7 @@ bot.callbackQuery(/^reject_country_reason:(\d+):([1-6])$/, async (ctx) => {
     await edit(
       ctx,
       "توضیح تکمیلی علت رد را ارسال کنید. برای لغو به فهرست درخواست‌ها بازگردید.",
-      K([[{ text: "↩️ بازگشت به درخواست", callback_data: "intlrequest:" + id }]]),
+      playerK([[{ text: "↩️ بازگشت به درخواست", callback_data: "intlrequest:" + id }]]),
     );
     return;
   }
@@ -2670,7 +2670,7 @@ async function finalizeCountryRejection(ctx, id, reason, note) {
     await edit(
       ctx,
       "این درخواست قبلاً بررسی شده یا وجود ندارد.",
-      K([[{ text: "↩️ فهرست درخواست‌ها", callback_data: "intlrequests" }]]),
+      playerK([[{ text: "↩️ فهرست درخواست‌ها", callback_data: "intlrequests" }]]),
     );
     return;
   }
@@ -2696,7 +2696,7 @@ async function finalizeCountryRejection(ctx, id, reason, note) {
         reason +
         (note ? "\n📝 توضیح سازمان: " + note : "") +
         "\n\nمی‌توانید پس از رفع مورد اعلام‌شده، کشور دیگری را انتخاب و درخواست جدید ثبت کنید.",
-      { reply_markup: K([[{ text: "🌍 انتخاب کشور دیگر", callback_data: "start" }]]) },
+      { reply_markup: playerK([[{ text: "🌍 انتخاب کشور دیگر", callback_data: "start" }]]) },
     );
     notificationSent = true;
   } catch (error) {
@@ -2713,7 +2713,7 @@ async function finalizeCountryRejection(ctx, id, reason, note) {
   await edit(
     ctx,
     "❌ درخواست رد شد و نتیجه برای بازیکن ارسال شد.",
-    K([
+    playerK([
       [{ text: "↩️ بازگشت به فهرست درخواست‌ها", callback_data: "intlrequests" }],
       [{ text: "🌐 بازگشت به سازمان بین‌الملل", callback_data: "intlhome" }],
     ]),
@@ -2842,7 +2842,7 @@ bot.callbackQuery(
       return edit(
         ctx,
         `<b>💰 خزانه و دفتر حساب</b>\nمانده: ${money(p.treasury)}\nدرآمد روزانه‌ی قابل دریافت: ${money(d.income)}\n\n💡 هزینه‌ی نقدی روزانه وجود ندارد؛ خزانه برای ارتقای کشور، ساخت سازه‌ها و خرید استفاده می‌شود. منابع در هر نوبت بر اساس جمعیت و دارایی‌ها مصرف می‌شوند.`,
-        K([
+        playerK([
           [{ text: "📒 دفتر حساب", callback_data: "ledger" }],
           [{ text: "🏗️ ارتقای کشور", callback_data: "shop" }],
           [{ text: "↩️ بازگشت", callback_data: "m:n" }],
@@ -2852,7 +2852,7 @@ bot.callbackQuery(
       return edit(
         ctx,
         `<b>🧾 مالیات و تعرفه</b>\nمالیات: ${p.tax_rate}٪ | تعرفه: ${p.tariff}٪\n\nمالیات بیشتر درآمد را افزایش می‌دهد اما ثبات و مشروعیت را کاهش می‌دهد.`,
-        K([
+        playerK([
           [
             { text: "➖ مالیات", callback_data: "adj:tax:-1" },
             { text: "➕ مالیات", callback_data: "adj:tax:1" },
@@ -2868,7 +2868,7 @@ bot.callbackQuery(
       return edit(
         ctx,
         `<b>🏭 تولید و منابع</b>\nصنعت: ${p.industry} | کشاورزی: ${p.agriculture}\nغله: ${resourceAmount("grain", p.grain)} | زغال‌سنگ: ${resourceAmount("coal", p.coal)} | آهن: ${resourceAmount("iron", p.iron)} | پارچه: ${resourceAmount("cloth", p.cloth)}\n🛢 نفت خام: ${resourceAmount("oil_stock", p.oil_stock || 0)}\nتولید نفت خام: ${resourceAmount("oil_stock", d.oilProduction)} در روز | مصرف نفت خام: ${resourceAmount("oil_stock", d.oilConsumption)} در روز\n\nتوسعه‌ی هر واحد نیازمند خزانه و مواد اولیه است.`,
-        K([
+        playerK([
           [
             { text: "🏭 صنعت", callback_data: "build:industry" },
             { text: "🌾 کشاورزی", callback_data: "build:agriculture" },
@@ -2887,7 +2887,7 @@ bot.callbackQuery(
       return edit(
         ctx,
         `<b>👥 جمعیت و خدمات</b>\nجمعیت: ${fmt(p.population)}\nآموزش: ${p.education} | سلامت: ${p.health}\nحقوق متوسط: ${money(p.wage)}\nبودجه‌ی خدمات روزانه: ${money(p.service_budget)}`,
-        K([
+        playerK([
           [
             { text: "➖ حقوق", callback_data: "adj:wage:-10" },
             { text: "➕ حقوق", callback_data: "adj:wage:10" },
@@ -2903,7 +2903,7 @@ bot.callbackQuery(
       return edit(
         ctx,
         `<b>🛡️ ارتش و ناوگان</b>\nارتش: ${p.army} | ناوگان: ${p.navy}\nروحیه: ${p.morale}٪\nمصرف دوره‌ای: غله، نفت، زغال و تجهیزات بر اساس اندازه‌ی نیروها؛ هزینه‌ی نقدی روزانه ندارد.`,
-        K([
+        playerK([
           [{ text: "🪖 جذب ارتش", callback_data: "mil:army" }],
           [{ text: "⚓ ساخت ناوگان", callback_data: "mil:navy" }],
           [{ text: "🔧 تعمیر تسلیحات آسیب‌دیده", callback_data: "weaponrepair" }],
@@ -2914,7 +2914,7 @@ bot.callbackQuery(
       return edit(
         ctx,
         "<b>⚙️ تنظیمات اداره</b>\nمقادیر مالیات، تعرفه، حقوق و بودجه‌ی خدمات را با دکمه‌های + و − تغییر دهید.",
-        K([
+        playerK([
           [
             { text: "➖ مالیات", callback_data: "adj:tax:-1" },
             { text: "➕ مالیات", callback_data: "adj:tax:1" },
@@ -2954,7 +2954,7 @@ bot.callbackQuery(
           "\n📋 قراردادهای تجاری در انتظار: " +
           contracts +
           "\n\nاز بخش موردنظر انتخاب کنید:",
-        K([
+        playerK([
           [{ text: "📈 بورس بین‌المللی کالاها · نفت، طلا و غلات", callback_data: "n:stocks" }],
           [{ text: "📋 قراردادها و پیمان‌های من · پیگیری", callback_data: "tc:center" }],
           [{ text: "📜 پیشنهاد قرارداد تجاری", callback_data: "tradeoffer" }],
@@ -2972,7 +2972,7 @@ bot.callbackQuery(
       return edit(
         ctx,
         "بازار نفت، طلا و غلات اکنون در بورس کالا ادغام شده است.",
-        K([
+        playerK([
           [{ text: "📈 ورود به بورس و کالا", callback_data: "n:stocks" }],
           [{ text: "↩️ بازگشت به دربار", callback_data: "m:n" }],
         ]),
@@ -3020,7 +3020,7 @@ bot.callbackQuery(
       return edit(
         ctx,
         "<b>🌐 بازار تجارت و بورس کشورها</b>\n\nدر این بورس فقط محصولات و منابعی نمایش داده می‌شود که کشورهای بازیکنان خودشان عرضه کرده‌اند. هیچ کالایی از سیستم یا بازار پایه فروخته نمی‌شود.\n\nبرای خرید، محصول یک کشور را انتخاب کنید؛ برای فروش، محصول کشور خود را عرضه کنید.",
-        K(rows),
+        playerK(rows),
       );
     }
   },
@@ -3032,7 +3032,7 @@ bot.callbackQuery("n:internal", async (ctx) => {
   await edit(
     ctx,
     "<b>🏛️ سیاست داخلی و اداره کشور</b>\n━━━━━━━━━━━━━━━━━━\nبخش موردنظر را انتخاب کنید.",
-    K([
+    playerK([
       [
         { text: "👥 ساختار جمعیت", callback_data: "internal:population" },
         { text: "💰 سیاست مالیاتی", callback_data: "internal:tax" },
@@ -3239,7 +3239,7 @@ bot.callbackQuery(
       [{ text: "↩️ بازگشت به سیاست داخلی", callback_data: "n:internal" }],
       [{ text: "🏛️ بازگشت به دربار", callback_data: "m:n" }],
     );
-    await edit(ctx, body, K(rows));
+    await edit(ctx, body, playerK(rows));
   },
 );
 bot.callbackQuery(/^internal:action:(stability|health)$/, async (ctx) => {
@@ -3291,7 +3291,7 @@ bot.callbackQuery(/^internal:action:(stability|health)$/, async (ctx) => {
       "٪ | سلامت: " +
       fmt(fresh.health) +
       "٪",
-    K([
+    playerK([
       [{ text: "🏛️ سیاست داخلی", callback_data: "n:internal" }],
       [{ text: "🏛️ دربار", callback_data: "m:n" }],
     ]),
@@ -3321,7 +3321,7 @@ bot.callbackQuery(/^commodity:([A-Z]+)$/, async (ctx) => {
       x.change_pct +
       "٪\nموجودی شما: " +
       fmt(x.units),
-    K([
+    playerK([
       [{ text: "🟢 خرید از بازار پایه", callback_data: "commoditybuy:" + x.symbol }],
       [{ text: "📤 عرضه به کشورهای دیگر", callback_data: "exoffer:commodity:" + x.symbol }],
       [{ text: "🔴 فروش به بازار پایه", callback_data: "commoditysell:" + x.symbol }],
@@ -3368,7 +3368,7 @@ bot.callbackQuery(/^commoditybuy:([A-Z]+)$/, async (ctx) => {
     await say(
       ctx,
       "خرید انجام شد؛ " + money(c.price) + " از خزانه کسر شد.",
-      K([
+      playerK([
         [{ text: "🛢️ ادامه در بازار کالا", callback_data: "n:commodities" }],
         [{ text: "🏛️ بازگشت به دربار", callback_data: "m:n" }],
       ]),
@@ -3425,7 +3425,7 @@ bot.callbackQuery(/^commoditysell:([A-Z]+)$/, async (ctx) => {
     await say(
       ctx,
       "فروش انجام شد؛ " + money(c.price) + " به خزانه افزوده شد.",
-      K([
+      playerK([
         [{ text: "🛢️ ادامه در بازار کالا", callback_data: "n:commodities" }],
         [{ text: "🏛️ بازگشت به دربار", callback_data: "m:n" }],
       ]),
@@ -3442,7 +3442,7 @@ bot.callbackQuery(/^commodityportfolio$/, async (ctx) => {
   return edit(
     ctx,
     "سبد کالاها و سهام در بخش پشتوانه بورسی من یکپارچه شده است.",
-    K([
+    playerK([
       [{ text: "💼 پشتوانه بورسی من", callback_data: "assetportfolio" }],
       [{ text: "📈 بورس و کالا", callback_data: "n:stocks" }],
       [{ text: "🏛️ بازگشت به دربار", callback_data: "m:n" }],
@@ -3475,7 +3475,7 @@ bot.callbackQuery(/^stock:([A-Z]+)$/, async (ctx) => {
       x.change_pct +
       "٪\nسهام شما: " +
       fmt(x.shares),
-    K([
+    playerK([
       [{ text: "🟢 خرید از بازار پایه", callback_data: "stockbuy:" + x.symbol }],
       [{ text: "📤 عرضه به کشورهای دیگر", callback_data: "exoffer:stock:" + x.symbol }],
       [{ text: "🔴 فروش به بازار پایه", callback_data: "stocksell:" + x.symbol }],
@@ -3524,7 +3524,7 @@ bot.callbackQuery(/^stockbuy:([A-Z]+)$/, async (ctx) => {
     await say(
       ctx,
       "✅ یک سهم " + st.symbol + " خریداری شد؛ مبلغ " + money(st.price) + " از خزانه کسر شد.",
-      K([
+      playerK([
         [{ text: "📈 ادامه در بورس", callback_data: "n:stocks" }],
         [{ text: "🏛 بازگشت به دربار", callback_data: "m:n" }],
       ]),
@@ -3574,7 +3574,7 @@ bot.callbackQuery(/^stocksell:([A-Z]+)$/, async (ctx) => {
     await say(
       ctx,
       "✅ یک سهم " + st.symbol + " فروخته شد؛ " + money(st.price) + " به خزانه افزوده شد.",
-      K([
+      playerK([
         [{ text: "📈 ادامه در بورس", callback_data: "n:stocks" }],
         [{ text: "🏛 بازگشت به دربار", callback_data: "m:n" }],
       ]),
@@ -3606,7 +3606,7 @@ bot.callbackQuery(/^exorders$/, async (ctx) => {
   return edit(
     ctx,
     "<b>🌐 سفارش‌های فعال کشورها</b>\nخرید از کشور دیگر: انتخاب سفارش و پرداخت از خزانه‌ی شما.",
-    K(rows),
+    playerK(rows),
   );
 });
 bot.callbackQuery(/^exoffer:(stock|commodity):([A-Z]+)$/, async (ctx) => {
@@ -3633,7 +3633,7 @@ bot.callbackQuery(/^exoffer:(stock|commodity):([A-Z]+)$/, async (ctx) => {
     await say(
       ctx,
       "برای عرضه، ابتدا باید این سهم یا کالا را در پشتوانه‌ی خود داشته باشید.",
-      K([
+      playerK([
         [{ text: "💼 پشتوانه بورسی من", callback_data: "assetportfolio" }],
         [{ text: "📈 بورس", callback_data: "n:stocks" }],
       ]),
@@ -3741,7 +3741,7 @@ bot.callbackQuery(/^exbuy:(\d+)$/, async (ctx) => {
         fmt(o.quantity) +
         "\nمبلغ: " +
         money(total),
-      K([
+      playerK([
         [{ text: "📈 ادامه‌ی بورس", callback_data: "n:stocks" }],
         [{ text: "🏛 دربار", callback_data: "m:n" }],
       ]),
@@ -3786,7 +3786,7 @@ bot.callbackQuery(/^excancel:(\d+)$/, async (ctx) => {
     await say(
       ctx,
       "سفارش لغو شد و دارایی به پشتوانه‌ی شما برگشت.",
-      K([
+      playerK([
         [{ text: "📈 بورس و کالا", callback_data: "n:stocks" }],
         [{ text: "💼 پشتوانه بورسی", callback_data: "assetportfolio" }],
       ]),
@@ -3833,7 +3833,7 @@ bot.callbackQuery(/^assetportfolio$/, async (ctx) => {
             )
             .join("\n\n")
       : "<b>💼 پشتوانه بورسی من</b>\nهنوز سهام یا کالایی در سبد شما نیست.",
-    K([
+    playerK([
       [{ text: "📈 بازگشت به بورس و کالا", callback_data: "n:stocks" }],
       [{ text: "🏛️ بازگشت به دربار", callback_data: "m:n" }],
     ]),
@@ -3844,7 +3844,7 @@ bot.callbackQuery(/^portfolio$/, async (ctx) => {
   return edit(
     ctx,
     "سبد سهام و کالا در بخش پشتوانه بورسی من یکپارچه شده است.",
-    K([
+    playerK([
       [{ text: "💼 پشتوانه بورسی من", callback_data: "assetportfolio" }],
       [{ text: "📈 بورس و کالا", callback_data: "n:stocks" }],
       [{ text: "🏛️ بازگشت به دربار", callback_data: "m:n" }],
@@ -3939,7 +3939,7 @@ bot.callbackQuery(/^partnertrade:(\d+)$/, async (ctx) => {
     await say(
       ctx,
       "برای تجارت مستقیم با این کشور، ابتدا پیمان تجاری را از وزارت امور خارجه بپذیرید.",
-      K([
+      playerK([
         [{ text: "📦 پیشنهاد پیمان تجاری", callback_data: "dipoffer:trade_pact:" + other }],
         [{ text: "↩️ پرونده دیپلماتیک", callback_data: "dip:" + other }],
       ]),
@@ -3969,7 +3969,7 @@ bot.callbackQuery(/^partnertrade:(\d+)$/, async (ctx) => {
     "<b>🛒 تجارت دوجانبه</b>\n\nکشور شریک: " +
       (country(target.country_id)?.[1] || target.display_name) +
       "\n🤝 پیمان تجاری فعال است.\n\nفقط پیشنهادهای همین کشور نمایش داده می‌شود. برای معامله، پیشنهاد کالا را انتخاب کنید یا منابع خود را عرضه کنید.",
-    K(rows),
+    playerK(rows),
   );
 });
 bot.callbackQuery(/^tc:center$/, async (ctx) => {
@@ -3993,7 +3993,7 @@ bot.callbackQuery(/^tc:center$/, async (ctx) => {
       "\n📤 پیشنهادهای ارسال‌شده و در انتظار پاسخ: " +
       outgoing.rows[0].n +
       "\n\nاز یک بخش وارد شوید:",
-    K([
+    playerK([
       [{ text: "✍️ ایجاد و ارسال قرارداد", callback_data: "tradeoffer" }],
       [{ text: "📨 بررسی قراردادهای دریافتی", callback_data: "tc:inbox" }],
       [{ text: "↩️ بازار تجارت", callback_data: "n:trade" }],
@@ -4011,7 +4011,7 @@ bot.callbackQuery(/^tradeoffer$/, async (ctx) => {
   await edit(
     ctx,
     "<b>📜 پیشنهاد قرارداد تجاری</b>\n\nابتدا قاره را انتخاب کنید؛ سپس فهرست کشورها بر اساس قاره نمایش داده می‌شود.",
-    K(rows),
+    playerK(rows),
   );
 });
 bot.callbackQuery(
@@ -4047,7 +4047,7 @@ bot.callbackQuery(
       "<b>📜 پیشنهاد قرارداد تجاری</b>\nقاره: " +
         continentNames[region] +
         "\n\nفقط نام کشورها نمایش داده می‌شود. کشور موردنظر را انتخاب کنید:",
-      K(rows),
+      playerK(rows),
     );
   },
 );
@@ -4074,7 +4074,7 @@ bot.callbackQuery(/^tc:country:([a-z0-9_]+)$/, async (ctx) => {
   return edit(
     ctx,
     "<b>کشور طرف قرارداد</b>\n\n🌍 " + c[1] + "\n\nبرای ادامه، کشور را انتخاب کنید:",
-    K([
+    playerK([
       [{ text: c[1], callback_data: "tc:partner:" + target.telegram_id }],
       [{ text: "↩️ بازگشت به فهرست کشورها", callback_data: "tc:continent:" + continentOf(id) }],
     ]),
@@ -4096,7 +4096,7 @@ bot.callbackQuery(/^tc:partner:(\d+)$/, async (ctx) => {
     await say(
       ctx,
       "برای قرارداد تجاری باید ابتدا پیمان تجاری با این کشور فعال باشد.",
-      K([
+      playerK([
         [{ text: "📦 پیشنهاد پیمان تجاری", callback_data: "dipoffer:trade_pact:" + other }],
         [{ text: "↩️ بازگشت", callback_data: "n:trade" }],
       ]),
@@ -4109,7 +4109,7 @@ bot.callbackQuery(/^tc:partner:(\d+)$/, async (ctx) => {
     "<b>📜 قرارداد با " +
       (country(target.country_id)?.[1] || target.display_name) +
       "</b>\n\nمرحله ۱: منبعی را که شما می‌فرستید انتخاب کنید.",
-    K([
+    playerK([
       [
         { text: "🌾 غله", callback_data: "tc:offer:grain" },
         { text: "🪨 زغال", callback_data: "tc:offer:coal" },
@@ -4185,7 +4185,7 @@ bot.callbackQuery(/^tc:route:(sea|land|air)$/, async (ctx) => {
       "\nهزینه‌ی برآوردی: " +
       money(st.transit_cost) +
       "\n\nچه کسی هزینه‌ی حمل را می‌پردازد؟",
-    K([
+    playerK([
       [{ text: "📤 فرستنده / فروشنده", callback_data: "tc:payer:seller" }],
       [{ text: "📥 گیرنده / خریدار", callback_data: "tc:payer:buyer" }],
       [{ text: "لغو", callback_data: "n:trade" }],
@@ -4216,7 +4216,7 @@ bot.callbackQuery(/^tc:payer:(seller|buyer)$/, async (ctx) => {
       " — پرداخت توسط " +
       (st.transit_payer === "seller" ? "فرستنده" : "گیرنده") +
       "\n\nبا ارسال، کالاهای ارسالی شما تا قبول یا رد پیشنهاد رزرو می‌شوند.",
-    K([
+    playerK([
       [{ text: "📨 ارسال قرارداد", callback_data: "tc:send" }],
       [{ text: "❌ لغو", callback_data: "n:trade" }],
     ]),
@@ -4283,7 +4283,7 @@ bot.callbackQuery(/^tc:send$/, async (ctx) => {
     await say(
       ctx,
       "📨 قرارداد شماره " + c.id + " ارسال شد؛ کالاهای پیشنهادی رزرو شدند.",
-      K([
+      playerK([
         [{ text: "📜 مرکز قراردادهای تجاری", callback_data: "tc:center" }],
         [{ text: "↩️ بازار", callback_data: "n:trade" }],
       ]),
@@ -4317,7 +4317,7 @@ bot.callbackQuery(/^tc:inbox$/, async (ctx) => {
   ]);
   if (!rows.length) rows.push([{ text: "قرارداد دریافتی ندارید", callback_data: "noop" }]);
   rows.push([{ text: "↩️ بازار", callback_data: "n:trade" }]);
-  await edit(ctx, "<b>📨 قراردادهای تجاری دریافتی</b>", K(rows));
+  await edit(ctx, "<b>📨 قراردادهای تجاری دریافتی</b>", playerK(rows));
 });
 bot.callbackQuery(/^tc:view:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
@@ -4352,7 +4352,7 @@ bot.callbackQuery(/^tc:view:(\d+)$/, async (ctx) => {
       " — پرداخت توسط " +
       (x.transit_payer === "seller" ? "فرستنده" : "گیرنده") +
       "\n\nبا قبول قرارداد، کالاها و هزینه‌ی ترانزیت طبق توافق منتقل می‌شوند.",
-    K([
+    playerK([
       [{ text: "✅ قبول و اجرای قرارداد", callback_data: "tc:accept:" + x.id }],
       [{ text: "❌ رد قرارداد", callback_data: "tc:reject:" + x.id }],
       [{ text: "↩️ قراردادها", callback_data: "tc:inbox" }],
@@ -4541,7 +4541,7 @@ bot.callbackQuery(/^tc:accept:(\d+)$/, async (ctx) => {
         formatTradeQuantity(x.want_resource, x.want_quantity) +
         "\nترانزیت پرداخت‌شده: " +
         money(x.transit_cost),
-      K([
+      playerK([
         [{ text: "📨 قراردادهای دریافتی", callback_data: "tc:inbox" }],
         [{ text: "🛒 بازار", callback_data: "n:trade" }],
       ]),
@@ -4587,7 +4587,7 @@ bot.callbackQuery(/^dipsanction:(\d+)$/, async (ctx) => {
     await edit(
       ctx,
       "✅ تحریم اقتصادی لغو شد. تجارت دوباره ممکن است، مگر اینکه تحریم دیگری فعال باشد.",
-      K([
+      playerK([
         [{ text: "↩️ وزارت امور خارجه", callback_data: "n:diplomacy" }],
         [{ text: "📂 پرونده کشور", callback_data: "dip:" + other }],
       ]),
@@ -4608,7 +4608,7 @@ bot.callbackQuery(/^dipsanction:(\d+)$/, async (ctx) => {
   await edit(
     ctx,
     "🚫 تحریم اقتصادی اعمال شد؛ تجارت و قراردادهای مستقیم با این کشور مسدود است.",
-    K([
+    playerK([
       [{ text: "↩️ وزارت امور خارجه", callback_data: "n:diplomacy" }],
       [{ text: "📂 پرونده کشور", callback_data: "dip:" + other }],
     ]),
@@ -4627,7 +4627,7 @@ bot.callbackQuery(/^intlletters$/, async (ctx) => {
   await edit(
     ctx,
     "<b>🌐 دبیرخانه‌ی مکاتبات بین‌المللی</b>\\n\\nاز این بخش می‌توانید نامه‌ای عمومی خطاب به سازمان بین‌الملل و همه کشورها منتشر کنید یا پیام محرمانه‌ای فقط برای یک کشور بفرستید.",
-    K([
+    playerK([
       [
         {
           text: "📜 نامه سرگشاده به سازمان بین‌الملل و همه کشورها",
@@ -4673,7 +4673,7 @@ bot.callbackQuery(/^dipmsg:list$/, async (ctx) => {
   await edit(
     ctx,
     "<b>✉️ مکاتبه محرمانه دیپلماتیک</b>\n\nکشور گیرنده را انتخاب کنید. این پیام فقط برای همان کشور ارسال می‌شود و در کانال خبری منتشر نخواهد شد.",
-    K(rows),
+    playerK(rows),
   );
 });
 bot.callbackQuery(/^dipmsg:to:(\d+)$/, async (ctx) => {
@@ -4704,7 +4704,7 @@ bot.callbackQuery(/^letter:cancel$/, async (ctx) => {
   await say(
     ctx,
     "ارسال نامه لغو شد.",
-    K([[{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]]),
+    playerK([[{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]]),
   );
 });
 bot.callbackQuery(/^letter:confirm$/, async (ctx) => {
@@ -4734,7 +4734,7 @@ bot.callbackQuery(/^letter:confirm$/, async (ctx) => {
     return say(
       ctx,
       "✅ نامه سرگشاده با موفقیت در کانال خبری شاه شاهان منتشر شد.",
-      K([[{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]]),
+      playerK([[{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]]),
     );
   }
   if (state.kind === "private") {
@@ -4759,7 +4759,7 @@ bot.callbackQuery(/^letter:confirm$/, async (ctx) => {
       return say(
         ctx,
         "✅ پیام محرمانه فقط برای " + state.targetCountry + " ارسال شد.",
-        K([[{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]]),
+        playerK([[{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]]),
       );
     } catch (error) {
       console.warn("Private diplomatic message failed:", error?.message || error);
@@ -4814,7 +4814,7 @@ bot.callbackQuery(/^dip:(\d+)$/, async (ctx) => {
         ).rows[0]?.level || 0,
       ) +
       "/3\n\nنوع پیشنهاد یا اقدام را انتخاب کنید:\n\n• اتحاد: افزایش اعتماد و همکاری سیاسی.\n• عدم تعرض: پیمان دوطرفه؛ حمله، پیمان را نقض می‌کند.\n• تجاری: همکاری اقتصادی؛ خریدوفروش همچنان از بازار انجام می‌شود.\n• جنگ: با حمله آغاز می‌شود؛ برای پایان، آتش‌بس پیشنهاد دهید.\n• اعتماد: از ۰ تا ۱۰۰؛ با مذاکرات و پیمان‌ها تغییر می‌کند.",
-    K([
+    playerK([
       [{ text: "🤝 پیشنهاد اتحاد", callback_data: "dipoffer:alliance:" + other }],
       [{ text: "🕊 پیشنهاد عدم تعرض", callback_data: "dipoffer:nonaggression:" + other }],
       [{ text: "📦 پیمان و قرارداد تجاری", callback_data: "dipcommerce:" + other }],
@@ -4863,7 +4863,7 @@ bot.callbackQuery(/^dipcountries$/, async (ctx) => {
   return edit(
     ctx,
     "<b>🤝 اتحادها و تحریم‌های اقتصادی</b>\n\nکشور را انتخاب کنید. تحریم، تجارت مستقیم و قراردادهای تجاری را مسدود می‌کند.",
-    K(rows),
+    playerK(rows),
   );
 });
 bot.callbackQuery(/^diplog:(\d+)$/, async (ctx) => {
@@ -4879,7 +4879,7 @@ bot.callbackQuery(/^diplog:(\d+)$/, async (ctx) => {
   await edit(
     ctx,
     "<b>📜 تاریخچه‌ی مذاکرات</b>\n\n" + (lines.join("\n") || "هنوز اقدام دیپلماتیکی ثبت نشده است."),
-    K([[{ text: "↩️ پرونده‌ی دیپلماتیک", callback_data: "dip:" + other }]]),
+    playerK([[{ text: "↩️ پرونده‌ی دیپلماتیک", callback_data: "dip:" + other }]]),
   );
 });
 bot.callbackQuery(/^dipbreak:(\d+)$/, async (ctx) => {
@@ -4913,7 +4913,7 @@ bot.callbackQuery(/^dipbreak:(\d+)$/, async (ctx) => {
   await edit(
     ctx,
     "پیمان لغو شد؛ اعتماد دوطرفه ۱۰ واحد کاهش یافت.",
-    K([[{ text: "↩️ پرونده‌ی دیپلماتیک", callback_data: "dip:" + other }]]),
+    playerK([[{ text: "↩️ پرونده‌ی دیپلماتیک", callback_data: "dip:" + other }]]),
   );
 });
 bot.callbackQuery(/^battlechoose:(\d+)$/, async (ctx) => {
@@ -4957,7 +4957,7 @@ bot.callbackQuery(/^battlechoose:(\d+)$/, async (ctx) => {
   await edit(
     ctx,
     "<b>⚔️ انتخاب نیروی حمله</b>\n\nحمله جنگ را آغاز می‌کند و ممکن است انبار تسلیحات هر دو کشور آسیب ببیند. هزینه عملیات: 100 واحد سوخت؛ خزانه کسر نمی‌شود.",
-    K(rows),
+    playerK(rows),
   );
 });
 bot.callbackQuery(/^battleattack:(\d+):([a-z0-9_]+)$/, async (ctx) => {
@@ -5116,7 +5116,7 @@ bot.callbackQuery(/^battleattack:(\d+):([a-z0-9_]+)$/, async (ctx) => {
           ? "⚠️ ضدحمله: یک واحد از تسلیحات شما نیز آسیب دید."
           : "✅ تسلیحات مهاجم سالم ماند.") +
         "\n\n🔧 آسیب‌ها قابل تعمیر هستند و برای تعمیر به خزانه و آهن نیاز دارید.",
-      K([
+      playerK([
         [{ text: "🔧 تعمیر تسلیحات", callback_data: "weaponrepair" }],
         [{ text: "🤝 پرونده روابط", callback_data: "dip:" + target }],
         [{ text: "🏛️ دربار", callback_data: "m:n" }],
@@ -5159,7 +5159,7 @@ bot.callbackQuery(/^dipcommerce:(\d+)$/, async (ctx) => {
     await edit(
       ctx,
       "<b>📦 پیمان و قرارداد تجاری</b>\n\nبا این کشور هنوز پیمان تجاری ندارید. ابتدا پیشنهاد پیمان را ارسال کنید؛ پس از پذیرش، همین گزینه برای تنظیم قرارداد کالا فعال می‌شود.",
-      K([
+      playerK([
         [{ text: "📨 پیشنهاد پیمان تجاری", callback_data: "dipoffer:trade_pact:" + other }],
         [{ text: "↩️ پرونده دیپلماتیک", callback_data: "dip:" + other }],
       ]),
@@ -5171,7 +5171,7 @@ bot.callbackQuery(/^dipcommerce:(\d+)$/, async (ctx) => {
     "<b>📦 پیمان تجاری فعال است</b>\n\nکشور طرف قرارداد: " +
       (country(target.country_id)?.[1] || target.display_name) +
       "\nاز اینجا قرارداد کالا ایجاد کنید یا قراردادهای دریافتی را بررسی کنید.",
-    K([
+    playerK([
       [{ text: "✍️ ایجاد قرارداد با این کشور", callback_data: "tc:partner:" + other }],
       [{ text: "📨 مرکز قراردادهای تجاری", callback_data: "tc:center" }],
       [{ text: "🛒 بازار مستقیم", callback_data: "partnertrade:" + other }],
@@ -5235,7 +5235,7 @@ bot.callbackQuery(/^dipoffer:(alliance|nonaggression|trade_pact|ceasefire):(\d+)
     "\n\nمی‌توانید همین‌جا پیشنهاد را بپذیرید یا رد کنید.";
   try {
     await bot.api.sendMessage(other, message, {
-      reply_markup: K([
+      reply_markup: playerK([
         [
           {
             text: "✅ پذیرش " + title,
@@ -5251,7 +5251,7 @@ bot.callbackQuery(/^dipoffer:(alliance|nonaggression|trade_pact|ceasefire):(\d+)
   await edit(
     ctx,
     "📨 پیشنهاد «" + title + "» با جزئیات برای کشور مقصد ارسال شد.",
-    K([
+    playerK([
       [{ text: "📨 مشاهده پیشنهادهای دریافتی", callback_data: "dipinbox" }],
       [{ text: "↩️ پرونده دیپلماتیک", callback_data: "dip:" + other }],
     ]),
@@ -5296,7 +5296,7 @@ bot.callbackQuery(
     await edit(
       ctx,
       result,
-      K([
+      playerK([
         [{ text: "📨 پیشنهادهای دریافتی", callback_data: "dipinbox" }],
         [{ text: "📜 دفتر روابط", callback_data: "diprelations" }],
         [{ text: "↩️ دیپلماسی", callback_data: "n:diplomacy" }],
@@ -5354,7 +5354,7 @@ bot.callbackQuery(/^dipinbox$/, async (ctx) => {
   }
   if (!r.rows.length) texts.push("📭 پیشنهاد معوق ندارید.");
   rows.push([{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]);
-  await edit(ctx, "<b>📨 پیشنهادهای دریافتی</b>\n\n" + texts.join("\n\n────────────\n\n"), K(rows));
+  await edit(ctx, "<b>📨 پیشنهادهای دریافتی</b>\n\n" + texts.join("\n\n────────────\n\n"), playerK(rows));
 });
 bot.callbackQuery(/^diprelations$/, async (ctx) => {
   await ctx.answerCallbackQuery();
@@ -5385,7 +5385,7 @@ bot.callbackQuery(/^diprelations$/, async (ctx) => {
     "<b>📜 دفتر روابط خارجی</b>\n\n" +
       (lines.join("\n") || "هنوز رابطه‌ای ثبت نشده است.") +
       "\n\nاعتماد فعلاً شاخص دیپلماتیک است و اثر اقتصادی/نظامی خودکار ندارد.",
-    K([
+    playerK([
       [{ text: "🌐 کشورها", callback_data: "n:diplomacy" }],
       [{ text: "↩️ دربار", callback_data: "m:n" }],
     ]),
