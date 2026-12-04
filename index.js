@@ -1610,11 +1610,17 @@ bot.on("message:text", async (ctx) => {
       letterState.kind === "public"
         ? "<b>پیش‌نمایش نامه سرگشاده</b>\\n\\n" +
           "<b>خطاب:</b> سازمان بین‌الملل و همه کشورها\\n" +
-          "<b>فرستنده:</b> " + escapeNewsHtml(letterState.countryName) +
-          "\\n\\n<blockquote>" + escapeNewsHtml(text) + "</blockquote>"
+          "<b>فرستنده:</b> " +
+          escapeNewsHtml(letterState.countryName) +
+          "\\n\\n<blockquote>" +
+          escapeNewsHtml(text) +
+          "</blockquote>"
         : "<b>پیش‌نمایش پیام محرمانه دیپلماتیک</b>\\n\\n" +
-          "<b>گیرنده:</b> " + escapeNewsHtml(letterState.targetCountry) +
-          "\\n\\n<blockquote>" + escapeNewsHtml(text) + "</blockquote>";
+          "<b>گیرنده:</b> " +
+          escapeNewsHtml(letterState.targetCountry) +
+          "\\n\\n<blockquote>" +
+          escapeNewsHtml(text) +
+          "</blockquote>";
     await ctx.reply(preview, {
       parse_mode: "HTML",
       reply_markup: K([
