@@ -2,7 +2,10 @@ from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS
 from telebot import types
 import html
 
-REALMS=["پادشاهی انگلستان","پادشاهی فرانسه","امپراتوری مقدس روم","امپراتوری بیزانس","سلطنت عثمانی","پادشاهی کاستیا","پادشاهی لهستان","شاهنشاهی ایران","سلطنت مصر","پادشاهی مجارستان"]
+from .realms import REALMS, REALM_BY_ID, CONTINENTS, CONTINENT_BY_ID, regions_for, realms_for, REGION_NAMES
+
+SEARCH_WAITING = set()
+
 
 def register(bot, owner_id):
     def main(chat_id, user_id, message_id=None):
@@ -20,10 +23,13 @@ def register(bot, owner_id):
         with connect() as c:
             p=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(m.from_user.id,)).fetchone()
             if not p:
-                kb=types.InlineKeyboardMarkup(row_width=2)
-                for i,name in enumerate(REALMS): kb.add(types.InlineKeyboardButton(name,callback_data=f"pick:{i}"))
-                if m.from_user.id==owner_id: kb.add(types.InlineKeyboardButton("♛ ورود به فرماندهی کل",callback_data="admin:home"))
-                bot.send_message(m.chat.id,"برای آغاز فرمانروایی، قلمرو خود را برگزینید:",reply_markup=kb)
+                with connect() as c:
+                    pending=c.execute("SELECT id,status FROM kok_applications WHERE telegram_id=%s AND status='pending' ORDER BY id DESC LIMIT 1",(m.from_user.id,)).fetchone()
+                    rejected=c.execute("SELECT count(*) n FROM kok_applications WHERE telegram_id=%s AND status='rejected'",(m.from_user.id,)).fetchone()["n"]
+                if pending:
+                    bot.send_message(m.chat.id,"📜 درخواست فرمانروایی شما در انتظار بررسی مالک است. پس از بررسی، نتیجه برایتان ارسال می‌شود.")
+                    return
+                realm_menu(m.chat.id,m.from_user.id)
                 return
         main(m.chat.id,m.from_user.id)
     @bot.message_handler(commands=["admincode"])
@@ -110,14 +116,145 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data=="home")
     def home(q): bot.answer_callback_query(q.id); main(q.message.chat.id,q.from_user.id,q.message.message_id)
-    @bot.callback_query_handler(func=lambda q: q.data.startswith("pick:"))
-    def pick(q):
-        idx=int(q.data.split(":")[1]); realm=REALMS[idx]
+    def realm_menu(chat_id,user_id,message_id=None,continent=None,region=None,page=0):
+        kb=types.InlineKeyboardMarkup(row_width=2)
+        if continent is None:
+            text="🌍 <b>انتخاب قاره</b>\nقلمروهای جهان در سال ۱۴۰۰ میلادی"
+            for key,label in CONTINENTS:
+                kb.add(types.InlineKeyboardButton(label,callback_data="sel:c:"+key))
+        elif region is None:
+            text="🗺 <b>انتخاب منطقه</b>"
+            for key,label in regions_for(continent):
+                kb.add(types.InlineKeyboardButton(label,callback_data=f"sel:r:{continent}:{key}"))
+            kb.add(types.InlineKeyboardButton("🔙 بازگشت به قاره‌ها",callback_data="sel:back"))
+        else:
+            rows=realms_for(continent,region); pages=max(1,(len(rows)+7)//8); page=max(0,min(page,pages-1))
+            text=f"🏰 <b>{REGION_NAMES[continent][region]}</b>\nصفحه {page+1} از {pages}\nبرای مشاهده مشخصات انتخاب کنید:"
+            for realm in rows[page*8:(page+1)*8]:
+                kb.add(types.InlineKeyboardButton(realm["name"],callback_data="sel:d:"+realm["id"]))
+            nav=[]
+            if page>0: nav.append(types.InlineKeyboardButton("◀️ قبلی",callback_data=f"sel:p:{continent}:{region}:{page-1}"))
+            if page<pages-1: nav.append(types.InlineKeyboardButton("بعدی ▶️",callback_data=f"sel:p:{continent}:{region}:{page+1}"))
+            if nav: kb.row(*nav)
+            kb.add(types.InlineKeyboardButton("🔎 جستجوی قلمرو",callback_data="sel:search"))
+            kb.add(types.InlineKeyboardButton("🔙 بازگشت به مناطق",callback_data=f"sel:c:{continent}"))
+        if message_id:
+            try: bot.edit_message_text(text,chat_id,message_id,reply_markup=kb,parse_mode="HTML"); return
+            except Exception: pass
+        bot.send_message(chat_id,text,reply_markup=kb,parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("sel:"))
+    def realm_select(q):
+        parts=q.data.split(":")
+        if parts[1]=="back": realm_menu(q.message.chat.id,q.from_user.id,q.message.message_id); bot.answer_callback_query(q.id); return
+        if parts[1]=="c": realm_menu(q.message.chat.id,q.from_user.id,q.message.message_id,continent=parts[2]); bot.answer_callback_query(q.id); return
+        if parts[1]=="r": realm_menu(q.message.chat.id,q.from_user.id,q.message.message_id,continent=parts[2],region=parts[3]); bot.answer_callback_query(q.id); return
+        if parts[1]=="p": realm_menu(q.message.chat.id,q.from_user.id,q.message.message_id,continent=parts[2],region=parts[3],page=int(parts[4])); bot.answer_callback_query(q.id); return
+        if parts[1]=="search":
+            SEARCH_WAITING.add(q.from_user.id)
+            bot.answer_callback_query(q.id)
+            bot.send_message(q.message.chat.id,"نام قلمرو را برای جستجو بفرستید:")
+            return
+        if parts[1]=="d":
+            realm=REALM_BY_ID.get(parts[2])
+            if not realm: bot.answer_callback_query(q.id,"قلمرو نامعتبر است.",show_alert=True); return
+            kb=types.InlineKeyboardMarkup(row_width=1)
+            kb.add(types.InlineKeyboardButton("👑 انتخاب نام پیشنهادی",callback_data="ruler:suggest:"+realm["id"]))
+            kb.add(types.InlineKeyboardButton("✍️ وارد کردن نام دلخواه",callback_data="ruler:custom:"+realm["id"]))
+            kb.add(types.InlineKeyboardButton("🔙 بازگشت به فهرست",callback_data=f"sel:r:{realm['continent']}:{realm['region']}"))
+            bot.answer_callback_query(q.id)
+            bot.edit_message_text(f"🏰 <b>{realm['name']}</b>\nنوع حکومت: {realm['type']}\nپایتخت: {realm['capital']}\n\nوضعیت سیاسی در ۱۴۰۰: {realm['historical_status']}\n\nنام فرمانروای خود را انتخاب کنید:",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("ruler:"))
+    def ruler_select(q):
+        _,mode,rid=q.data.split(":",2); realm=REALM_BY_ID.get(rid)
+        if not realm: bot.answer_callback_query(q.id,"قلمرو نامعتبر است.",show_alert=True); return
+        if mode=="custom":
+            SEARCH_WAITING.discard(q.from_user.id)
+            bot.answer_callback_query(q.id)
+            bot.send_message(q.message.chat.id,"نام فرمانروای دلخواه را در یک پیام بفرستید. (حداکثر ۴۰ نویسه)")
+            RULER_WAITING[q.from_user.id]=rid
+            return
+        suggestions={"africa":["مانسا","سار","ملک"],"asia":["شاه","سلطان","خان"],"europe":["هنری","شارل","لودویگ"],"americas":["آکاماتل","اوهیتزوتل","پاچاکوتی"]}[realm["continent"]]
+        kb=types.InlineKeyboardMarkup(row_width=1)
+        for name in suggestions: kb.add(types.InlineKeyboardButton(name,callback_data=f"apply:{rid}:{name}"))
+        kb.add(types.InlineKeyboardButton("🔙 بازگشت",callback_data=f"sel:d:{rid}"))
+        bot.answer_callback_query(q.id)
+        bot.edit_message_text("👑 <b>نام فرمانروا را برگزینید</b>\nاین‌ها پیشنهادهای نمونه‌اند؛ می‌توانید نام دلخواه هم وارد کنید.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+
+    RULER_WAITING={}
+    def submit_application(chat_id,user,realm_id,ruler_name,message_id=None):
+        realm=REALM_BY_ID[realm_id]
         with connect() as c:
-            p=c.execute("INSERT INTO kok_players(telegram_id,username,display_name,realm) VALUES(%s,%s,%s,%s) ON CONFLICT(telegram_id) DO UPDATE SET last_seen=now() RETURNING id",(q.from_user.id,q.from_user.username,q.from_user.first_name or "فرمانروا",realm)).fetchone()
-            seed_player(c,p["id"])
-        bot.answer_callback_query(q.id,"قلمرو شما ثبت شد.")
-        main(q.message.chat.id,q.from_user.id,q.message.message_id)
+            existing=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(user.id,)).fetchone()
+            if existing: return False
+            c.execute("INSERT INTO kok_applications(telegram_id,username,display_name,realm_id,realm_name,status) VALUES(%s,%s,%s,%s,%s,'pending')",(user.id,user.username,ruler_name,realm_id,realm["name"]))
+        kb=types.InlineKeyboardMarkup()
+        kb.add(types.InlineKeyboardButton("🔙 بازگشت به انتخاب قاره",callback_data="sel:back"))
+        bot.send_message(chat_id,"📜 درخواست شما برای مالک بازی ارسال شد. پس از تأیید، فرمانروایی آغاز می‌شود.",reply_markup=kb)
+        try:
+            ak=types.InlineKeyboardMarkup()
+            ak.row(types.InlineKeyboardButton("✅ تأیید",callback_data="admin:application:approve:"+str(user.id)),types.InlineKeyboardButton("❌ رد",callback_data="admin:application:reject:"+str(user.id)))
+            bot.send_message(owner_id,f"📨 <b>درخواست جدید فرمانروایی</b>\nقلمرو: {html.escape(realm['name'])}\nفرمانروا: {html.escape(ruler_name)}\nشناسه تلگرام: <code>{user.id}</code>\nنام کاربری: @{html.escape(user.username or 'ندارد')}",reply_markup=ak,parse_mode="HTML")
+        except Exception: pass
+        return True
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("apply:"))
+    def apply_suggested(q):
+        _,rid,ruler=q.data.split(":",2)
+        ok=submit_application(q.message.chat.id,q.from_user,rid,ruler,q.message.message_id)
+        bot.answer_callback_query(q.id,"درخواست ارسال شد." if ok else "برای شما قبلاً قلمرو ثبت شده است.",show_alert=not ok)
+
+    @bot.message_handler(func=lambda m: m.from_user and m.from_user.id in RULER_WAITING, content_types=["text"])
+    def custom_ruler(m):
+        rid=RULER_WAITING.pop(m.from_user.id,None)
+        name=(m.text or "").strip()
+        if not name or len(name)>40:
+            bot.send_message(m.chat.id,"نام باید بین ۱ تا ۴۰ نویسه باشد. دوباره تلاش کنید.")
+            RULER_WAITING[m.from_user.id]=rid
+            return
+        ok=submit_application(m.chat.id,m.from_user,rid,name)
+        if not ok: bot.send_message(m.chat.id,"برای شما قبلاً قلمرو ثبت شده است.")
+
+    @bot.message_handler(func=lambda m: m.from_user and m.from_user.id in SEARCH_WAITING, content_types=["text"])
+    def realm_search(m):
+        SEARCH_WAITING.discard(m.from_user.id)
+        query=(m.text or "").strip().casefold()
+        matches=[x for x in REALMS if query in x["name"].casefold()][:8]
+        kb=types.InlineKeyboardMarkup(row_width=1)
+        for x in matches: kb.add(types.InlineKeyboardButton(x["name"],callback_data="sel:d:"+x["id"]))
+        kb.add(types.InlineKeyboardButton("🔙 بازگشت به قاره‌ها",callback_data="sel:back"))
+        bot.send_message(m.chat.id,"🔎 <b>نتایج جستجو</b>\n"+("\n".join(x["name"] for x in matches) if matches else "قلمرویی پیدا نشد."),reply_markup=kb,parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("admin:application:"))
+    def application_decision(q):
+        if q.from_user.id!=owner_id:
+            bot.answer_callback_query(q.id,"فقط مالک مجاز است.",show_alert=True); return
+        _,_,action,tid=q.data.split(":")
+        tid=int(tid)
+        with connect() as c:
+            app=c.execute("SELECT * FROM kok_applications WHERE telegram_id=%s AND status='pending' ORDER BY id DESC LIMIT 1",(tid,)).fetchone()
+            if not app:
+                bot.answer_callback_query(q.id,"درخواست فعال پیدا نشد.",show_alert=True); return
+            if action=="approve":
+                p=c.execute("INSERT INTO kok_players(telegram_id,username,display_name,realm) VALUES(%s,%s,%s,%s) ON CONFLICT(telegram_id) DO NOTHING RETURNING id",(app["telegram_id"],app["username"],app["display_name"],app["realm_name"])).fetchone()
+                if not p:
+                    c.execute("UPDATE kok_applications SET status='rejected',reviewed_at=now() WHERE id=%s",(app["id"],))
+                    bot.answer_callback_query(q.id,"این بازیکن قبلاً قلمرو دارد.",show_alert=True); return
+                seed_player(c,p["id"])
+                c.execute("UPDATE kok_applications SET status='approved',reviewed_at=now() WHERE id=%s",(app["id"],))
+                result="درخواست شما تأیید شد؛ فرمانروایی آغاز شد."
+            elif action=="reject":
+                c.execute("UPDATE kok_applications SET status='rejected',reviewed_at=now() WHERE id=%s",(app["id"],))
+                result="درخواست شما رد شد. می‌توانید دوباره همین قلمرو یا قلمرو دیگری را درخواست کنید."
+            else:
+                bot.answer_callback_query(q.id,"عملیات نامعتبر است.",show_alert=True); return
+        bot.answer_callback_query(q.id,"انجام شد.")
+        try: bot.send_message(tid,"📜 "+result)
+        except Exception: pass
+        bot.edit_message_text("📜 <b>درخواست بررسی شد.</b>\n"+result,q.message.chat.id,q.message.message_id,parse_mode="HTML")
+        if action=="approve": main(tid,tid)
+
     @bot.callback_query_handler(func=lambda q: q.data.startswith("g:"))
     def game(q):
         bot.answer_callback_query(q.id)
