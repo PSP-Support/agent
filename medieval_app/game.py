@@ -63,7 +63,7 @@ def register(bot, owner_id):
                     else:
                         resources=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(player["id"],)).fetchall()
                         units=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(player["id"],)).fetchall()
-                        text="👤 <b>پرونده بازیکن</b>\\n"+f"فرمانروا: {html.escape(player['display_name'])}\\nقلمرو: {html.escape(player['realm'])}\\nشناسه تلگرام: <code>{player['telegram_id']}</code>\\nنام کاربری: @{html.escape(player['username'] or 'ندارد')}\\n\\n💰 <b>منابع</b>\\n"+"\\n".join(f"• {html.escape(x['key'])}: {x['amount']:,}" for x in resources)+"\\n\\n⚔️ <b>نیروها</b>\\n"+"\\n".join(f"• {html.escape(x['key'])}: {x['amount']:,}" for x in units)
+                        text="👤 <b>پرونده بازیکن</b>\n"+f"فرمانروا: {html.escape(player['display_name'])}\nقلمرو: {html.escape(player['realm'])}\nشناسه تلگرام: <code>{player['telegram_id']}</code>\nنام کاربری: @{html.escape(player['username'] or 'ندارد')}\n\n💰 <b>منابع</b>\n"+"\n".join(f"• {html.escape(x['key'])}: {x['amount']:,}" for x in resources)+"\n\n⚔️ <b>نیروها</b>\n"+"\n".join(f"• {html.escape(x['key'])}: {x['amount']:,}" for x in units)
                 elif page=="battles":
                     rows=c.execute("SELECT id,attacker,defender,result,created_at FROM kok_battles ORDER BY id DESC LIMIT 20").fetchall()
                     text="⚔️ <b>سوابق نبردها</b>\n"+("\n".join(f"#{x['id']} | مهاجم: {x['attacker']} | مدافع: {x['defender']} | {x['created_at']:%Y-%m-%d}" for x in rows) if rows else "هنوز نبردی ثبت نشده است.")
