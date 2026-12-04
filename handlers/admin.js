@@ -17,6 +17,7 @@ export function registerAdminHandlers({
   internationalAllowed,
   showAdminPanel,
   country,
+  gameChannelId = null,
   edit,
   K,
   say,
@@ -46,29 +47,60 @@ bot.callbackQuery(/^intlrequests$/, async (ctx) => {
     K(rows),
   );
 });
-bot.callbackQuery(/^intlrequest:(\d+)$/, async (ctx) => {
+bot.callbackQuery(/^intlrequest:(\\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
-  const id = Number(ctx.match[1]),
-    req = (
-      await pool.query("SELECT * FROM game_country_requests WHERE id=$1 AND status='pending'", [id])
-    ).rows[0];
+  const id = Number(ctx.match[1]);
+  const req = (
+    await pool.query(
+      "SELECT r.*,p.display_name,p.username,p.approved,p.bot_blocked FROM game_country_requests r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id WHERE r.id=$1 AND r.status='pending'",
+      [id],
+    )
+  ).rows[0];
   if (!req) {
-    await say(ctx, "این درخواست قبلاً بررسی شده است.");
+    await edit(ctx, "این درخواست دیگر در صف بررسی نیست.", K([[{ text: "↩️ بازگشت به فهرست درخواست‌ها", callback_data: "intlrequests" }]]));
     return;
   }
   const c = country(req.country_id);
+  const playerName = req.display_name || (req.username ? "@" + req.username : "بازیکن");
+  const safe = (value) => String(value ?? "—").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
+  const submittedAt = req.created_at
+    ? new Intl.DateTimeFormat("fa-IR", { dateStyle: "full", timeStyle: "short", timeZone: "Asia/Tehran" }).format(new Date(req.created_at))
+    : "ثبت نشده";
+  let membership = "نامشخص";
+  if (gameChannelId) {
+    try {
+      const member = await bot.api.getChatMember(gameChannelId, req.telegram_id);
+      membership = ["creator", "administrator", "member"].includes(member.status) || (member.status === "restricted" && member.is_member)
+        ? "✅ عضو کانال است"
+        : "❌ عضو کانال نیست";
+    } catch (error) {
+      membership = "⚠️ قابل بررسی نیست (دسترسی ربات یا شناسه کانال را بررسی کنید)";
+      console.warn("Country request channel membership check failed:", error.message);
+    }
+  } else {
+    membership = "⚠️ شناسه کانال بازی تنظیم نشده است";
+  }
   await edit(
     ctx,
-    "<b>🪪 بررسی درخواست کشور</b>\n🆔 بازیکن: " +
-      req.telegram_id +
-      "\n🌍 کشور: " +
-      (c?.[1] || req.country_id) +
-      "\n\nدر صورت تأیید، کشور به بازیکن واگذار می‌شود.",
+    "<b>🪪 مشخصات درخواست کشور</b>\\n━━━━━━━━━━━━━━━━━━" +
+      "\\n👤 نام بازیکن: " + safe(playerName) +
+      "\\n🆔 آیدی تلگرام: <code>" + safe(req.telegram_id) + "</code>" +
+      (req.username ? "\\n🔗 نام کاربری: @" + safe(req.username) : "") +
+      "\\n🌍 کشور درخواستی: " + safe(c?.[1] || req.country_id) +
+      "\\n👑 فرمانروا: " + safe(c?.[2] || "—") +
+      "\\n🏙 پایتخت: " + safe(c?.[3] || "—") +
+      "\\n👥 جمعیت آغازین: " + (c ? fmt(c[4]) : "—") +
+      "\\n💰 خزانه آغازین: " + (c ? money(c[5]) : "—") +
+      "\\n🕒 زمان ثبت درخواست: " + safe(submittedAt) +
+      "\\n📢 عضویت در کانال بازی: " + safe(membership) +
+      "\\n🤖 وضعیت حساب در بازی: " + (req.approved ? "دارای کشور تأییدشده" : "هنوز تأیید نشده") +
+      "\\n⛔ مسدودیت ربات: " + (req.bot_blocked ? "بله" : "خیر") +
+      "\\n━━━━━━━━━━━━━━━━━━",
     K([
-      [{ text: "✅ تأیید و واگذاری", callback_data: "approve_country:" + id }],
+      [{ text: "✅ تأیید و واگذاری کشور", callback_data: "approve_country:" + id }],
       [{ text: "❌ رد درخواست", callback_data: "reject_country:" + id }],
-      [{ text: "↩️ درخواست‌ها", callback_data: "intlrequests" }],
+      [{ text: "↩️ بازگشت به فهرست درخواست‌ها", callback_data: "intlrequests" }],
     ]),
   );
 });
