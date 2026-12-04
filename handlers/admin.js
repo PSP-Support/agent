@@ -330,7 +330,7 @@ export function registerAdminHandlers({
       ctx,
       "<b>⚙️ تنظیمات مقصد</b>\n" +
         x.title +
-        "\nشناسه: <code>" +
+        "\nآیدی تلگرام: <code>" +
         x.chat_id +
         "</code>\nنوع: " +
         x.chat_type +
