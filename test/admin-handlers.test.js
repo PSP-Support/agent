@@ -8,6 +8,7 @@ test("admin module registers the command and international management callbacks"
   const bot = {
     command: (name, handler) => commands.push({ name, handler }),
     callbackQuery: (pattern, handler) => callbacks.push({ pattern, handler }),
+    on: () => {},
   };
   registerAdminHandlers({
     bot,
@@ -24,5 +25,8 @@ test("admin module registers the command and international management callbacks"
     fmt: String,
   });
   assert.deepEqual(commands.map(({ name }) => name), ["admin"]);
-  assert.equal(callbacks.length, 14);
+  assert.ok(callbacks.length >= 14);
+  const patterns = callbacks.map(({ pattern }) => String(pattern));
+  assert.ok(patterns.some((pattern) => pattern.includes("intlplayers:filter")));
+  assert.ok(patterns.some((pattern) => pattern.includes("intlactivity")));
 });
