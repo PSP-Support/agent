@@ -32,16 +32,48 @@ def register(bot, owner_id):
         bot.send_message(chat_id,txt,reply_markup=kb,parse_mode="HTML")
     @bot.message_handler(commands=["start","menu"])
     def start(m):
-        with connect() as c:
-            p=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(m.from_user.id,)).fetchone()
-            if not p:
-                pending=c.execute("SELECT id,status FROM kok_applications WHERE telegram_id=%s AND status='pending' ORDER BY id DESC LIMIT 1",(m.from_user.id,)).fetchone()
-                if pending:
-                    bot.send_message(m.chat.id,"📜 درخواست فرمانروایی شما در انتظار بررسی مالک است. پس از بررسی، نتیجه برایتان ارسال می‌شود.")
+        try:
+            with connect() as c:
+                p=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(m.from_user.id,)).fetchone()
+                if not p:
+                    pending=c.execute("SELECT id,status FROM kok_applications WHERE telegram_id=%s AND status='pending' ORDER BY id DESC LIMIT 1",(m.from_user.id,)).fetchone()
+                    if pending:
+                        bot.send_message(m.chat.id,"📜 درخواست فرمانروایی شما در انتظار بررسی مالک است. پس از بررسی، نتیجه برایتان ارسال می‌شود.")
+                        return
+                    realm_menu(m.chat.id,m.from_user.id)
                     return
-                realm_menu(m.chat.id,m.from_user.id)
-                return
-        main(m.chat.id,m.from_user.id)
+            main(m.chat.id,m.from_user.id)
+        except Exception:
+            import logging
+            logging.exception("Telegram /start handler failed for user_id=%s",m.from_user.id)
+            try:
+                bot.send_message(m.chat.id,"⚠️ هنگام باز کردن بازی مشکلی پیش آمد. لطفاً چند لحظه بعد دوباره /start را بفرستید.")
+            except Exception:
+                logging.exception("Could not send /start error message")
+
+    @bot.message_handler(commands=["status"])
+    def player_status(m):
+        try:
+            with connect() as c:
+                p=c.execute("SELECT id,realm,display_name,population FROM kok_players WHERE telegram_id=%s",(m.from_user.id,)).fetchone()
+                if not p:
+                    pending=c.execute("SELECT id FROM kok_applications WHERE telegram_id=%s AND status='pending' ORDER BY id DESC LIMIT 1",(m.from_user.id,)).fetchone()
+                    if pending:
+                        bot.send_message(m.chat.id,"📜 درخواست فرمانروایی شما هنوز در انتظار تأیید مالک است.")
+                    else:
+                        bot.send_message(m.chat.id,"🏰 هنوز قلمرویی برای شما ثبت نشده است. برای آغاز بازی /start را بفرستید.")
+                    return
+                resources=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
+                units=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
+            resource_lines="\\n".join(f"• {html.escape(x['key'])}: {x['amount']:,}" for x in resources) or "ثبت نشده"
+            unit_lines="\\n".join(f"• {html.escape(x['key'])}: {x['amount']:,}" for x in units) or "ثبت نشده"
+            bot.send_message(m.chat.id,
+                f"📊 <b>وضعیت فرمانروایی</b>\\n🏰 قلمرو: {html.escape(p['realm'])}\\n👑 فرمانروا: {html.escape(p['display_name'])}\\n👥 جمعیت برآوردی: {p['population']:,} نفر\\n\\n💰 <b>منابع</b>\\n{resource_lines}\\n\\n⚔️ <b>نیروها</b>\\n{unit_lines}",
+                parse_mode="HTML")
+        except Exception:
+            import logging
+            logging.exception("Telegram /status handler failed for user_id=%s",m.from_user.id)
+            bot.send_message(m.chat.id,"⚠️ دریافت وضعیت ممکن نشد. لطفاً کمی بعد دوباره تلاش کنید.")
     @bot.message_handler(commands=["admincode"])
     def admin_code(m):
         if m.from_user.id!=owner_id: return
