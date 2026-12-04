@@ -2510,7 +2510,7 @@ async function finalizeCountryRejection(ctx, id, reason, note) {
     [{ text: "↩️ بازگشت به فهرست درخواست‌ها", callback_data: "intlrequests" }],
     [{ text: "🌐 بازگشت به سازمان بین‌الملل", callback_data: "intlhome" }],
   ]));
-});
+}
 bot.callbackQuery(/^n:status$/, async (ctx) => {
   try {
     await ctx.answerCallbackQuery();
