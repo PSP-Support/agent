@@ -1652,7 +1652,7 @@ export async function executeWebAdminAction({
       await audit(client, actorId, "web_maintenance_mode_changed", null, { enabled });
     } else if (action === "chat.set_news") {
       const chatId = String(input.chatId || "");
-      if (!/^-?\\d{5,20}$/.test(chatId)) throw new Error("شناسه کانال خبری معتبر نیست.");
+      if (!/^-?\d{5,20}$/.test(chatId)) throw new Error("شناسه کانال خبری معتبر نیست.");
       const target = (
         await client.query(
           "SELECT chat_id,title,chat_type,enabled FROM game_managed_chats WHERE chat_id=$1 FOR UPDATE",
