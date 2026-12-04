@@ -1455,7 +1455,16 @@ export async function handleWebAdminRequest(
       const result = (title, columns, rows, cards = [], note = "") => ({
         title,
         columns,
-        rows,
+        rows: rows.map((row) =>
+          Object.fromEntries(
+            Object.entries(row).map(([key, value]) => [
+              key,
+              ["country_id", "host_country_id", "current_country_id"].includes(key) && value
+                ? countries.find((country) => country[0] === value)?.[1] || value
+                : value,
+            ]),
+          ),
+        ),
         cards,
         note,
       });
