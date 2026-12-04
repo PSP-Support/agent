@@ -1654,7 +1654,13 @@ export async function handleWebAdminRequest(
               (x.mandatory ? "عضویت اجباری" : "اختیاری"),
             when: "—",
           })),
-          { kind: "وضعیت سامانه", name: "حالت نگهداری", status: maintenance.on ? "فعال" : "غیرفعال", detail: "کنترل توقف موقت عملیات بازی", when: "—" },
+          {
+            kind: "وضعیت سامانه",
+            name: "حالت نگهداری",
+            status: maintenance.on ? "فعال" : "غیرفعال",
+            detail: "کنترل توقف موقت عملیات بازی",
+            when: "—",
+          },
         ];
         data = result(
           "تنظیمات و مدیریت ربات",
