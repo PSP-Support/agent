@@ -1200,8 +1200,8 @@ export function registerAdminHandlers({
         (country(p.country_id)?.[1] || p.country_id) +
         "\n👤 نام بازیکن: " +
         p.display_name +
-        "\n🆔 آیدی تلگرام: " +
-        p.telegram_id +
+        "\n🔗 نام کاربری تلگرام: " +
+        (p.username ? "@" + p.username : "نام کاربری ثبت نشده") +
         "\n\nبا تأیید، فقط مالکیت کشور از این بازیکن گرفته می‌شود؛ دسترسی او به ربات مسدود نخواهد شد.",
       K([
         [{ text: "↩️ بازگشت به فهرست کشورها", callback_data: "intlrevoke:list" }],
