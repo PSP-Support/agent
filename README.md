@@ -1,60 +1,35 @@
-# شاه شاهان | Shah Shahan
-A historical Telegram strategy and national-governance game set in 1914.
+# بازی استراتژیک قرون‌وسطایی تلگرام
 
-## Run on Railway
+نسخه مستقل Python برای بازی مدیریتی و استراتژیک چندنفره در تلگرام، همراه پنل وب مدیریت مالک.
 
-Required environment variables:
+## اجرا
 
-- `BOT_TOKEN`: Telegram bot token from BotFather
-- `DATABASE_URL`: Railway PostgreSQL connection string
-- `OWNER_TELEGRAM_ID`: numeric Telegram ID of the international organization/admin
-- `TELEGRAM_GATEWAY_TOKEN`: official Telegram Gateway API token for web-admin verification codes
-- `WEB_ADMIN_SESSION_SECRET`: strong random secret (at least 32 characters) for admin sessions and encryption of the stored phone number
-- `PORT`: optional; Railway provides this automatically
+- Python 3.11+
+- PostgreSQL 14+
+- نصب: `pip install -r requirements.txt`
+- اجرا: `python -m medieval_app`
+- پنل: `https://YOUR-DOMAIN/login`
+- سلامت سرویس: `/health`
 
-The service starts with `npm start` and exposes a simple HTTP health response while the Telegram bot runs in long polling mode. Run only one polling instance per bot token.
+## متغیرهای محیطی
 
-## Web administration login
+نام متغیرهای فعلی حفظ شده‌اند: `BOT_TOKEN`, `DATABASE_URL`, `OWNER_TELEGRAM_ID`, `PORT`, `DATABASE_SSL`, `WEB_ADMIN_SESSION_SECRET`, `APP_ENV`. در محیط آزمایش مستقل: `TEST_BOT_TOKEN`, `TEST_DATABASE_URL`, `TEST_OWNER_TELEGRAM_ID` با `APP_ENV=test`. کلید نشست باید حداقل ۳۲ نویسه تصادفی باشد. توکن‌ها را در Git ذخیره نکنید.
 
-The web administration panel authenticates the chief administrator with the Telegram Login Widget and then sends a six-digit code through the official Telegram Gateway `Verification Codes` chat. On first login, the administrator must enter their own Telegram-linked phone number in E.164 format and explicitly consent to its use for verification. The number is encrypted in PostgreSQL. Codes expire after three minutes; three failed code attempts trigger a 15-minute lock. Set `TELEGRAM_GATEWAY_TOKEN` and `WEB_ADMIN_SESSION_SECRET` in the hosting environment before enabling this login flow. Gateway delivery is subject to Telegram's account balance and pricing; testing to the Gateway account owner's own phone number is free.
+برای دریافت کد ورود پنل، مالک در گفت‌وگوی خصوصی با ربات دستور `/admincode` را می‌فرستد؛ کد یک‌بارمصرف پنج دقیقه اعتبار دارد.
 
-The web panel includes chief-admin workflows for country-request review with channel membership lookup, player dossiers and account controls, treasury/resource grants, adjustments and loans, construction, domestic production and equipment repair, military operations and strategic deployments, diplomacy and sanctions, trade offers and contracts, stock/commodity and weapon markets, seasons, managed-channel announcements, maintenance mode, AI writing, audit history, and backup/restore. Its action forms use the game's existing resource costs and state tables where those rules apply. The interface includes mobile-specific navigation, stacked action cards, and touch-friendly controls. These capabilities are implemented in the repository; live Railway and browser-device verification must still be completed after deployment.
+## ویژگی‌های نسخه پایه
 
-## Gameplay
+- انتخاب قلمرو و ساخت حساب بازیکن در PostgreSQL مستقل
+- منوهای Inline برای قلمرو، منابع، نیروها، ساختمان‌ها، دیپلماسی و بازار
+- ارتقای ساختمان با کسر تراکنشی منابع و جلوگیری از موجودی منفی
+- ثبت درخواست پیمان و نمایش فهرست بازار
+- پنل واکنش‌گرا با ورود یک‌بارمصرف تلگرامی، داشبورد و فهرست بازیکنان
+- پیکربندی Railway و اجرای قابل انتقال روی هاست معمولی
 
-- Choose a historical country and confirm its 1914 ruler.
-- Manage national treasury, taxes, tariffs, industry, agriculture, population services, wages, army and navy.
-- The national financial model calculates daily income and expenses.
-- Each three-hour settlement pays one eighth of the current daily net balance, up to eight settlements per day; overdue settlements are capped at seven days.
-- Review financial records in the ledger.
-- Trade resources between player countries and send diplomatic alliance proposals.
+## مرجع و مجوز
 
-Player-facing gameplay remains available through Telegram inline buttons; the web panel provides corresponding chief-administrator controls for managing game state.
+بخشی از مقادیر آغازین منابع، نیروها، ساختمان‌ها و هزینه ارتقا با اقتباس از [Telegram-Strategic-GameBot](https://github.com/iliyadindar/Telegram-Strategic-GameBot) با مجوز MIT استفاده شده‌اند. این نسخه مستقل است و به SQLite یا جداول نسخه قدیمی وابسته نیست. جزئیات در `THIRD_PARTY_NOTICES.md` آمده است.
 
-## Data
+## وضعیت توسعه و محدودیت‌ها
 
-The game uses PostgreSQL tables created automatically at startup. Player state, ledger entries, relations and market offers are persisted in the database.
-
-## AI writing assistant
-
-Players can use the Telegram menu button **✍️ دبیرخانه هوشمند** or `/writer` to draft official statements, diplomatic letters, roleplay texts, formalize messages, and edit Persian writing. Configure `GEMINI_API_KEY` and optionally `GEMINI_MODEL` in the hosting environment. The default model is `gemini-3.5-flash-lite`, which is available in Gemini's free tier with usage limits; availability and limits can change. Free-tier requests may be used by Google to improve its products. The bot applies a 20-request daily limit per user and a 12-second cooldown. Text is sent to the configured model provider and is not automatically published in the game.
-
-## Hosting and backups
-
-- Automatic database backups are enabled by default and run every six hours.
-- Backups are sent to `OWNER_TELEGRAM_ID` and optional `BACKUP_ADMIN_IDS`.
-- Set `BACKUP_PASSPHRASE` to encrypt backups with AES-256-GCM; keep the passphrase separate from the backup files.
-- `BACKUP_DIR` can keep local backup copies. On Railway, use a persistent volume if you need local copies to survive redeployments.
-- Send `/backup` in the private chat with the bot for an immediate backup.
-- To restore, run the bot once on the target database so the current schema is created, then send a backup file in the owner's private chat and follow the two confirmation steps. Large files can be restored using the CLI described in `HOSTING.fa.md`.
-- Restore replaces all game data. A safety backup must be sent or saved locally before the restore proceeds.
-
-See `HOSTING.fa.md`, `env.example` and `docker-compose.yml` for the host setup.
-
-## Economy migration
-
-The economy ×1000 migration is intentionally gated. Do not set `APPLY_ECONOMY_SCALE_1000=true` until a restorable PostgreSQL backup exists and `npm run migration:preflight` succeeds against the target database.
-
-## Note
-
-This is a fresh core rewrite. Legacy company/tycoon modules have been removed from the active source.
+این مخزن شامل نسخه پایه قابل اجرا و مستقل است، نه نسخه نهایی تمام قابلیت‌های بازی مرجع. سیستم نبرد کامل، حرکت کاروان و مسیرهای جغرافیایی، گردش هفتگی خودکار تولید، پذیرش و تسویه کامل قراردادهای تجاری، گزارش‌گیری Excel/PDF، مدیریت پیشرفته دارایی‌ها و آزمون زنده تلگرام/Railway هنوز تکمیل یا تأیید نشده‌اند. این موارد نباید به‌عنوان قابلیت عملیاتی آماده معرفی شوند.
