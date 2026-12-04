@@ -5203,7 +5203,7 @@ async function showAdminPanel(ctx) {
       [{ text: "💾 پشتیبان‌گیری و خروجی‌ها", callback_data: "backup:menu" }],
     ]),
   });
-  await ctx.reply("منوی اختصاصی سازمان بین‌الملل فعال شد.", { reply_markup: adminReply() });
+  await ctx.reply("🌐 پنل سازمان بین‌الملل", { reply_markup: adminReply() });
 }
 
 async function finalizeForeignBase(ownerId, hostCountryId) {
