@@ -1510,7 +1510,11 @@ export async function handleWebAdminRequest(
             { resource: "نفت (بشکه)", amount: x.oil },
             { resource: "طلا", amount: x.gold },
             ...loans.map((l) => ({
-              resource: "وام #" + l.id + " · " + (l.display_name || (l.username ? "@" + l.username : "نام کاربری ثبت نشده")),
+              resource:
+                "وام #" +
+                l.id +
+                " · " +
+                (l.display_name || (l.username ? "@" + l.username : "نام کاربری ثبت نشده")),
               amount:
                 l.status +
                 " · اصل " +
