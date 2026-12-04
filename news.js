@@ -1,10 +1,14 @@
 export const escapeNewsHtml = (value) =>
-  String(value ?? "—").replace(/[&<>"]/g, (ch) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-  })[ch]);
+  String(value ?? "—").replace(
+    /[&<>"]/g,
+    (ch) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+      })[ch],
+  );
 
 export async function publishNewsEvent(bot, pool, { heading, body }) {
   let target;
@@ -25,7 +29,9 @@ export async function publishNewsEvent(bot, pool, { heading, body }) {
   const message =
     "<b>♛ شاه شاهان</b>\n" +
     "━━━━━━━━━━━━━━━━━━\n" +
-    "<b>" + escapeNewsHtml(heading) + "</b>\n\n" +
+    "<b>" +
+    escapeNewsHtml(heading) +
+    "</b>\n\n" +
     body +
     "\n\n━━━━━━━━━━━━━━━━━━\n" +
     "<i>دیوان عالی سازمان بین‌الملل · سال ۱۹۱۴</i>";

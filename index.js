@@ -6241,7 +6241,8 @@ bot.callbackQuery(
       await publishNewsEvent(bot, pool, {
         heading: "🎖️ آغاز عملیات و مانور رزمی",
         body:
-          "<b>کشور برگزارکننده:</b> " + escapeNewsHtml(country(p.country_id)?.[1] || p.display_name) +
+          "<b>کشور برگزارکننده:</b> " +
+          escapeNewsHtml(country(p.country_id)?.[1] || p.display_name) +
           "\n<b>نوع رویداد:</b> مانور و تمرین رزمی" +
           "\n<b>وضعیت:</b> ✅ مانور با موفقیت ثبت و اجرا شد",
       });
@@ -6480,9 +6481,12 @@ bot.callbackQuery(
       await publishNewsEvent(bot, pool, {
         heading: "⚓ آغاز عملیات گشت دریایی",
         body:
-          "<b>کشور:</b> " + escapeNewsHtml(country(p.country_id)?.[1] || p.display_name) +
-          "\n<b>منطقه عملیاتی:</b> " + escapeNewsHtml(zone) +
-          "\n<b>واحدهای مستقر:</b> " + escapeNewsHtml(active + 1) +
+          "<b>کشور:</b> " +
+          escapeNewsHtml(country(p.country_id)?.[1] || p.display_name) +
+          "\n<b>منطقه عملیاتی:</b> " +
+          escapeNewsHtml(zone) +
+          "\n<b>واحدهای مستقر:</b> " +
+          escapeNewsHtml(active + 1) +
           "\n<b>وضعیت:</b> ✅ استقرار ناوگان ثبت شد",
       });
       return say(
