@@ -6402,6 +6402,7 @@ const server = http.createServer((req, res) => {
       botToken: token,
       oilField,
       oilStartingStock,
+      settleOne,
     }).catch((error) => {
       console.error("Web admin server error:", error);
       if (!res.headersSent) {
