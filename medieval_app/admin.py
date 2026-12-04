@@ -1,4 +1,5 @@
 from flask import Flask,request,session,redirect,url_for,render_template_string,abort
+import html
 from functools import wraps
 from .db import connect
 from .config import load
@@ -39,7 +40,7 @@ def create_app():
             stats=c.execute("SELECT (SELECT count(*) FROM kok_players) players,(SELECT count(*) FROM kok_offers WHERE status='open') offers,(SELECT count(*) FROM kok_battles) battles,(SELECT count(*) FROM kok_relations WHERE status='pending') diplomacy").fetchone()
             players=c.execute("SELECT id,telegram_id,username,display_name,realm,created_at FROM kok_players ORDER BY id DESC LIMIT 100").fetchall()
         if tab=="players":
-            body="<div class='card'><h3>فهرست بازیکنان</h3><table><tr><th>شناسه تلگرام</th><th>فرمانروا</th><th>قلمرو</th><th>زمان عضویت</th></tr>"+"".join(f"<tr><td>{p['telegram_id']}</td><td>{p['display_name']}</td><td>{p['realm']}</td><td>{p['created_at']:%Y-%m-%d}</td></tr>" for p in players)+"</table></div>"
+            body="<div class='card'><h3>فهرست بازیکنان</h3><table><tr><th>شناسه تلگرام</th><th>فرمانروا</th><th>قلمرو</th><th>زمان عضویت</th></tr>"+"".join(f"<tr><td>{p['telegram_id']}</td><td>{html.escape(str(p['display_name']))}</td><td>{html.escape(str(p['realm']))}</td><td>{p['created_at']:%Y-%m-%d}</td></tr>" for p in players)+"</table></div>"
         elif tab=="settings":
             body="<div class='card'><h3>تنظیمات بازی</h3><p>تنظیمات قابل توسعه در پایگاه داده مستقل ثبت می‌شوند.</p><form method='post' action='/setting'><input name='key' placeholder='کلید تنظیم'><input name='value' placeholder='مقدار'><button>ذخیره تنظیم</button></form></div>"
         else:
