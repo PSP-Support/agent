@@ -1,33 +1,31 @@
+import crypto from "node:crypto";
+
 const SECTION_DEFS = {
   tasks: {
     title: "♛ وظایف مدیریتی ♛",
     rows: [
-      [{ text: "🪪 درخواست‌های کشور", callback_data: "intlrequests" }],
-      [{ text: "🔍 بازیکنان و کشورها", callback_data: "intlplayers" }, { text: "🚫 سلب کشور", callback_data: "intlrevoke:list" }],
+      [{ text: "🪪 درخواست‌های کشور", callback_data: "intlrequests" }, { text: "🔍 بازیکنان و کشورها", callback_data: "intlplayers" }],
+      [{ text: "🚫 سلب کشور", callback_data: "intlrevoke:list" }, { text: "⛔ مسدودسازی", callback_data: "intlblock" }],
       [{ text: "💳 وام‌ها", callback_data: "intlloans" }, { text: "📦 افزودن منابع", callback_data: "intlresources" }],
-      [{ text: "⛔ مسدودسازی بازیکن", callback_data: "intlblock" }],
     ],
   },
   players: {
     title: "♛ بازیکنان و کشورها ♛",
     rows: [
-      [{ text: "👥 فهرست بازیکنان", callback_data: "intlplayers" }],
-      [{ text: "🪪 صف درخواست‌ها", callback_data: "intlrequests" }],
+      [{ text: "👥 فهرست بازیکنان", callback_data: "intlplayers" }, { text: "🪪 صف درخواست‌ها", callback_data: "intlrequests" }],
       [{ text: "🚫 سلب کشور", callback_data: "intlrevoke:list" }],
     ],
   },
   economy: {
     title: "♛ اقتصاد و منابع ♛",
     rows: [
-      [{ text: "📦 افزودن منابع", callback_data: "intlresources" }],
-      [{ text: "💳 دفتر وام‌ها", callback_data: "intlloans" }],
+      [{ text: "📦 افزودن منابع", callback_data: "intlresources" }, { text: "💳 دفتر وام‌ها", callback_data: "intlloans" }],
     ],
   },
   security: {
     title: "♛ امنیت و دسترسی ♛",
     rows: [
-      [{ text: "👑 مدیریت مدیران", callback_data: "adminpanel:roles" }],
-      [{ text: "📜 دفتر ثبت عملیات", callback_data: "adminpanel:audit" }],
+      [{ text: "👑 مدیریت مدیران", callback_data: "adminpanel:roles" }, { text: "📜 دفتر ثبت عملیات", callback_data: "adminpanel:audit" }],
       [{ text: "⛔ مسدودسازی بازیکنان", callback_data: "intlblock" }],
     ],
   },
@@ -42,8 +40,7 @@ const SECTION_DEFS = {
   reports: {
     title: "♛ گزارش‌ها و تاریخچه ♛",
     rows: [
-      [{ text: "📜 دفتر ثبت عملیات", callback_data: "adminpanel:audit" }],
-      [{ text: "🏆 آمار فصل‌ها", callback_data: "season:home" }],
+      [{ text: "📜 دفتر ثبت عملیات", callback_data: "adminpanel:audit" }, { text: "🏆 آمار فصل‌ها", callback_data: "season:home" }],
     ],
   },
   backup: {
@@ -53,42 +50,48 @@ const SECTION_DEFS = {
 };
 
 const safeCount = (value) => Number(value || 0).toLocaleString("en-US");
+const escapeHtml = (value) => String(value ?? "—").replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]);
+const roleTitle = (role) => role === "executive" ? "مدیر اجرایی" : "ناظر";
+const backRow = (callback = "adminpanel:section:security") => [{ text: "♜ بازگشت به دیوان قبل ♜", callback_data: callback }];
 
 export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
-  const sectionHistory = new Map();
+  const pendingOtp = new Map();
+  const otpLocks = new Map();
+
+  async function audit(actor, action, target = null, success = true, details = {}) {
+    await pool.query(
+      "INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,success,details) VALUES($1,$2,$3,$4,$5::jsonb)",
+      [actor, action, target, success, JSON.stringify(details)],
+    );
+  }
+
+  async function requireChief(ctx) {
+    if (String(ctx.from.id) === String(ownerTelegramId)) return true;
+    await ctx.answerCallbackQuery({ text: "این عملیات فقط در اختیار مدیر ارشد است.", show_alert: true });
+    return false;
+  }
 
   async function renderHome(ctx, useEdit = true) {
-    const [players, countries, requests, season] = await Promise.all([
+    const [players, countries, requests, season, roleRow] = await Promise.all([
       pool.query("SELECT COUNT(*)::int AS count FROM game_players WHERE approved=TRUE"),
       pool.query("SELECT COUNT(DISTINCT country_id)::int AS count FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL"),
       pool.query("SELECT COUNT(*)::int AS count FROM game_country_requests WHERE status='pending'"),
       pool.query("SELECT COUNT(*)::int AS count FROM game_seasons WHERE status='active'"),
+      pool.query("SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE", [ctx.from.id]),
     ]);
-    const roleRow = (await pool.query(
-      "SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",
-      [ctx.from.id],
-    )).rows[0];
-    const role = String(ctx.from.id) === String(ownerTelegramId)
-      ? "مدیر ارشد"
-      : roleRow?.role === "executive" ? "مدیر اجرایی" : roleRow?.role === "observer" ? "ناظر" : "بدون سمت";
+    const role = String(ctx.from.id) === String(ownerTelegramId) ? "مدیر ارشد" :
+      roleRow.rows[0] ? roleTitle(roleRow.rows[0].role) : "بدون سمت";
     const pending = requests.rows[0].count;
-    const text = [
-      "<b>♛ شاه شاهان ♛</b>",
-      "<b>سازمان بین‌الملل</b>",
-      "دیوان عالی اداره امپراتوری‌ها",
+    const message = [
+      "<b>♛ شاه شاهان ♛</b>", "<b>سازمان بین‌الملل</b>", "دیوان عالی اداره امپراتوری‌ها",
       "━━━━━━━━━━━━━━━━━━",
-      "👑 سمت: " + role,
-      "🆔 شناسه تلگرام: <code>" + ctx.from.id + "</code>",
-      "🟢 وضعیت دسترسی: فعال",
-      "━━━━━━━━━━━━━━━━━━",
-      "📊 <b>گزارش زنده دیوان</b>",
-      "👥 بازیکنان: " + safeCount(players.rows[0].count) +
-        "   🌍 کشورهای فعال: " + safeCount(countries.rows[0].count),
-      "🪪 درخواست‌های در انتظار: " + safeCount(pending) +
-        "   🏆 فصل فعال: " + safeCount(season.rows[0].count),
-      "━━━━━━━━━━━━━━━━━━",
-      "<b>♛ وظایف مدیریتی ♛</b>",
+      "👑 سمت: " + role, "🆔 شناسه تلگرام: <code>" + ctx.from.id + "</code>", "🟢 وضعیت دسترسی: فعال",
+      "━━━━━━━━━━━━━━━━━━", "📊 <b>گزارش زنده دیوان</b>",
+      "👥 بازیکنان: " + safeCount(players.rows[0].count) + "   🌍 کشورهای فعال: " + safeCount(countries.rows[0].count),
+      "🪪 درخواست‌های در انتظار: " + safeCount(pending) + "   🏆 فصل فعال: " + safeCount(season.rows[0].count),
+      "━━━━━━━━━━━━━━━━━━", "<b>♛ وظایف مدیریتی ♛</b>",
     ].join("\n");
+    // Primary sections intentionally remain full-width; nested actions use two columns.
     const rows = [
       [{ text: "♜ وظایف مدیریتی" + (pending ? " · " + pending : ""), callback_data: "adminpanel:section:tasks" }],
       [{ text: "♜ بازیکنان و کشورها", callback_data: "adminpanel:section:players" }],
@@ -99,14 +102,49 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
       [{ text: "♜ گزارش‌ها و تاریخچه", callback_data: "adminpanel:section:reports" }],
       [{ text: "♜ پشتیبان‌گیری و خروجی‌ها", callback_data: "adminpanel:section:backup" }],
     ];
-    if (useEdit && ctx.callbackQuery) await edit(ctx, text, K(rows));
-    else await ctx.reply(text, { parse_mode: "HTML", reply_markup: K(rows) });
+    if (useEdit && ctx.callbackQuery) await edit(ctx, message, K(rows));
+    else await ctx.reply(message, { parse_mode: "HTML", reply_markup: K(rows) });
+  }
+
+  async function issueOtp(ctx, operation) {
+    const now = Date.now();
+    const lock = otpLocks.get(ctx.from.id);
+    if (lock && lock > now) {
+      await ctx.answerCallbackQuery({ text: "به‌دلیل تلاش‌های ناموفق، ورود کد موقتاً قفل است.", show_alert: true });
+      return;
+    }
+    const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
+    const hash = crypto.createHash("sha256").update(code).digest("hex");
+    await pool.query(
+      "INSERT INTO game_admin_security(telegram_id,failed_attempts,locked_until,code_hash,code_expires_at,updated_at) VALUES($1,0,NULL,$2,NOW()+INTERVAL '3 minutes',NOW()) ON CONFLICT(telegram_id) DO UPDATE SET failed_attempts=0,locked_until=NULL,code_hash=EXCLUDED.code_hash,code_expires_at=EXCLUDED.code_expires_at,updated_at=NOW()",
+      [ownerTelegramId, hash],
+    );
+    pendingOtp.set(ctx.from.id, { operation, hash, expiresAt: now + 180000 });
+    await bot.api.sendMessage(Number(ownerTelegramId), "🔐 کد امنیتی یک‌بارمصرف شاه شاهان: <code>" + code + "</code>\nاعتبار: ۳ دقیقه\nبرای لغو، /cancel را بزنید.", { parse_mode: "HTML" });
+    await edit(ctx, "🔐 کد یک‌بارمصرف به تلگرام مدیر ارشد ارسال شد. کد ۶ رقمی را در همین گفت‌وگو ارسال کنید.\nاعتبار کد: ۳ دقیقه", K([[{ text: "❌ لغو عملیات", callback_data: "adminpanel:roles:cancel" }], backRow()]));
+  }
+
+  async function applyPendingOperation(ctx, operation) {
+    if (operation.type === "assign") {
+      await pool.query(
+        "INSERT INTO game_admin_roles(telegram_id,role,active,assigned_by) VALUES($1,$2,TRUE,$3) ON CONFLICT(telegram_id) DO UPDATE SET role=EXCLUDED.role,active=TRUE,assigned_by=EXCLUDED.assigned_by,updated_at=NOW()",
+        [operation.targetId, operation.role, ownerTelegramId],
+      );
+      await audit(ctx.from.id, "admin_role_assigned", operation.targetId, true, { role: operation.role });
+      try { await bot.api.sendMessage(Number(operation.targetId), "👑 دسترسی شما در شاه شاهان فعال شد: " + roleTitle(operation.role)); } catch {}
+    } else {
+      await pool.query("UPDATE game_admin_roles SET active=FALSE,updated_at=NOW() WHERE telegram_id=$1 AND active=TRUE", [operation.targetId]);
+      await audit(ctx.from.id, "admin_role_revoked", operation.targetId, true, { previousRole: operation.previousRole });
+      try { await bot.api.sendMessage(Number(operation.targetId), "🔒 دسترسی مدیریتی شما در شاه شاهان لغو شد."); } catch {}
+    }
+    pendingOtp.delete(ctx.from.id);
+    await edit(ctx, "✅ عملیات با موفقیت انجام شد و در دفتر ثبت عملیات ذخیره شد.", K([backRow()]));
   }
 
   bot.callbackQuery(/^adminpanel:home$/, async (ctx) => {
     await ctx.answerCallbackQuery();
     if (String(ctx.from.id) !== String(ownerTelegramId)) {
-      const r = await pool.query("SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE", [ctx.from.id]);
+      const r = await pool.query("SELECT 1 FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE", [ctx.from.id]);
       if (!r.rows[0]) return ctx.answerCallbackQuery({ text: "دسترسی مدیریتی ندارید.", show_alert: true });
     }
     await renderHome(ctx, true);
@@ -115,42 +153,143 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
   bot.callbackQuery(/^adminpanel:section:(tasks|players|economy|security|communications|seasons|reports|backup)$/, async (ctx) => {
     await ctx.answerCallbackQuery();
     if (String(ctx.from.id) !== String(ownerTelegramId)) {
-      const r = await pool.query("SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE", [ctx.from.id]);
+      const r = await pool.query("SELECT 1 FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE", [ctx.from.id]);
       if (!r.rows[0]) return ctx.answerCallbackQuery({ text: "دسترسی مدیریتی ندارید.", show_alert: true });
     }
-    const key = ctx.match[1];
-    const section = SECTION_DEFS[key];
-    sectionHistory.set(ctx.from.id, key);
+    const section = SECTION_DEFS[ctx.match[1]];
     const rows = section.rows.map((row) => row.map((button) => ({ ...button })));
-    rows.push([{ text: "♜ بازگشت به دیوان قبل", callback_data: "adminpanel:home" }]);
+    rows.push(backRow("adminpanel:home"));
     await edit(ctx, "<b>" + section.title + "</b>\n━━━━━━━━━━━━━━━━━━\nبخش موردنظر را انتخاب کنید.", K(rows));
   });
 
   bot.callbackQuery(/^adminpanel:roles$/, async (ctx) => {
     await ctx.answerCallbackQuery();
-    if (String(ctx.from.id) !== String(ownerTelegramId)) return ctx.answerCallbackQuery({ text: "فقط مدیر ارشد مجاز است.", show_alert: true });
-    const rows = (await pool.query(
-      "SELECT telegram_id,role,created_at FROM game_admin_roles WHERE active=TRUE ORDER BY created_at DESC LIMIT 50",
-    )).rows;
-    const text = ["<b>♛ مدیریت مدیران ♛</b>", "مدیران فعال ثبت‌شده:", ...rows.map((r) =>
-      "• " + r.telegram_id + " — " + (r.role === "executive" ? "مدیر اجرایی" : "ناظر"))].join("\n");
-    await edit(ctx, text, K([[{ text: "♜ بازگشت به دیوان قبل", callback_data: "adminpanel:section:security" }]]));
+    if (!(await requireChief(ctx))) return;
+    const roles = (await pool.query("SELECT telegram_id,role,created_at FROM game_admin_roles WHERE active=TRUE ORDER BY created_at DESC LIMIT 50")).rows;
+    const rows = [
+      [{ text: "➕ افزودن مدیر از بازیکنان", callback_data: "adminpanel:roles:add:list" }],
+      [{ text: "➕ افزودن با شناسه تلگرام", callback_data: "adminpanel:roles:add:manual" }],
+    ];
+    for (const role of roles) rows.push([{ text: "👤 " + role.telegram_id + " · " + roleTitle(role.role), callback_data: "adminpanel:roles:revoke:" + role.telegram_id }]);
+    rows.push(backRow());
+    await edit(ctx, "<b>♛ مدیریت مدیران ♛</b>\nبرای لغو دسترسی، مدیر موردنظر را انتخاب کنید.\n" + (roles.length ? "مدیران فعال: " + roles.length : "مدیر فعالی ثبت نشده است."), K(rows));
+  });
+
+  bot.callbackQuery(/^adminpanel:roles:add:list$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    if (!(await requireChief(ctx))) return;
+    const players = (await pool.query("SELECT telegram_id,display_name,username FROM game_players WHERE approved=TRUE ORDER BY display_name NULLS LAST LIMIT 60")).rows;
+    const rows = [];
+    for (let i=0;i<players.length;i+=2) {
+      rows.push(players.slice(i,i+2).map(p=>({text:"👤 "+String(p.display_name || (p.username ? "@"+p.username : "بازیکن")).slice(0,24)+" · "+p.telegram_id,callback_data:"adminpanel:roles:target:"+p.telegram_id})));
+    }
+    if (!rows.length) rows.push([{text:"بازیکن تأییدشده‌ای وجود ندارد",callback_data:"noop"}]);
+    rows.push([{text:"♜ بازگشت به مدیریت مدیران",callback_data:"adminpanel:roles"}]);
+    await edit(ctx,"<b>انتخاب بازیکن برای اعطای سمت</b>\nبازیکن را انتخاب کنید:",K(rows));
+  });
+
+  bot.callbackQuery(/^adminpanel:roles:add:manual$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    if (!(await requireChief(ctx))) return;
+    pendingOtp.set(ctx.from.id,{step:"manual_id"});
+    await edit(ctx,"شناسه عددی تلگرام فرد را ارسال کنید. این شناسه باید معتبر باشد.",K([[{text:"❌ لغو",callback_data:"adminpanel:roles:cancel"}],backRow("adminpanel:roles")]));
+  });
+
+  bot.callbackQuery(/^adminpanel:roles:target:(\d+)$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    if (!(await requireChief(ctx))) return;
+    const targetId=ctx.match[1];
+    const player=(await pool.query("SELECT telegram_id,display_name,username FROM game_players WHERE telegram_id=$1 AND approved=TRUE",[targetId])).rows[0];
+    if(!player){await edit(ctx,"بازیکن تأییدشده پیدا نشد.",K([backRow("adminpanel:roles:add:list")]));return;}
+    pendingOtp.set(ctx.from.id,{step:"choose_role",targetId});
+    await edit(ctx,"👤 "+escapeHtml(player.display_name || (player.username ? "@"+player.username : "بازیکن"))+"\n🆔 <code>"+targetId+"</code>\nسمت موردنظر را انتخاب کنید:",K([
+      [{text:"🛡️ مدیر اجرایی",callback_data:"adminpanel:roles:choose:executive:"+targetId},{text:"👁️ ناظر",callback_data:"adminpanel:roles:choose:observer:"+targetId}],
+      backRow("adminpanel:roles:add:list")
+    ]));
+  });
+
+  bot.callbackQuery(/^adminpanel:roles:choose:(executive|observer):(\d+)$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    if (!(await requireChief(ctx))) return;
+    const role=ctx.match[1],targetId=ctx.match[2];
+    pendingOtp.set(ctx.from.id,{step:"confirm",operation:{type:"assign",targetId,role}});
+    await edit(ctx,"🔎 تأیید اعطای سمت\nشناسه: <code>"+targetId+"</code>\nسمت: "+roleTitle(role)+"\nپس از تأیید، کد امنیتی برای مدیر ارشد ارسال می‌شود.",K([
+      [{text:"✅ تأیید و دریافت کد امنیتی",callback_data:"adminpanel:roles:confirm"}],
+      [{text:"❌ انصراف",callback_data:"adminpanel:roles:cancel"}]
+    ]));
+  });
+
+  bot.callbackQuery(/^adminpanel:roles:revoke:(\d+)$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    if (!(await requireChief(ctx))) return;
+    const targetId=ctx.match[1];
+    const role=(await pool.query("SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",[targetId])).rows[0];
+    if(!role){await edit(ctx,"این مدیر فعال نیست.",K([backRow()]));return;}
+    pendingOtp.set(ctx.from.id,{step:"confirm",operation:{type:"revoke",targetId,previousRole:role.role}});
+    await edit(ctx,"⚠️ لغو کامل دسترسی مدیریتی\nشناسه: <code>"+targetId+"</code>\nسمت فعلی: "+roleTitle(role.role)+"\nاین اقدام دسترسی را به‌طور کامل لغو می‌کند.",K([
+      [{text:"🔐 تأیید و دریافت کد امنیتی",callback_data:"adminpanel:roles:confirm"}],
+      [{text:"❌ انصراف",callback_data:"adminpanel:roles:cancel"}]
+    ]));
+  });
+
+  bot.callbackQuery(/^adminpanel:roles:confirm$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    if (!(await requireChief(ctx))) return;
+    const state=pendingOtp.get(ctx.from.id);
+    if(!state?.operation){await edit(ctx,"عملیات معتبری برای تأیید وجود ندارد.",K([backRow()]));return;}
+    await issueOtp(ctx,state.operation);
+  });
+
+  bot.callbackQuery(/^adminpanel:roles:cancel$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    pendingOtp.delete(ctx.from.id);
+    await edit(ctx,"عملیات لغو شد.",K([backRow()]));
   });
 
   bot.callbackQuery(/^adminpanel:audit$/, async (ctx) => {
     await ctx.answerCallbackQuery();
     if (String(ctx.from.id) !== String(ownerTelegramId)) {
-      const r = await pool.query("SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE", [ctx.from.id]);
+      const r = await pool.query("SELECT 1 FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE", [ctx.from.id]);
       if (!r.rows[0]) return ctx.answerCallbackQuery({ text: "دسترسی مدیریتی ندارید.", show_alert: true });
     }
-    const rows = (await pool.query(
-      "SELECT actor_telegram_id,action,target_telegram_id,success,created_at,details FROM game_admin_audit ORDER BY id DESC LIMIT 15",
-    )).rows;
-    const lines = rows.map((r) => {
-      const when = new Intl.DateTimeFormat("fa-IR", { dateStyle: "short", timeStyle: "short", timeZone: "Asia/Tehran" }).format(new Date(r.created_at));
-      return "• " + r.action + " | مدیر " + r.actor_telegram_id + " | هدف " + (r.target_telegram_id || "—") + " | " + (r.success ? "موفق" : "ناموفق") + " | " + when;
+    const rows = (await pool.query("SELECT actor_telegram_id,action,target_telegram_id,success,created_at,details FROM game_admin_audit ORDER BY id DESC LIMIT 15")).rows;
+    const lines = rows.map(r => {
+      const when = new Intl.DateTimeFormat("fa-IR",{dateStyle:"short",timeStyle:"short",timeZone:"Asia/Tehran"}).format(new Date(r.created_at));
+      return "• "+escapeHtml(r.action)+" | مدیر "+r.actor_telegram_id+" | هدف "+(r.target_telegram_id||"—")+" | "+(r.success?"موفق":"ناموفق")+" | "+when;
     });
-    await edit(ctx, "<b>♛ دفتر ثبت عملیات ♛</b>\n" + (lines.join("\n") || "هنوز سابقه‌ای ثبت نشده است."), K([[{ text: "♜ بازگشت به دیوان قبل", callback_data: "adminpanel:section:security" }]]));
+    await edit(ctx,"<b>♛ دفتر ثبت عملیات ♛</b>\n"+(lines.join("\n")||"هنوز سابقه‌ای ثبت نشده است."),K([backRow()]));
+  });
+
+  bot.on("message:text", async (ctx, next) => {
+    const state=pendingOtp.get(ctx.from.id);
+    if(!state) return next();
+    const text=String(ctx.message.text||"").trim();
+    if(state.step==="manual_id"){
+      if(!/^\d{5,20}$/.test(text)){await ctx.reply("شناسه باید یک عدد ۵ تا ۲۰ رقمی باشد.");return;}
+      const p=(await pool.query("SELECT telegram_id FROM game_players WHERE telegram_id=$1",[text])).rows[0];
+      pendingOtp.set(ctx.from.id,{step:"choose_role",targetId:text});
+      await ctx.reply((p?"بازیکن ثبت‌شده":"شناسه خارج از فهرست بازیکنان")+". سمت را انتخاب کنید:",{reply_markup:K([
+        [{text:"🛡️ مدیر اجرایی",callback_data:"adminpanel:roles:choose:executive:"+text},{text:"👁️ ناظر",callback_data:"adminpanel:roles:choose:observer:"+text}],
+        [{text:"❌ لغو",callback_data:"adminpanel:roles:cancel"}]
+      ])});
+      return;
+    }
+    if(!state.operation || !state.hash && state.step!=="otp") {
+      await ctx.reply("برای ادامه از دکمه‌های همین منو استفاده کنید.");
+      return;
+    }
+    if(state.step!=="otp"){await ctx.reply("ابتدا عملیات را از طریق دکمه تأیید کنید.");return;}
+    const now=Date.now();
+    if(now>state.expiresAt){pendingOtp.delete(ctx.from.id);await ctx.reply("کد منقضی شد؛ عملیات لغو شد.");return;}
+    if(!/^\d{6}$/.test(text) || crypto.createHash("sha256").update(text).digest("hex")!==state.hash){
+      const db=(await pool.query("UPDATE game_admin_security SET failed_attempts=failed_attempts+1,locked_until=CASE WHEN failed_attempts+1>=3 THEN NOW()+INTERVAL '15 minutes' ELSE locked_until END,updated_at=NOW() WHERE telegram_id=$1 RETURNING failed_attempts,locked_until",[ownerTelegramId])).rows[0];
+      await audit(ctx.from.id,"admin_otp_failed",null,false,{attempts:db?.failed_attempts||1});
+      if((db?.failed_attempts||0)>=3){otpLocks.set(ctx.from.id,now+900000);pendingOtp.delete(ctx.from.id);await ctx.reply("⛔ سه تلاش ناموفق؛ ورود کد برای ۱۵ دقیقه قفل شد.");}
+      else await ctx.reply("کد نادرست است. تلاش باقی‌مانده: "+(3-(db?.failed_attempts||1)));
+      return;
+    }
+    await pool.query("UPDATE game_admin_security SET failed_attempts=0,locked_until=NULL,code_hash=NULL,code_expires_at=NULL,updated_at=NOW() WHERE telegram_id=$1",[ownerTelegramId]);
+    await applyPendingOperation(ctx,state.operation);
   });
 
   return { renderHome };
