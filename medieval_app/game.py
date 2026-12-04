@@ -277,7 +277,7 @@ def register(bot, owner_id):
                 if not p:
                     c.execute("UPDATE kok_applications SET status='rejected',reviewed_at=now() WHERE id=%s",(app["id"],))
                     bot.answer_callback_query(q.id,"این بازیکن قبلاً قلمرو دارد.",show_alert=True); return
-                seed_player(c,p["id"])
+                seed_player(c,p["id"],app["realm_id"])
                 c.execute("UPDATE kok_applications SET status='approved',reviewed_at=now() WHERE id=%s",(app["id"],))
                 result="درخواست شما تأیید شد؛ فرمانروایی آغاز شد."
             elif action=="reject":
