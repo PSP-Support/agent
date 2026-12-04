@@ -1,4 +1,4 @@
-from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS
+from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS,resource_label,unit_label,building_label
 from telebot import types
 import html
 
@@ -375,10 +375,10 @@ def register(bot, owner_id):
             if key in ("realm","stats"):
                 r=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
                 u=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
-                txt=f"🏰 <b>{html.escape(p['realm'])}</b>\n👑 {html.escape(p['display_name'])}\n👥 جمعیت برآوردی: {p['population']:,} نفر\n\n💰 منابع:\n"+"\n".join(f"• {x['key']}: {x['amount']:,}" for x in r)+"\n\n⚔️ سپاه:\n"+"\n".join(f"• {x['key']}: {x['amount']:,}" for x in u)
+                txt=f"🏰 <b>{html.escape(p['realm'])}</b>\n👑 {html.escape(p['display_name'])}\n👥 جمعیت برآوردی: {p['population']:,} نفر\n\n💰 منابع:\n"+"\n".join(f"• {html.escape(resource_label(x['key']))}: {x['amount']:,}" for x in r)+"\n\n⚔️ سپاه:\n"+"\n".join(f"• {html.escape(unit_label(x['key']))}: {x['amount']:,}" for x in u)
             elif key=="build":
                 kb=types.InlineKeyboardMarkup(row_width=2)
-                for b in BUILDINGS: kb.add(types.InlineKeyboardButton(b.replace("_"," ").title(),callback_data="up:"+b))
+                for b in BUILDINGS: kb.add(types.InlineKeyboardButton(building_label(b),callback_data="up:"+b))
                 kb.add(types.InlineKeyboardButton("🔙 بازگشت",callback_data="home"))
                 bot.edit_message_text("🏗 <b>کارگاه‌های قلمرو</b>\nبرای ارتقای ساختمان انتخاب کنید:",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="army": txt="⚔️ <b>سپاه قلمرو</b>\nموجودی نیروها در بخش دارایی نمایش داده می‌شود. آموزش نیرو از اردوگاه‌های مربوط انجام می‌شود."
