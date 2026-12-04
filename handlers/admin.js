@@ -182,6 +182,7 @@ bot.callbackQuery(/^intlhome$/, async (ctx) => {
       [{ text: "📦 منابع", callback_data: "intlresources" }],
       [{ text: "🚫 سلب کشور", callback_data: "intlrevoke:list" }],
       [{ text: "⛔ مسدودسازی ربات", callback_data: "intlblock" }],
+      [{ text: "🏆 مدیریت فصل‌ها و افتخارات", callback_data: "season:home" }],
       [{ text: "📢 مدیریت کانال‌ها و گروه‌ها", callback_data: "intlchats" }],
       [{ text: "💾 پشتیبان‌گیری و خروجی‌ها", callback_data: "backup:menu" }],
     ]),
