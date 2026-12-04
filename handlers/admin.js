@@ -629,13 +629,12 @@ export function registerAdminHandlers({
         K([[{ text: "↩️ فهرست بازیکنان", callback_data: "intlplayers" }]]),
       );
     const c = country(p.country_id);
-    const joined =
-      (
-        await pool.query(
-          "SELECT MIN(created_at) AS joined_at FROM game_country_requests WHERE telegram_id=$1",
-          [id],
-        )
-      ).rows[0]?.joined_at;
+    const joined = (
+      await pool.query(
+        "SELECT MIN(created_at) AS joined_at FROM game_country_requests WHERE telegram_id=$1",
+        [id],
+      )
+    ).rows[0]?.joined_at;
     const activity = (
       await pool.query(
         "SELECT MAX(activity_at) AS last_activity FROM (" +
