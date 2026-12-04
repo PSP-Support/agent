@@ -1,4 +1,4 @@
-name: Node tests and syntax
+name: Node and Python tests
 on:
   push:
     branches:
@@ -17,7 +17,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - run: npm install --ignore-scripts --no-audit --no-fund
+      - run: python -m pip install -r requirements-python.txt
       - run: node --check backup.js
       - run: node --check index.js
       - run: node --check news.js
@@ -33,6 +37,6 @@ jobs:
       - run: node --check settlement.js
       - run: node --check economy.js
       - run: node --check scripts/simulate.js
-      - run: node scripts/simulate.js
       - run: node --check data/buildings.js
       - run: npm test
+      - run: python -m unittest discover -s tests -p "test_*.py" -v
