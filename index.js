@@ -2470,7 +2470,7 @@ bot.callbackQuery(/^request_country$/, async (ctx) => {
       ownerTelegramId,
       "🏛 درخواست تصاحب کشور — شاه شاهان\n\n👤 بازیکن: " +
         playerName +
-        "\n🆔 شناسه: " +
+        "\n🆔 آیدی تلگرام: " +
         ctx.from.id +
         "\n🌐 کشور: " +
         c[1] +
@@ -4706,7 +4706,7 @@ bot.callbackQuery(/^letter:confirm$/, async (ctx) => {
         "\n\n<blockquote>" +
         escapeNewsHtml(state.text) +
         "</blockquote>" +
-        "\n━━━━━━━━━━━━━━━━━━\n<b>شناسه بازیکن:</b> <code>" +
+        "\n━━━━━━━━━━━━━━━━━━\n<b>آیدی تلگرام:</b> <code>" +
         escapeNewsHtml(ctx.from.id) +
         "</code>",
     });
@@ -5966,9 +5966,9 @@ const adminConsole = createAdminConsole({ bot, pool, ownerTelegramId, edit, K })
 async function showAdminPanel(ctx) {
   if (!(await internationalAllowed(ctx))) {
     await ctx.reply(
-      "⛔ این پنل فقط برای سازمان بین‌الملل است.\nشناسه‌ی تلگرام شما: " +
+      "⛔ این پنل فقط برای سازمان بین‌الملل است.\nآیدی تلگرام شما: " +
         ctx.from.id +
-        "\nشناسه‌ی تنظیم‌شده‌ی مدیر: " +
+        "\nآیدی تلگرام مدیر: " +
         ownerTelegramId +
         "\nاگر این شناسه متعلق به شماست، در Railway متغیر OWNER_TELEGRAM_ID را برابر شناسه‌ی بالا قرار دهید و Deploy کنید.",
     );
