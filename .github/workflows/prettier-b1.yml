@@ -20,12 +20,14 @@ jobs:
         with:
           node-version: 20
       - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: npx --yes prettier@3.5.3 --write index.js handlers/admin-console.js handlers/admin.js data/countries.js backup.js web-admin.js
+        run: npx --yes prettier@3.5.3 --write index.js handlers/admin-console.js handlers/admin.js data/countries.js backup.js web-admin.js web-admin-actions.js handlers/seasons.js
       - if: github.event_name == 'pull_request'
         run: npx --yes prettier@3.5.3 --check index.js data/countries.js backup.js web-admin.js
       - run: node --check backup.js
       - run: node --check index.js
       - run: node --check web-admin.js
+      - run: node --check web-admin-actions.js
+      - run: node --check handlers/seasons.js
       - run: node --check handlers/admin-console.js
       - run: node --check handlers/admin.js
       - run: node --check db.js
@@ -39,12 +41,12 @@ jobs:
       - name: Commit formatting
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          if git diff --quiet -- index.js handlers/admin-console.js handlers/admin.js data/countries.js backup.js web-admin.js; then
+          if git diff --quiet -- index.js handlers/admin-console.js handlers/admin.js data/countries.js backup.js web-admin.js web-admin-actions.js handlers/seasons.js; then
             echo "Files already formatted."
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add index.js handlers/admin-console.js handlers/admin.js data/countries.js backup.js web-admin.js
+          git add index.js handlers/admin-console.js handlers/admin.js data/countries.js backup.js web-admin.js web-admin-actions.js handlers/seasons.js
           git commit -m "Format main JavaScript files"
           git push
