@@ -2326,7 +2326,11 @@ bot.callbackQuery(/^approve_country:(\d+)$/, async (ctx) => {
         { reply_markup: nation() },
       );
     } catch {}
-    await edit(ctx, "✅ درخواست تأیید شد و کشور واگذار شد.");
+    await edit(
+      ctx,
+      "✅ درخواست تأیید شد و کشور واگذار شد.",
+      K([[{ text: "↩️ بازگشت به فهرست درخواست‌ها", callback_data: "intlrequests" }],[{ text: "🌐 سازمان بین‌الملل", callback_data: "intlhome" }]]),
+    );
   } catch (e) {
     await client.query("ROLLBACK");
     throw e;
@@ -2358,7 +2362,11 @@ bot.callbackQuery(/^reject_country:(\d+)$/, async (ctx) => {
       { reply_markup: K([[{ text: "🌍 انتخاب کشور دیگر", callback_data: "start" }]]) },
     );
   } catch {}
-  await edit(ctx, "❌ درخواست رد شد. بازیکن مطلع شد.");
+  await edit(
+    ctx,
+    "❌ درخواست رد شد. بازیکن مطلع شد.",
+    K([[{ text: "↩️ بازگشت به فهرست درخواست‌ها", callback_data: "intlrequests" }],[{ text: "🌐 سازمان بین‌الملل", callback_data: "intlhome" }]]),
+  );
 });
 bot.callbackQuery(/^n:status$/, async (ctx) => {
   try {
