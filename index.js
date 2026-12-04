@@ -17,6 +17,7 @@ import { registerSeasonHandlers } from "./handlers/seasons.js";
 import { registerMarketHandlers } from "./handlers/market.js";
 import { registerMilitaryHandlers } from "./handlers/military.js";
 import { registerDiplomacyHandlers } from "./handlers/diplomacy.js";
+import { publishNewsEvent, escapeNewsHtml } from "./news.js";
 import { calcEconomy } from "./economy.js";
 import { storeCats, storeDetails, storeIncomeDaily, storeItems } from "./data/buildings.js";
 import {
@@ -769,6 +770,7 @@ async function chooseCountry(ctx) {
 }
 const pendingCountrySearch = new Set();
 const pendingTradeInput = new Map();
+const pendingLetters = new Map();
 const pendingAdminGrant = new Map();
 const pendingRejectNotes = new Map();
 const resourceNames = {
@@ -1590,9 +1592,38 @@ bot.callbackQuery(/^noop$/, async (ctx) => {
 bot.command("cancel", async (ctx) => {
   pendingCountrySearch.delete(ctx.from.id);
   pendingTradeInput.delete(ctx.from.id);
+  pendingLetters.delete(ctx.from.id);
   await say(ctx, "عملیات جاری لغو شد.", main());
 });
 bot.on("message:text", async (ctx) => {
+  const letterState = pendingLetters.get(ctx.from.id);
+  if (letterState?.step === "text") {
+    const text = String(ctx.message.text || "").trim();
+    if (!text || text.length > 3000) {
+      await ctx.reply("متن باید بین ۱ تا ۳۰۰۰ نویسه باشد؛ دوباره ارسال کنید.");
+      return;
+    }
+    letterState.text = text;
+    letterState.step = "confirm";
+    pendingLetters.set(ctx.from.id, letterState);
+    const preview =
+      letterState.kind === "public"
+        ? "<b>پیش‌نمایش نامه سرگشاده</b>\\n\\n" +
+          "<b>خطاب:</b> سازمان بین‌الملل و همه کشورها\\n" +
+          "<b>فرستنده:</b> " + escapeNewsHtml(letterState.countryName) +
+          "\\n\\n<blockquote>" + escapeNewsHtml(text) + "</blockquote>"
+        : "<b>پیش‌نمایش پیام محرمانه دیپلماتیک</b>\\n\\n" +
+          "<b>گیرنده:</b> " + escapeNewsHtml(letterState.targetCountry) +
+          "\\n\\n<blockquote>" + escapeNewsHtml(text) + "</blockquote>";
+    await ctx.reply(preview, {
+      parse_mode: "HTML",
+      reply_markup: K([
+        [{ text: "✅ تأیید و ارسال", callback_data: "letter:confirm" }],
+        [{ text: "❌ انصراف", callback_data: "letter:cancel" }],
+      ]),
+    });
+    return;
+  }
   const rejection = pendingRejectNotes.get(ctx.from.id);
   if (rejection) {
     const note = String(ctx.message.text || "")
@@ -1940,6 +1971,8 @@ bot.on("message:text", async (ctx) => {
             [{ text: "📜 پیشنهاد قرارداد تجاری", callback_data: "tradeoffer" }],
             [{ text: "🏅 خرید، فروش و انتقال تسلیحات", callback_data: "shopweapons" }],
             [{ text: "🚩 مأموریت راهبردی · اعزام هیئت", callback_data: "dipmissions" }],
+            [{ text: "📜 نامه سرگشاده به سازمان بین‌الملل", callback_data: "letter:public" }],
+            [{ text: "✉️ پیام محرمانه به یک کشور", callback_data: "dipmsg:list" }],
             [{ text: "✉️ پیشنهادهای دیپلماتیک دریافتی", callback_data: "dipinbox" }],
             [{ text: "📜 دفتر روابط و سوابق مذاکرات", callback_data: "diprelations" }],
             [{ text: "🏛️ سفارت‌ها و ارتقای روابط", callback_data: "dipembassies" }],
