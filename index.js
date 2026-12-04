@@ -5012,7 +5012,7 @@ async function internationalAllowed(ctx) {
 const intlAdminOnly = async (ctx, permission = "execute") => {
   const role = await adminRole(ctx);
   const readPermissions = ["read"];
-  const executivePermissions = ["read", "requests", "resources", "country", "block", "channels", "reports"];
+  const executivePermissions = ["read", "execute", "requests", "resources", "country", "block", "channels", "reports"];
   const allowed = role === "chief" ||
     (role === "observer" && readPermissions.includes(permission)) ||
     (role === "executive" && executivePermissions.includes(permission));
