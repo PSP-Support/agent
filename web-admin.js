@@ -580,70 +580,352 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
       json(res, 200, { rows: r.rows });
     } else if (pathname.startsWith("/api/admin/section/") && req.method === "GET") {
       const section = pathname.slice("/api/admin/section/".length);
-      const result = (title, columns, rows, cards = [], note = "") => ({ title, columns, rows, cards, note });
+      const result = (title, columns, rows, cards = [], note = "") => ({
+        title,
+        columns,
+        rows,
+        cards,
+        note,
+      });
       let data;
       if (section === "countries") {
-        const r = await pool.query("SELECT country_id,COUNT(*)::int AS players,COALESCE(SUM(treasury),0)::text AS treasury,ROUND(AVG(stability))::int AS stability,STRING_AGG(display_name,', ' ORDER BY display_name) AS rulers FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL GROUP BY country_id ORDER BY country_id");
-        data = result("کشورها و مالکیت امپراتوری‌ها",[{key:"country_id",label:"کشور"},{key:"players",label:"بازیکنان"},{key:"rulers",label:"فرمانروایان"},{key:"treasury",label:"مجموع خزانه ($)"},{key:"stability",label:"ثبات میانگین"}],r.rows,[],"نمای تجمیعی کشورهایی که بازیکن تأییدشده دارند");
+        const r = await pool.query(
+          "SELECT country_id,COUNT(*)::int AS players,COALESCE(SUM(treasury),0)::text AS treasury,ROUND(AVG(stability))::int AS stability,STRING_AGG(display_name,', ' ORDER BY display_name) AS rulers FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL GROUP BY country_id ORDER BY country_id",
+        );
+        data = result(
+          "کشورها و مالکیت امپراتوری‌ها",
+          [
+            { key: "country_id", label: "کشور" },
+            { key: "players", label: "بازیکنان" },
+            { key: "rulers", label: "فرمانروایان" },
+            { key: "treasury", label: "مجموع خزانه ($)" },
+            { key: "stability", label: "ثبات میانگین" },
+          ],
+          r.rows,
+          [],
+          "نمای تجمیعی کشورهایی که بازیکن تأییدشده دارند",
+        );
       } else if (section === "economy") {
-        const r = await pool.query("SELECT COUNT(*)::int AS players,COALESCE(SUM(treasury),0)::text AS treasury,COALESCE(SUM(grain),0)::text AS grain,COALESCE(SUM(coal),0)::text AS coal,COALESCE(SUM(iron),0)::text AS iron,COALESCE(SUM(oil_stock),0)::text AS oil,COALESCE(SUM(gold_stock),0)::text AS gold FROM game_players WHERE approved=TRUE");
-        const x=r.rows[0];data=result("خزانه، اقتصاد و منابع",[{key:"resource",label:"شاخص"},{key:"amount",label:"مجموع موجودی"}],[{resource:"خزانه کشورها (دلار)",amount:x.treasury},{resource:"غلات",amount:x.grain},{resource:"زغال‌سنگ",amount:x.coal},{resource:"آهن",amount:x.iron},{resource:"نفت (بشکه)",amount:x.oil},{resource:"طلا",amount:x.gold}],[{label:"کشورهای فعال",value:x.players},{label:"مجموع خزانه ($)",value:Number(x.treasury).toLocaleString("en-US")}],"مجموع منابع کشورهای تأییدشده؛ مقادیر مستقیماً از game_players خوانده می‌شوند");
+        const r = await pool.query(
+          "SELECT COUNT(*)::int AS players,COALESCE(SUM(treasury),0)::text AS treasury,COALESCE(SUM(grain),0)::text AS grain,COALESCE(SUM(coal),0)::text AS coal,COALESCE(SUM(iron),0)::text AS iron,COALESCE(SUM(oil_stock),0)::text AS oil,COALESCE(SUM(gold_stock),0)::text AS gold FROM game_players WHERE approved=TRUE",
+        );
+        const x = r.rows[0];
+        data = result(
+          "خزانه، اقتصاد و منابع",
+          [
+            { key: "resource", label: "شاخص" },
+            { key: "amount", label: "مجموع موجودی" },
+          ],
+          [
+            { resource: "خزانه کشورها (دلار)", amount: x.treasury },
+            { resource: "غلات", amount: x.grain },
+            { resource: "زغال‌سنگ", amount: x.coal },
+            { resource: "آهن", amount: x.iron },
+            { resource: "نفت (بشکه)", amount: x.oil },
+            { resource: "طلا", amount: x.gold },
+          ],
+          [
+            { label: "کشورهای فعال", value: x.players },
+            { label: "مجموع خزانه ($)", value: Number(x.treasury).toLocaleString("en-US") },
+          ],
+          "مجموع منابع کشورهای تأییدشده؛ مقادیر مستقیماً از game_players خوانده می‌شوند",
+        );
       } else if (section === "trade") {
-        const [tr,co,ex]=await Promise.all([
-          pool.query("SELECT id::text,COALESCE(seller_id::text,'—') AS seller,COALESCE(buyer_id::text,'باز') AS buyer,resource AS detail,quantity::text AS quantity,unit_price::text AS price,status,created_at FROM game_trade ORDER BY id DESC LIMIT 50"),
-          pool.query("SELECT id::text,proposer_id::text AS seller,recipient_id::text AS buyer,(offer_resource||' × '||offer_quantity||' ⇄ '||want_resource||' × '||want_quantity||' / '||transport) AS detail,offer_quantity::text AS quantity,transit_cost::text AS price,status,created_at FROM game_trade_contracts ORDER BY id DESC LIMIT 50"),
-          pool.query("SELECT id::text,seller_id::text AS seller,'بازار' AS buyer,(asset_type||' / '||symbol) AS detail,quantity::text,unit_price::text AS price,status,created_at FROM game_exchange_orders ORDER BY id DESC LIMIT 50")
+        const [tr, co, ex] = await Promise.all([
+          pool.query(
+            "SELECT id::text,COALESCE(seller_id::text,'—') AS seller,COALESCE(buyer_id::text,'باز') AS buyer,resource AS detail,quantity::text AS quantity,unit_price::text AS price,status,created_at FROM game_trade ORDER BY id DESC LIMIT 50",
+          ),
+          pool.query(
+            "SELECT id::text,proposer_id::text AS seller,recipient_id::text AS buyer,(offer_resource||' × '||offer_quantity||' ⇄ '||want_resource||' × '||want_quantity||' / '||transport) AS detail,offer_quantity::text AS quantity,transit_cost::text AS price,status,created_at FROM game_trade_contracts ORDER BY id DESC LIMIT 50",
+          ),
+          pool.query(
+            "SELECT id::text,seller_id::text AS seller,'بازار' AS buyer,(asset_type||' / '||symbol) AS detail,quantity::text,unit_price::text AS price,status,created_at FROM game_exchange_orders ORDER BY id DESC LIMIT 50",
+          ),
         ]);
-        const rows=[...tr.rows.map(x=>({...x,kind:"معامله منابع"})),...co.rows.map(x=>({...x,kind:"قرارداد"})),...ex.rows.map(x=>({...x,kind:"سفارش بازار"}))].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).slice(0,100).map(x=>({...x,created_at:new Date(x.created_at).toLocaleString("fa-IR")}));
-        data=result("تجارت، قراردادها و بازار کالا",[{key:"kind",label:"نوع"},{key:"id",label:"شناسه"},{key:"seller",label:"فرستنده"},{key:"buyer",label:"گیرنده"},{key:"detail",label:"شرح"},{key:"quantity",label:"مقدار"},{key:"price",label:"قیمت / هزینه"},{key:"status",label:"وضعیت"},{key:"created_at",label:"زمان"}],rows,[],"فهرست آخرین ۱۰۰ فعالیت بازار و قراردادها");
+        const rows = [
+          ...tr.rows.map((x) => ({ ...x, kind: "معامله منابع" })),
+          ...co.rows.map((x) => ({ ...x, kind: "قرارداد" })),
+          ...ex.rows.map((x) => ({ ...x, kind: "سفارش بازار" })),
+        ]
+          .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+          .slice(0, 100)
+          .map((x) => ({ ...x, created_at: new Date(x.created_at).toLocaleString("fa-IR") }));
+        data = result(
+          "تجارت، قراردادها و بازار کالا",
+          [
+            { key: "kind", label: "نوع" },
+            { key: "id", label: "شناسه" },
+            { key: "seller", label: "فرستنده" },
+            { key: "buyer", label: "گیرنده" },
+            { key: "detail", label: "شرح" },
+            { key: "quantity", label: "مقدار" },
+            { key: "price", label: "قیمت / هزینه" },
+            { key: "status", label: "وضعیت" },
+            { key: "created_at", label: "زمان" },
+          ],
+          rows,
+          [],
+          "فهرست آخرین ۱۰۰ فعالیت بازار و قراردادها",
+        );
       } else if (section === "diplomacy") {
-        const [relations,sanctions,logs]=await Promise.all([
-          pool.query("SELECT r.player_id::text,r.other_id::text,r.relation,r.trust FROM game_relations r ORDER BY r.player_id LIMIT 60"),
-          pool.query("SELECT issuer_id::text,target_id::text,active,created_at FROM game_sanctions ORDER BY created_at DESC LIMIT 60"),
-          pool.query("SELECT player_id::text,other_id::text,event,details,created_at FROM game_diplomacy_log ORDER BY created_at DESC LIMIT 60")
+        const [relations, sanctions, logs] = await Promise.all([
+          pool.query(
+            "SELECT r.player_id::text,r.other_id::text,r.relation,r.trust FROM game_relations r ORDER BY r.player_id LIMIT 60",
+          ),
+          pool.query(
+            "SELECT issuer_id::text,target_id::text,active,created_at FROM game_sanctions ORDER BY created_at DESC LIMIT 60",
+          ),
+          pool.query(
+            "SELECT player_id::text,other_id::text,event,details,created_at FROM game_diplomacy_log ORDER BY created_at DESC LIMIT 60",
+          ),
         ]);
-        const rows=[...relations.rows.map(x=>({kind:"رابطه",from:x.player_id,to:x.other_id,detail:x.relation+" · اعتماد "+x.trust,when:"—"})),...sanctions.rows.map(x=>({kind:"تحریم",from:x.issuer_id,to:x.target_id,detail:x.active?"فعال":"غیرفعال",when:new Date(x.created_at).toLocaleString("fa-IR")})),...logs.rows.map(x=>({kind:"رویداد",from:x.player_id,to:x.other_id,detail:x.event+" · "+(x.details||""),when:new Date(x.created_at).toLocaleString("fa-IR")}))].slice(0,120);
-        data=result("دیپلماسی، اتحاد و تحریم",[{key:"kind",label:"نوع"},{key:"from",label:"کشور / فرستنده"},{key:"to",label:"کشور / گیرنده"},{key:"detail",label:"جزئیات"},{key:"when",label:"زمان"}],rows);
+        const rows = [
+          ...relations.rows.map((x) => ({
+            kind: "رابطه",
+            from: x.player_id,
+            to: x.other_id,
+            detail: x.relation + " · اعتماد " + x.trust,
+            when: "—",
+          })),
+          ...sanctions.rows.map((x) => ({
+            kind: "تحریم",
+            from: x.issuer_id,
+            to: x.target_id,
+            detail: x.active ? "فعال" : "غیرفعال",
+            when: new Date(x.created_at).toLocaleString("fa-IR"),
+          })),
+          ...logs.rows.map((x) => ({
+            kind: "رویداد",
+            from: x.player_id,
+            to: x.other_id,
+            detail: x.event + " · " + (x.details || ""),
+            when: new Date(x.created_at).toLocaleString("fa-IR"),
+          })),
+        ].slice(0, 120);
+        data = result(
+          "دیپلماسی، اتحاد و تحریم",
+          [
+            { key: "kind", label: "نوع" },
+            { key: "from", label: "کشور / فرستنده" },
+            { key: "to", label: "کشور / گیرنده" },
+            { key: "detail", label: "جزئیات" },
+            { key: "when", label: "زمان" },
+          ],
+          rows,
+        );
       } else if (section === "military") {
-        const [stock,battles,bases]=await Promise.all([
-          pool.query("SELECT telegram_id::text,weapon_key,quantity,damaged FROM game_weapon_stock ORDER BY telegram_id LIMIT 80"),
-          pool.query("SELECT id::text,attacker_id::text,defender_id::text,attacker_weapon,COALESCE(damaged_weapon,'—') AS damaged_weapon,result,created_at FROM game_battles ORDER BY id DESC LIMIT 40"),
-          pool.query("SELECT owner_id::text,host_country_id,base_name,created_at FROM game_strategic_bases ORDER BY id DESC LIMIT 40")
+        const [stock, battles, bases] = await Promise.all([
+          pool.query(
+            "SELECT telegram_id::text,weapon_key,quantity,damaged FROM game_weapon_stock ORDER BY telegram_id LIMIT 80",
+          ),
+          pool.query(
+            "SELECT id::text,attacker_id::text,defender_id::text,attacker_weapon,COALESCE(damaged_weapon,'—') AS damaged_weapon,result,created_at FROM game_battles ORDER BY id DESC LIMIT 40",
+          ),
+          pool.query(
+            "SELECT owner_id::text,host_country_id,base_name,created_at FROM game_strategic_bases ORDER BY id DESC LIMIT 40",
+          ),
         ]);
-        const rows=[...stock.rows.map(x=>({type:"انبار تجهیزات",owner:x.telegram_id,item:x.weapon_key,quantity:x.quantity,condition:"آسیب: "+x.damaged,when:"—"})),...battles.rows.map(x=>({type:"نبرد",owner:x.attacker_id+" → "+x.defender_id,item:x.attacker_weapon+" / "+x.damaged_weapon,quantity:"—",condition:x.result,when:new Date(x.created_at).toLocaleString("fa-IR")})),...bases.rows.map(x=>({type:"پایگاه راهبردی",owner:x.owner_id,item:x.base_name+" · "+x.host_country_id,quantity:"—",condition:"ثبت‌شده",when:new Date(x.created_at).toLocaleString("fa-IR")}))];
-        data=result("ارتش، تجهیزات و عملیات نظامی",[{key:"type",label:"نوع"},{key:"owner",label:"مالک / طرفین"},{key:"item",label:"دارایی / شرح"},{key:"quantity",label:"تعداد"},{key:"condition",label:"وضعیت"},{key:"when",label:"زمان"}],rows);
+        const rows = [
+          ...stock.rows.map((x) => ({
+            type: "انبار تجهیزات",
+            owner: x.telegram_id,
+            item: x.weapon_key,
+            quantity: x.quantity,
+            condition: "آسیب: " + x.damaged,
+            when: "—",
+          })),
+          ...battles.rows.map((x) => ({
+            type: "نبرد",
+            owner: x.attacker_id + " → " + x.defender_id,
+            item: x.attacker_weapon + " / " + x.damaged_weapon,
+            quantity: "—",
+            condition: x.result,
+            when: new Date(x.created_at).toLocaleString("fa-IR"),
+          })),
+          ...bases.rows.map((x) => ({
+            type: "پایگاه راهبردی",
+            owner: x.owner_id,
+            item: x.base_name + " · " + x.host_country_id,
+            quantity: "—",
+            condition: "ثبت‌شده",
+            when: new Date(x.created_at).toLocaleString("fa-IR"),
+          })),
+        ];
+        data = result(
+          "ارتش، تجهیزات و عملیات نظامی",
+          [
+            { key: "type", label: "نوع" },
+            { key: "owner", label: "مالک / طرفین" },
+            { key: "item", label: "دارایی / شرح" },
+            { key: "quantity", label: "تعداد" },
+            { key: "condition", label: "وضعیت" },
+            { key: "when", label: "زمان" },
+          ],
+          rows,
+        );
       } else if (section === "construction") {
-        const r=await pool.query("SELECT b.telegram_id::text,p.display_name,b.building_key,b.level FROM game_buildings b LEFT JOIN game_players p ON p.telegram_id=b.telegram_id ORDER BY b.telegram_id,b.building_key LIMIT 150");
-        data=result("ساخت‌وساز و زیرساخت",[{key:"telegram_id",label:"شناسه مالک"},{key:"display_name",label:"بازیکن"},{key:"building_key",label:"ساختمان"},{key:"level",label:"سطح"}],r.rows);
+        const r = await pool.query(
+          "SELECT b.telegram_id::text,p.display_name,b.building_key,b.level FROM game_buildings b LEFT JOIN game_players p ON p.telegram_id=b.telegram_id ORDER BY b.telegram_id,b.building_key LIMIT 150",
+        );
+        data = result(
+          "ساخت‌وساز و زیرساخت",
+          [
+            { key: "telegram_id", label: "شناسه مالک" },
+            { key: "display_name", label: "بازیکن" },
+            { key: "building_key", label: "ساختمان" },
+            { key: "level", label: "سطح" },
+          ],
+          r.rows,
+        );
       } else if (section === "security") {
-        const [blocked,roles]=await Promise.all([
-          pool.query("SELECT telegram_id::text,display_name,username,bot_blocked,country_removed FROM game_players WHERE COALESCE(bot_blocked,FALSE)=TRUE OR COALESCE(country_removed,FALSE)=TRUE ORDER BY telegram_id LIMIT 100"),
-          pool.query("SELECT telegram_id::text,role,active,assigned_by::text,updated_at FROM game_admin_roles ORDER BY updated_at DESC LIMIT 50")
+        const [blocked, roles] = await Promise.all([
+          pool.query(
+            "SELECT telegram_id::text,display_name,username,bot_blocked,country_removed FROM game_players WHERE COALESCE(bot_blocked,FALSE)=TRUE OR COALESCE(country_removed,FALSE)=TRUE ORDER BY telegram_id LIMIT 100",
+          ),
+          pool.query(
+            "SELECT telegram_id::text,role,active,assigned_by::text,updated_at FROM game_admin_roles ORDER BY updated_at DESC LIMIT 50",
+          ),
         ]);
-        const rows=[...blocked.rows.map(x=>({kind:"محدودیت بازیکن",id:x.telegram_id,name:x.display_name||x.username||"—",role:"—",status:(x.bot_blocked?"مسدود ربات ":"")+(x.country_removed?"سلب کشور":"")})),...roles.rows.map(x=>({kind:"سمت مدیریتی",id:x.telegram_id,name:"—",role:x.role,status:x.active?"فعال":"غیرفعال"}))];
-        data=result("امنیت، مسدودسازی و دسترسی‌ها",[{key:"kind",label:"نوع"},{key:"id",label:"شناسه تلگرام"},{key:"name",label:"بازیکن"},{key:"role",label:"سمت"},{key:"status",label:"وضعیت"}],rows,[],"این بخش فعلاً گزارش وضعیت دسترسی‌هاست؛ عملیات تغییر دسترسی در ربات حفظ شده است");
+        const rows = [
+          ...blocked.rows.map((x) => ({
+            kind: "محدودیت بازیکن",
+            id: x.telegram_id,
+            name: x.display_name || x.username || "—",
+            role: "—",
+            status: (x.bot_blocked ? "مسدود ربات " : "") + (x.country_removed ? "سلب کشور" : ""),
+          })),
+          ...roles.rows.map((x) => ({
+            kind: "سمت مدیریتی",
+            id: x.telegram_id,
+            name: "—",
+            role: x.role,
+            status: x.active ? "فعال" : "غیرفعال",
+          })),
+        ];
+        data = result(
+          "امنیت، مسدودسازی و دسترسی‌ها",
+          [
+            { key: "kind", label: "نوع" },
+            { key: "id", label: "شناسه تلگرام" },
+            { key: "name", label: "بازیکن" },
+            { key: "role", label: "سمت" },
+            { key: "status", label: "وضعیت" },
+          ],
+          rows,
+          [],
+          "این بخش فعلاً گزارش وضعیت دسترسی‌هاست؛ عملیات تغییر دسترسی در ربات حفظ شده است",
+        );
       } else if (section === "reports") {
-        const [totals,audit,ledger]=await Promise.all([
-          pool.query("SELECT COUNT(*)::int AS entries,COALESCE(SUM(amount),0)::text AS net FROM game_ledger"),
-          pool.query("SELECT actor_telegram_id::text,action,COALESCE(target_telegram_id::text,'—') AS target,success,created_at FROM game_admin_audit ORDER BY id DESC LIMIT 50"),
-          pool.query("SELECT telegram_id::text,description,amount::text,balance::text,created_at FROM game_ledger ORDER BY id DESC LIMIT 50")
+        const [totals, audit, ledger] = await Promise.all([
+          pool.query(
+            "SELECT COUNT(*)::int AS entries,COALESCE(SUM(amount),0)::text AS net FROM game_ledger",
+          ),
+          pool.query(
+            "SELECT actor_telegram_id::text,action,COALESCE(target_telegram_id::text,'—') AS target,success,created_at FROM game_admin_audit ORDER BY id DESC LIMIT 50",
+          ),
+          pool.query(
+            "SELECT telegram_id::text,description,amount::text,balance::text,created_at FROM game_ledger ORDER BY id DESC LIMIT 50",
+          ),
         ]);
-        const rows=[...audit.rows.map(x=>({type:"عملیات مدیر",actor:x.actor_telegram_id,action:x.action,target:x.target,result:x.success?"موفق":"ناموفق",when:new Date(x.created_at).toLocaleString("fa-IR")})),...ledger.rows.map(x=>({type:"دفتر مالی",actor:x.telegram_id,action:x.description,target:"—",result:x.amount+" $ · مانده "+x.balance,when:new Date(x.created_at).toLocaleString("fa-IR")}))].slice(0,100);
-        data=result("گزارش‌ها، آمار و تاریخچه",[{key:"type",label:"نوع"},{key:"actor",label:"شناسه"},{key:"action",label:"شرح عملیات"},{key:"target",label:"هدف"},{key:"result",label:"نتیجه / مبلغ"},{key:"when",label:"زمان"}],rows,[{label:"تعداد ثبت‌های مالی",value:totals.entries},{label:"خالص گردش ثبت‌شده ($)",value:Number(totals.net).toLocaleString("en-US")}]);
+        const rows = [
+          ...audit.rows.map((x) => ({
+            type: "عملیات مدیر",
+            actor: x.actor_telegram_id,
+            action: x.action,
+            target: x.target,
+            result: x.success ? "موفق" : "ناموفق",
+            when: new Date(x.created_at).toLocaleString("fa-IR"),
+          })),
+          ...ledger.rows.map((x) => ({
+            type: "دفتر مالی",
+            actor: x.telegram_id,
+            action: x.description,
+            target: "—",
+            result: x.amount + " $ · مانده " + x.balance,
+            when: new Date(x.created_at).toLocaleString("fa-IR"),
+          })),
+        ].slice(0, 100);
+        data = result(
+          "گزارش‌ها، آمار و تاریخچه",
+          [
+            { key: "type", label: "نوع" },
+            { key: "actor", label: "شناسه" },
+            { key: "action", label: "شرح عملیات" },
+            { key: "target", label: "هدف" },
+            { key: "result", label: "نتیجه / مبلغ" },
+            { key: "when", label: "زمان" },
+          ],
+          rows,
+          [
+            { label: "تعداد ثبت‌های مالی", value: totals.entries },
+            { label: "خالص گردش ثبت‌شده ($)", value: Number(totals.net).toLocaleString("en-US") },
+          ],
+        );
       } else if (section === "settings") {
-        const [seasons,chats]=await Promise.all([
-          pool.query("SELECT id::text,name,status,created_at FROM game_seasons ORDER BY id DESC LIMIT 30"),
-          pool.query("SELECT chat_id::text,title,chat_type,enabled,mandatory FROM game_managed_chats ORDER BY title LIMIT 50")
+        const [seasons, chats] = await Promise.all([
+          pool.query(
+            "SELECT id::text,name,status,created_at FROM game_seasons ORDER BY id DESC LIMIT 30",
+          ),
+          pool.query(
+            "SELECT chat_id::text,title,chat_type,enabled,mandatory FROM game_managed_chats ORDER BY title LIMIT 50",
+          ),
         ]);
-        const rows=[...seasons.rows.map(x=>({kind:"فصل بازی",name:x.name||"—",status:x.status,detail:"شناسه "+x.id,when:new Date(x.created_at).toLocaleString("fa-IR")})),...chats.rows.map(x=>({kind:"گروه / کانال",name:x.title||x.chat_id,status:x.enabled?"فعال":"غیرفعال",detail:(x.chat_type||"")+" · "+(x.mandatory?"عضویت اجباری":"اختیاری"),when:"—"}))];
-        data=result("تنظیمات و مدیریت ربات",[{key:"kind",label:"نوع"},{key:"name",label:"نام"},{key:"status",label:"وضعیت"},{key:"detail",label:"جزئیات"},{key:"when",label:"زمان"}],rows,[],"اطلاعات پیکربندی غیرمحرمانه؛ توکن‌ها و مقادیر حساس نمایش داده نمی‌شوند");
+        const rows = [
+          ...seasons.rows.map((x) => ({
+            kind: "فصل بازی",
+            name: x.name || "—",
+            status: x.status,
+            detail: "شناسه " + x.id,
+            when: new Date(x.created_at).toLocaleString("fa-IR"),
+          })),
+          ...chats.rows.map((x) => ({
+            kind: "گروه / کانال",
+            name: x.title || x.chat_id,
+            status: x.enabled ? "فعال" : "غیرفعال",
+            detail: (x.chat_type || "") + " · " + (x.mandatory ? "عضویت اجباری" : "اختیاری"),
+            when: "—",
+          })),
+        ];
+        data = result(
+          "تنظیمات و مدیریت ربات",
+          [
+            { key: "kind", label: "نوع" },
+            { key: "name", label: "نام" },
+            { key: "status", label: "وضعیت" },
+            { key: "detail", label: "جزئیات" },
+            { key: "when", label: "زمان" },
+          ],
+          rows,
+          [],
+          "اطلاعات پیکربندی غیرمحرمانه؛ توکن‌ها و مقادیر حساس نمایش داده نمی‌شوند",
+        );
       } else if (section === "backup") {
-        const r=await pool.query("SELECT COUNT(*)::int AS players,MAX(last_settlement) AS latest FROM game_players");
-        data=result("پشتیبان‌گیری و بازیابی",[{key:"item",label:"شاخص"},{key:"value",label:"وضعیت"}],[{item:"اتصال پایگاه داده بازی",value:"فعال"},{item:"بازیکنان ثبت‌شده",value:r.rows[0].players},{item:"آخرین تسویه ثبت‌شده",value:r.rows[0].latest?new Date(r.rows[0].latest).toLocaleString("fa-IR"):"—"},{item:"اجرای پشتیبان‌گیری از پنل",value:"در این مرحله هنوز فعال نشده است"}],[],"هیچ عملیات ساخت/بازیابی نسخه پشتیبان از این صفحه اجرا نمی‌شود تا گردش امن و آزموده آن متصل شود");
+        const r = await pool.query(
+          "SELECT COUNT(*)::int AS players,MAX(last_settlement) AS latest FROM game_players",
+        );
+        data = result(
+          "پشتیبان‌گیری و بازیابی",
+          [
+            { key: "item", label: "شاخص" },
+            { key: "value", label: "وضعیت" },
+          ],
+          [
+            { item: "اتصال پایگاه داده بازی", value: "فعال" },
+            { item: "بازیکنان ثبت‌شده", value: r.rows[0].players },
+            {
+              item: "آخرین تسویه ثبت‌شده",
+              value: r.rows[0].latest ? new Date(r.rows[0].latest).toLocaleString("fa-IR") : "—",
+            },
+            { item: "اجرای پشتیبان‌گیری از پنل", value: "در این مرحله هنوز فعال نشده است" },
+          ],
+          [],
+          "هیچ عملیات ساخت/بازیابی نسخه پشتیبان از این صفحه اجرا نمی‌شود تا گردش امن و آزموده آن متصل شود",
+        );
       } else {
-        json(res,404,{error:"بخش موردنظر پیدا نشد."});return true;
+        json(res, 404, { error: "بخش موردنظر پیدا نشد." });
+        return true;
       }
-      json(res,200,data);
+      json(res, 200, data);
     } else json(res, 404, { error: "مسیر موردنظر پیدا نشد." });
   } catch (error) {
     console.error("Web admin request failed:", error);
