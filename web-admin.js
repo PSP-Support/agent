@@ -432,12 +432,13 @@ function renderActionTools(section){
  }
  if(section==='settings'){
   out.push(actionCard('مدیریت کانال‌ها و گروه‌ها','شناسه عددی کانال/گروه را وارد کنید. ربات باید در آن عضو باشد.',[actionField('شناسه چت','chatId','مثلاً -100123456789'),actionField('عنوان','title','عنوان کانال یا گروه'),actionSelect('نوع','chatType',[['channel','کانال'],['group','گروه'],['supergroup','سوپرگروه']])],[['chat.add','افزودن یا به‌روزرسانی چت'],['chat.delete','حذف از فهرست']]));
+  out.push(actionCard('تعیین کانال خبری شاه شاهان','شناسه کانال فعال و ثبت‌شده را وارد کنید. ربات باید در کانال ادمین باشد. فقط یک کانال خبری هم‌زمان فعال خواهد بود.',[actionField('شناسه کانال','chatId','مثلاً -1001234567890')],[['chat.set_news','ثبت به‌عنوان کانال خبری']]));
   out.push(actionCard('تغییر تنظیمات کانال یا گروه','برای تغییر هر گزینه، نوع تنظیم را انتخاب کنید.',[actionField('شناسه چت','chatId','شناسه عددی'),actionSelect('تنظیم','field',[['enabled','فعال / غیرفعال'],['mandatory','عضویت اجباری / اختیاری']])],[['chat.toggle','تغییر تنظیم']]));
   out.push(actionCard('مدیریت فصل بازی','با شروع فصل، بازیکنان فعال در جدول فصل ثبت می‌شوند.',[actionField('نام فصل','name','نام فصل جدید')],[['season.start','آغاز فصل جدید']]));
   out.push(actionCard('حالت نگهداری ربات','در حالت نگهداری، عملیات بازی متوقف می‌شود. فقط هنگام تعمیر یا به‌روزرسانی فعال کنید.',[actionSelect('وضعیت','enabled',[['true','فعال‌سازی نگهداری'],['false','بازگشت به حالت عادی']])],[['settings.maintenance','ذخیره وضعیت']]));
   out.push('<div class="action-card"><h3>دبیرخانه هوشمند</h3><p>همان ابزار نگارش بات: رسمی‌سازی، بیانیه، نامه دیپلماتیک، رول تاریخی و ویرایش. سقف ۲۰ درخواست روزانه و فاصله ۱۲ ثانیه‌ای.</p><div class="action-fields"><label class="action-field"><span>نوع نگارش</span><select id="webWriterMode"><option value="formalize">رسمی‌سازی متن</option><option value="statement">بیانیه رسمی</option><option value="diplomacy">نامه دیپلماتیک</option><option value="roleplay">متن رول تاریخی</option><option value="edit">ویرایش و اصلاح</option></select></label><label class="action-field action-wide"><span>متن خام یا نکات اصلی · حداکثر ۲۵۰۰ نویسه</span><textarea id="webWriterText" rows="5" maxlength="2500" placeholder="متن خود را وارد کنید…"></textarea></label></div><div class="action-buttons"><button class="pill" type="button" id="webWriterRun">تولید متن پیشنهادی</button></div><div id="webWriterOutput" class="writer-output hidden"></div></div>');
   out.push(actionCard('پایان فصل فعال','پایان فصل، امتیازها و رتبه نهایی را محاسبه و در آرشیو ثبت می‌کند.',[actionField('شناسه فصل فعال','seasonId','شناسه فصل','number')],[['season.finish','محاسبه نتایج و پایان فصل']]));
-  out.push(actionCard('انتشار خبر در کانال‌ها','خبر برای تمام کانال‌ها و گروه‌های فعال ثبت‌شده ارسال می‌شود.',[actionTextarea('متن خبر','message','متن خبر رسمی')],[['news.broadcast','انتشار خبر']]));
+  out.push(actionCard('انتشار خبر در کانال خبری','خبر فقط در کانال خبری تعیین‌شده منتشر می‌شود.',[actionTextarea('متن خبر','message','متن خبر رسمی')],[['news.broadcast','انتشار خبر']]));
  }
  if(section==='requests') return '';
  if(section==='reports') return '';
@@ -1760,7 +1761,7 @@ export async function handleWebAdminRequest(
             "SELECT id::text,name,status,created_at FROM game_seasons ORDER BY id DESC LIMIT 30",
           ),
           pool.query(
-            "SELECT chat_id::text,title,chat_type,enabled,mandatory FROM game_managed_chats ORDER BY title LIMIT 50",
+            "SELECT chat_id::text,title,chat_type,enabled,mandatory,is_news_channel FROM game_managed_chats ORDER BY title LIMIT 50",
           ),
         ]);
         const rows = [
@@ -1781,7 +1782,7 @@ export async function handleWebAdminRequest(
               " · " +
               (x.chat_type || "") +
               " · " +
-              (x.mandatory ? "عضویت اجباری" : "اختیاری"),
+              (x.mandatory ? "عضویت اجباری" : "اختیاری") + (x.is_news_channel ? " · 📰 کانال خبری رویدادها" : ""),
             when: "—",
           })),
           {
