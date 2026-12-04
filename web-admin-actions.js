@@ -1397,10 +1397,11 @@ export async function executeWebAdminAction({
       if (!r.rowCount) throw new Error("سمت مدیریتی فعالی پیدا نشد.");
       await audit(client, actorId, "web_admin_role_revoked", target, { role: r.rows[0].role });
     } else if (action === "settings.maintenance") {
-      const enabled=Boolean(input.enabled);
-      if(!maintenance||typeof maintenance!=="object") throw new Error("وضعیت نگهداری در دسترس نیست.");
-      maintenance.on=enabled;
-      await audit(client,actorId,"web_maintenance_mode_changed",null,{enabled});
+      const enabled = Boolean(input.enabled);
+      if (!maintenance || typeof maintenance !== "object")
+        throw new Error("وضعیت نگهداری در دسترس نیست.");
+      maintenance.on = enabled;
+      await audit(client, actorId, "web_maintenance_mode_changed", null, { enabled });
     } else if (action === "chat.toggle") {
       const chatId = String(input.chatId || "");
       if (!/^-?\d{5,20}$/.test(chatId)) throw new Error("شناسه کانال یا گروه معتبر نیست.");
@@ -1438,11 +1439,20 @@ export async function executeWebAdminAction({
         type = String(input.chatType || "");
       if (!title || !["channel", "group", "supergroup"].includes(type))
         throw new Error("عنوان یا نوع کانال معتبر نیست.");
-      if(!bot?.api) throw new Error("ارتباط ربات با تلگرام در دسترس نیست.");
+      if (!bot?.api) throw new Error("ارتباط ربات با تلگرام در دسترس نیست.");
       let chatInfo;
-      try{chatInfo=await bot.api.getChat(chatId)}catch{throw new Error("ربات به این کانال یا گروه دسترسی ندارد؛ ابتدا ربات را اضافه و مدیر کنید.")}
-      const actualTitle=String(chatInfo.title||chatInfo.username||title).slice(0,150);
-      const actualType=chatInfo.type==="channel"?"channel":chatInfo.type==="supergroup"?"supergroup":"group";
+      try {
+        chatInfo = await bot.api.getChat(chatId);
+      } catch {
+        throw new Error("ربات به این کانال یا گروه دسترسی ندارد؛ ابتدا ربات را اضافه و مدیر کنید.");
+      }
+      const actualTitle = String(chatInfo.title || chatInfo.username || title).slice(0, 150);
+      const actualType =
+        chatInfo.type === "channel"
+          ? "channel"
+          : chatInfo.type === "supergroup"
+            ? "supergroup"
+            : "group";
       await client.query(
         "INSERT INTO game_managed_chats(chat_id,title,chat_type,added_by) VALUES($1,$2,$3,$4) ON CONFLICT(chat_id) DO UPDATE SET title=EXCLUDED.title,chat_type=EXCLUDED.chat_type,enabled=TRUE,updated_at=NOW()",
         [chatId, actualTitle, actualType, actorId],
