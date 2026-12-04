@@ -6,7 +6,7 @@ import { countryWeapons, weaponResourceCosts } from "./data/weapons.js";
 import { initDb } from "./db.js";
 import { createCallbackGuard } from "./handlers/callback-guard.js";
 import { registerAiWriter } from "./handlers/ai-writer.js";
-import { registerAdminHandlers, handleLoanAdminText } from "./handlers/admin.js";
+import { registerAdminHandlers, handleLoanAdminText, handleChannelAdminText } from "./handlers/admin.js";
 import { registerMarketHandlers } from "./handlers/market.js";
 import { registerMilitaryHandlers } from "./handlers/military.js";
 import { registerDiplomacyHandlers } from "./handlers/diplomacy.js";
@@ -110,6 +110,46 @@ bot.use(async (ctx, next) => {
       else if (ctx.message)
         await ctx.reply("⛔ دسترسی شما به شاه شاهان توسط سازمان بین‌الملل مسدود شده است.");
       return;
+    }
+
+    const callbackData = String(ctx.callbackQuery?.data || "");
+    if (callbackData === "channel:check") {
+      const requiredChats = (await pool.query("SELECT chat_id,title,username,invite_link FROM game_managed_chats WHERE enabled=TRUE AND mandatory=TRUE ORDER BY title")).rows;
+      const missing = [];
+      for (const chat of requiredChats) {
+        try {
+          const member = await bot.api.getChatMember(chat.chat_id, ctx.from.id);
+          if (!["creator", "administrator", "member"].includes(member.status) && !(member.status === "restricted" && member.is_member)) missing.push(chat);
+        } catch { missing.push(chat); }
+      }
+      if (missing.length) {
+        await ctx.answerCallbackQuery({ text: "هنوز عضویت شما در همه مقصدهای اجباری تأیید نشده است.", show_alert: true });
+        return;
+      }
+      await ctx.answerCallbackQuery({ text: "✅ عضویت شما تأیید شد." });
+      return next();
+    }
+    const requiredChats = (await pool.query("SELECT chat_id,title,username,invite_link FROM game_managed_chats WHERE enabled=TRUE AND mandatory=TRUE ORDER BY title")).rows;
+    if (requiredChats.length) {
+      const missing = [];
+      for (const chat of requiredChats) {
+        try {
+          const member = await bot.api.getChatMember(chat.chat_id, ctx.from.id);
+          if (!["creator", "administrator", "member"].includes(member.status) && !(member.status === "restricted" && member.is_member)) missing.push(chat);
+        } catch { missing.push(chat); }
+      }
+      if (missing.length) {
+        const rows = missing.map((chat) => [{ text: "📢 عضویت در " + chat.title, url: chat.username ? "https://t.me/" + chat.username : chat.invite_link }]).filter((row) => row[0].url);
+        rows.push([{ text: "🔄 بررسی عضویت", callback_data: "channel:check" }]);
+        const text = "🔒 برای استفاده از شاه شاهان، ابتدا در کانال‌ها و گروه‌های زیر عضو شوید و سپس «بررسی عضویت» را بزنید.\n\n" + missing.map((x) => "• " + x.title).join("\n");
+        if (ctx.callbackQuery) {
+          await ctx.answerCallbackQuery({ text: "ابتدا عضویت اجباری را تکمیل کنید.", show_alert: true });
+          await ctx.reply(text, { reply_markup: K(rows) });
+        } else if (ctx.message) {
+          await ctx.reply(text, { reply_markup: K(rows) });
+        }
+        return;
+      }
     }
 
     if (p?.approved) {
@@ -1403,6 +1443,7 @@ bot.command("cancel", async (ctx) => {
   await say(ctx, "عملیات جاری لغو شد.", main());
 });
 bot.on("message:text", async (ctx) => {
+  if (await handleChannelAdminText(ctx, { ownerTelegramId, pool, bot })) return;
   if (await handleLoanAdminText(ctx, { ownerTelegramId, money, getEconomyScale: () => economyScale })) return;
   const menuText = ctx.message.text.trim();
   if (String(ctx.from.id) === String(ownerTelegramId)) {
