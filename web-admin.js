@@ -314,8 +314,8 @@ button:focus-visible,input:focus-visible{outline:2px solid #91a8c6;outline-offse
 </nav><button class="logout" id="logout">↩ <span>خروج امن از پنل</span></button></aside>
 <main><header class="top"><div><h1 id="heading">گزارش زنده دیوان</h1><div class="sub" id="welcome">سامانه مدیریت شاه شاهان</div></div><span class="pill" id="liveStatus">● همگام‌سازی خودکار هر ۱۵ ثانیه</span></header>
 <section id="overview" class="view"><div class="cards"><div class="card"><label>بازیکنان تأییدشده</label><strong id="playersCount">—</strong></div><div class="card"><label>کشورهای فعال</label><strong id="countriesCount">—</strong></div><div class="card"><label>درخواست‌های در انتظار</label><strong id="requestsCount">—</strong></div><div class="card"><label>فصل‌های فعال</label><strong id="seasonsCount">—</strong></div></div><div class="panel"><h2>وضعیت سامانه</h2><p class="sub">آمار از پایگاه داده اصلی بازی خوانده می‌شود و سطح دسترسی در هر درخواست دوباره بررسی می‌شود.</p><div id="roleText" class="sub"></div></div></section>
-<section id="players" class="view hidden"><div class="panel"><h2>پرونده بازیکنان امپراتوری</h2><div class="toolbar"><input id="playerSearch" placeholder="جست‌وجو با نام، شناسه یا کشور"><button class="pill" id="searchPlayers">جست‌وجو</button></div><div class="tablewrap"><table><thead><tr><th>بازیکن</th><th>شناسه تلگرام</th><th>کشور</th><th>خزانه</th><th>وضعیت</th><th>ثبات</th></tr></thead><tbody id="playersRows"></tbody></table></div><p class="sub">برای مشاهده پرونده کامل، روی ردیف بازیکن کلیک کنید.</p></div><div class="panel hidden" id="dossier"><div class="toolbar" style="justify-content:space-between"><h2 id="dossierTitle">پرونده بازیکن</h2><button class="pill" id="closeDossier">بازگشت به فهرست</button></div><div id="dossierIdentity" class="dossier-grid"></div><h2 style="margin-top:22px">شاخص‌های کشور</h2><div id="dossierStats" class="dossier-grid"></div><h2 style="margin-top:22px">دارایی‌ها و نیروها</h2><div id="dossierAssets" class="dossier-grid"></div><h2 style="margin-top:22px">ساختمان‌ها و تجهیزات</h2><div class="tablewrap"><table><thead><tr><th>نوع</th><th>نام</th><th>تعداد / سطح</th><th>آسیب‌دیده</th></tr></thead><tbody id="dossierItems"></tbody></table></div><h2 style="margin-top:22px">آخرین تراکنش‌ها</h2><div class="tablewrap"><table><thead><tr><th>شرح</th><th>مبلغ</th><th>مانده</th><th>زمان</th></tr></thead><tbody id="dossierLedger"></tbody></table></div><div id="playerActionTools"></div></div></section>
-<section id="requests" class="view hidden"><div class="panel"><h2>درخواست‌های کشور</h2><div class="tablewrap"><table><thead><tr><th>شناسه درخواست</th><th>بازیکن</th><th>شناسه تلگرام</th><th>کشور درخواستی</th><th>زمان درخواست</th><th>وضعیت</th></tr></thead><tbody id="requestsRows"></tbody></table></div><p class="sub">برای مشاهده پرونده کامل، روی ردیف درخواست کلیک کنید.</p></div><div id="requestDossier" class="panel hidden"></div><div id="requestActionTools"></div></section>
+<section id="players" class="view hidden"><div class="panel"><h2>پرونده بازیکنان امپراتوری</h2><div class="toolbar"><input id="playerSearch" placeholder="جست‌وجو با نام، شناسه یا کشور"><button class="pill" id="searchPlayers">جست‌وجو</button></div><div class="tablewrap"><table><thead><tr><th>بازیکن</th><th>نام کاربری تلگرام</th><th>کشور</th><th>خزانه</th><th>وضعیت</th><th>ثبات</th></tr></thead><tbody id="playersRows"></tbody></table></div><p class="sub">برای مشاهده پرونده کامل، روی ردیف بازیکن کلیک کنید.</p></div><div class="panel hidden" id="dossier"><div class="toolbar" style="justify-content:space-between"><h2 id="dossierTitle">پرونده بازیکن</h2><button class="pill" id="closeDossier">بازگشت به فهرست</button></div><div id="dossierIdentity" class="dossier-grid"></div><h2 style="margin-top:22px">شاخص‌های کشور</h2><div id="dossierStats" class="dossier-grid"></div><h2 style="margin-top:22px">دارایی‌ها و نیروها</h2><div id="dossierAssets" class="dossier-grid"></div><h2 style="margin-top:22px">ساختمان‌ها و تجهیزات</h2><div class="tablewrap"><table><thead><tr><th>نوع</th><th>نام</th><th>تعداد / سطح</th><th>آسیب‌دیده</th></tr></thead><tbody id="dossierItems"></tbody></table></div><h2 style="margin-top:22px">آخرین تراکنش‌ها</h2><div class="tablewrap"><table><thead><tr><th>شرح</th><th>مبلغ</th><th>مانده</th><th>زمان</th></tr></thead><tbody id="dossierLedger"></tbody></table></div><div id="playerActionTools"></div></div></section>
+<section id="requests" class="view hidden"><div class="panel"><h2>درخواست‌های کشور</h2><div class="tablewrap"><table><thead><tr><th>شناسه درخواست</th><th>بازیکن</th><th>نام کاربری تلگرام</th><th>کشور درخواستی</th><th>زمان درخواست</th><th>وضعیت</th></tr></thead><tbody id="requestsRows"></tbody></table></div><p class="sub">برای مشاهده پرونده کامل، روی ردیف درخواست کلیک کنید.</p></div><div id="requestDossier" class="panel hidden"></div><div id="requestActionTools"></div></section>
 <section id="audit" class="view hidden"><div class="panel"><h2>دفتر ثبت عملیات مدیریتی</h2><div class="tablewrap"><table><thead><tr><th>عملیات</th><th>مدیر</th><th>هدف</th><th>نتیجه</th><th>زمان</th><th>جزئیات</th></tr></thead><tbody id="auditRows"></tbody></table></div></div></section>
 <section id="dataView" class="view hidden"><div class="cards" id="sectionCards"></div><div id="backupTools" class="hidden"></div><div class="panel" id="sectionTablePanel"><div class="toolbar" style="justify-content:space-between"><h2 id="sectionHeading">اطلاعات بخش</h2><span class="sub" id="sectionMeta">اطلاعات از پایگاه داده اصلی</span></div><div class="tablewrap"><table><thead id="sectionHead"></thead><tbody id="sectionRows"></tbody></table></div></div><div id="sectionActions"></div></section>
 <div id="error" class="notice"></div></main></div><div id="toast" class="toast hidden" role="status"></div>
@@ -1510,7 +1510,7 @@ export async function handleWebAdminRequest(
             { resource: "نفت (بشکه)", amount: x.oil },
             { resource: "طلا", amount: x.gold },
             ...loans.map((l) => ({
-              resource: "وام #" + l.id + " · " + (l.display_name || l.telegram_id),
+              resource: "وام #" + l.id + " · " + (l.display_name || (l.username ? "@" + l.username : "نام کاربری ثبت نشده")),
               amount:
                 l.status +
                 " · اصل " +
@@ -1693,7 +1693,7 @@ export async function handleWebAdminRequest(
             "SELECT telegram_id::text,display_name,username,bot_blocked,country_removed FROM game_players WHERE COALESCE(bot_blocked,FALSE)=TRUE OR COALESCE(country_removed,FALSE)=TRUE ORDER BY telegram_id LIMIT 100",
           ),
           pool.query(
-            "SELECT telegram_id::text,role,active,assigned_by::text,updated_at FROM game_admin_roles ORDER BY updated_at DESC LIMIT 50",
+            "SELECT r.telegram_id::text,r.role,r.active,r.assigned_by::text,r.updated_at,p.username FROM game_admin_roles r LEFT JOIN game_players p ON p.telegram_id=r.telegram_id ORDER BY r.updated_at DESC LIMIT 50",
           ),
         ]);
         const rows = [
@@ -1706,7 +1706,7 @@ export async function handleWebAdminRequest(
           })),
           ...roles.rows.map((x) => ({
             kind: "سمت مدیریتی",
-            id: x.telegram_id,
+            id: x.username ? "@" + x.username : "نام کاربری ثبت نشده",
             name: "—",
             role: x.role,
             status: x.active ? "فعال" : "غیرفعال",
@@ -1716,7 +1716,7 @@ export async function handleWebAdminRequest(
           "امنیت، مسدودسازی و دسترسی‌ها",
           [
             { key: "kind", label: "نوع" },
-            { key: "id", label: "شناسه تلگرام" },
+            { key: "id", label: "نام کاربری تلگرام" },
             { key: "name", label: "بازیکن" },
             { key: "role", label: "سمت" },
             { key: "status", label: "وضعیت" },
@@ -1731,24 +1731,24 @@ export async function handleWebAdminRequest(
             "SELECT COUNT(*)::int AS entries,COALESCE(SUM(amount),0)::text AS net FROM game_ledger",
           ),
           pool.query(
-            "SELECT actor_telegram_id::text,action,COALESCE(target_telegram_id::text,'—') AS target,success,created_at FROM game_admin_audit ORDER BY id DESC LIMIT 50",
+            "SELECT actor.username AS actor_username,action,target.username AS target_username,success,created_at FROM game_admin_audit a LEFT JOIN game_players actor ON actor.telegram_id=a.actor_telegram_id LEFT JOIN game_players target ON target.telegram_id=a.target_telegram_id ORDER BY a.id DESC LIMIT 50",
           ),
           pool.query(
-            "SELECT telegram_id::text,description,amount::text,balance::text,created_at FROM game_ledger ORDER BY id DESC LIMIT 50",
+            "SELECT p.username,description,amount::text,balance::text,created_at FROM game_ledger l LEFT JOIN game_players p ON p.telegram_id=l.telegram_id ORDER BY l.id DESC LIMIT 50",
           ),
         ]);
         const rows = [
           ...audit.rows.map((x) => ({
             type: "عملیات مدیر",
-            actor: x.actor_telegram_id,
+            actor: x.actor_username ? "@" + x.actor_username : "نام کاربری ثبت نشده",
             action: x.action,
-            target: x.target,
+            target: x.target_username ? "@" + x.target_username : "—",
             result: x.success ? "موفق" : "ناموفق",
             when: new Date(x.created_at).toLocaleString("fa-IR"),
           })),
           ...ledger.rows.map((x) => ({
             type: "دفتر مالی",
-            actor: x.telegram_id,
+            actor: x.username ? "@" + x.username : "نام کاربری ثبت نشده",
             action: x.description,
             target: "—",
             result: x.amount + " $ · مانده " + x.balance,
