@@ -526,8 +526,11 @@ export async function executeWebAdminAction({
         const payerId =
           contract.transit_payer === "seller" ? String(contract.proposer_id) : recipient;
         const payer = payerId === recipient ? buyer : seller;
-        const payerNeed = Number(contract.transit_cost) +
-          (contract.want_resource === "cash" && payerId === recipient ? Number(contract.want_quantity) : 0);
+        const payerNeed =
+          Number(contract.transit_cost) +
+          (contract.want_resource === "cash" && payerId === recipient
+            ? Number(contract.want_quantity)
+            : 0);
         if (Number(payer.treasury) < payerNeed)
           throw new Error("خزانه پرداخت‌کننده برای مبلغ قرارداد و هزینه ترانزیت کافی نیست.");
         await client.query(
@@ -1037,33 +1040,122 @@ export async function executeWebAdminAction({
       });
       result = { ok: true, total, balance };
     } else if (action === "market.order.create") {
-      const seller=positiveId(input.targetId),kind=String(input.kind||""),symbol=String(input.symbol||"").toUpperCase();
-      if(!["stock","commodity"].includes(kind)||!/^[A-Z0-9_]{1,20}$/.test(symbol)) throw new Error("بازار یا نماد معتبر نیست.");
-      const quantity=Math.round(finite(input.quantity,"تعداد",1,100000000)),unitPrice=Math.round(finite(input.unitPrice,"قیمت واحد",1,1e12));
-      const holdings=kind==="stock"?"game_stock_holdings":"game_commodity_holdings",column=kind==="stock"?"shares":"units";
-      const holding=(await client.query("SELECT "+column+" FROM "+holdings+" WHERE telegram_id=$1 AND symbol=$2 FOR UPDATE",[seller,symbol])).rows[0];
-      if(!holding||Number(holding[column])<quantity) throw new Error("موجودی دارایی برای عرضه کافی نیست.");
-      await client.query("UPDATE "+holdings+" SET "+column+"="+column+"-$3 WHERE telegram_id=$1 AND symbol=$2",[seller,symbol,quantity]);
-      const order=(await client.query("INSERT INTO game_exchange_orders(seller_id,asset_type,symbol,quantity,unit_price) VALUES($1,$2,$3,$4,$5) RETURNING id",[seller,kind,symbol,quantity,unitPrice])).rows[0];
-      await audit(client,actorId,"web_exchange_order_created",seller,{orderId:order.id,kind,symbol,quantity,unitPrice});
-      result.orderId=order.id;
+      const seller = positiveId(input.targetId),
+        kind = String(input.kind || ""),
+        symbol = String(input.symbol || "").toUpperCase();
+      if (!["stock", "commodity"].includes(kind) || !/^[A-Z0-9_]{1,20}$/.test(symbol))
+        throw new Error("بازار یا نماد معتبر نیست.");
+      const quantity = Math.round(finite(input.quantity, "تعداد", 1, 100000000)),
+        unitPrice = Math.round(finite(input.unitPrice, "قیمت واحد", 1, 1e12));
+      const holdings = kind === "stock" ? "game_stock_holdings" : "game_commodity_holdings",
+        column = kind === "stock" ? "shares" : "units";
+      const holding = (
+        await client.query(
+          "SELECT " +
+            column +
+            " FROM " +
+            holdings +
+            " WHERE telegram_id=$1 AND symbol=$2 FOR UPDATE",
+          [seller, symbol],
+        )
+      ).rows[0];
+      if (!holding || Number(holding[column]) < quantity)
+        throw new Error("موجودی دارایی برای عرضه کافی نیست.");
+      await client.query(
+        "UPDATE " +
+          holdings +
+          " SET " +
+          column +
+          "=" +
+          column +
+          "-$3 WHERE telegram_id=$1 AND symbol=$2",
+        [seller, symbol, quantity],
+      );
+      const order = (
+        await client.query(
+          "INSERT INTO game_exchange_orders(seller_id,asset_type,symbol,quantity,unit_price) VALUES($1,$2,$3,$4,$5) RETURNING id",
+          [seller, kind, symbol, quantity, unitPrice],
+        )
+      ).rows[0];
+      await audit(client, actorId, "web_exchange_order_created", seller, {
+        orderId: order.id,
+        kind,
+        symbol,
+        quantity,
+        unitPrice,
+      });
+      result.orderId = order.id;
     } else if (action === "market.order.buy") {
-      const buyerId=positiveId(input.targetId),orderId=finite(input.orderId,"شناسه سفارش",1,Number.MAX_SAFE_INTEGER);
-      const order=(await client.query("SELECT * FROM game_exchange_orders WHERE id=$1 AND status='open' FOR UPDATE",[orderId])).rows[0];
-      if(!order||String(order.seller_id)===buyerId) throw new Error("سفارش باز پیدا نشد یا خریدار نمی‌تواند سفارش خودش را بخرد.");
-      const total=Number(order.quantity)*Number(order.unit_price);
-      const buyer=(await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",[buyerId])).rows[0];
-      const seller=(await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1 FOR UPDATE",[order.seller_id])).rows[0];
-      if(!buyer||!seller||Number(buyer.treasury)<total) throw new Error("خزانه خریدار برای اجرای سفارش کافی نیست.");
-      await client.query("UPDATE game_players SET treasury=treasury-$2 WHERE telegram_id=$1",[buyerId,total]);
-      await client.query("UPDATE game_players SET treasury=treasury+$2 WHERE telegram_id=$1",[order.seller_id,total]);
-      const holdings=order.asset_type==="stock"?"game_stock_holdings":"game_commodity_holdings",column=order.asset_type==="stock"?"shares":"units";
-      await client.query("INSERT INTO "+holdings+"(telegram_id,symbol,"+column+") VALUES($1,$2,$3) ON CONFLICT(telegram_id,symbol) DO UPDATE SET "+column+"="+holdings+"."+column+"+EXCLUDED."+column,[buyerId,order.symbol,order.quantity]);
-      await client.query("UPDATE game_exchange_orders SET status='sold' WHERE id=$1",[orderId]);
-      await client.query("INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",[buyerId,"خرید سفارش بازار "+order.symbol,-total,Number(buyer.treasury)-total]);
-      await client.query("INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",[order.seller_id,"فروش سفارش بازار "+order.symbol,total,Number(seller.treasury)+total]);
-      await audit(client,actorId,"web_exchange_order_bought",buyerId,{orderId,sellerId:order.seller_id,total});
-      result={ok:true,total};
+      const buyerId = positiveId(input.targetId),
+        orderId = finite(input.orderId, "شناسه سفارش", 1, Number.MAX_SAFE_INTEGER);
+      const order = (
+        await client.query(
+          "SELECT * FROM game_exchange_orders WHERE id=$1 AND status='open' FOR UPDATE",
+          [orderId],
+        )
+      ).rows[0];
+      if (!order || String(order.seller_id) === buyerId)
+        throw new Error("سفارش باز پیدا نشد یا خریدار نمی‌تواند سفارش خودش را بخرد.");
+      const total = Number(order.quantity) * Number(order.unit_price);
+      const buyer = (
+        await client.query(
+          "SELECT treasury FROM game_players WHERE telegram_id=$1 AND approved=TRUE FOR UPDATE",
+          [buyerId],
+        )
+      ).rows[0];
+      const seller = (
+        await client.query("SELECT treasury FROM game_players WHERE telegram_id=$1 FOR UPDATE", [
+          order.seller_id,
+        ])
+      ).rows[0];
+      if (!buyer || !seller || Number(buyer.treasury) < total)
+        throw new Error("خزانه خریدار برای اجرای سفارش کافی نیست.");
+      await client.query("UPDATE game_players SET treasury=treasury-$2 WHERE telegram_id=$1", [
+        buyerId,
+        total,
+      ]);
+      await client.query("UPDATE game_players SET treasury=treasury+$2 WHERE telegram_id=$1", [
+        order.seller_id,
+        total,
+      ]);
+      const holdings =
+          order.asset_type === "stock" ? "game_stock_holdings" : "game_commodity_holdings",
+        column = order.asset_type === "stock" ? "shares" : "units";
+      await client.query(
+        "INSERT INTO " +
+          holdings +
+          "(telegram_id,symbol," +
+          column +
+          ") VALUES($1,$2,$3) ON CONFLICT(telegram_id,symbol) DO UPDATE SET " +
+          column +
+          "=" +
+          holdings +
+          "." +
+          column +
+          "+EXCLUDED." +
+          column,
+        [buyerId, order.symbol, order.quantity],
+      );
+      await client.query("UPDATE game_exchange_orders SET status='sold' WHERE id=$1", [orderId]);
+      await client.query(
+        "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",
+        [buyerId, "خرید سفارش بازار " + order.symbol, -total, Number(buyer.treasury) - total],
+      );
+      await client.query(
+        "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,$3,$4)",
+        [
+          order.seller_id,
+          "فروش سفارش بازار " + order.symbol,
+          total,
+          Number(seller.treasury) + total,
+        ],
+      );
+      await audit(client, actorId, "web_exchange_order_bought", buyerId, {
+        orderId,
+        sellerId: order.seller_id,
+        total,
+      });
+      result = { ok: true, total };
     } else if (action === "market.price") {
       const kind = String(input.kind || ""),
         symbol = String(input.symbol || "").toUpperCase();
