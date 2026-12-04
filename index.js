@@ -2621,6 +2621,7 @@ async function finalizeCountryRejection(ctx, id, reason, note) {
     ])
   ).rows[0];
   const countryName = country(req.country_id)?.[1] || req.country_id;
+  let notificationSent = false;
   await pool.query(
     "INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,target_country_id,success,details) VALUES($1,'country_request_rejected',$2,$3,TRUE,$4::jsonb)",
     [ctx.from.id, req.telegram_id, req.country_id, JSON.stringify({ reason, note })],
@@ -2638,6 +2639,7 @@ async function finalizeCountryRejection(ctx, id, reason, note) {
         "\n\nمی‌توانید پس از رفع مورد اعلام‌شده، کشور دیگری را انتخاب و درخواست جدید ثبت کنید.",
       { reply_markup: K([[{ text: "🌍 انتخاب کشور دیگر", callback_data: "start" }]]) },
     );
+    notificationSent = true;
   } catch (error) {
     await pool.query(
       "INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,target_country_id,success,details) VALUES($1,'country_rejection_notification_failed',$2,$3,FALSE,$4::jsonb)",
