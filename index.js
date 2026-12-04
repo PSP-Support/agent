@@ -4706,9 +4706,8 @@ bot.callbackQuery(/^letter:confirm$/, async (ctx) => {
         "\n\n<blockquote>" +
         escapeNewsHtml(state.text) +
         "</blockquote>" +
-        "\n━━━━━━━━━━━━━━━━━━\n<b>آیدی تلگرام:</b> <code>" +
-        escapeNewsHtml(ctx.from.id) +
-        "</code>",
+        "\n━━━━━━━━━━━━━━━━━━\n<b>نام کاربری تلگرام:</b> " +
+        escapeNewsHtml(ctx.from.username ? "@" + ctx.from.username : "نام کاربری ثبت نشده"),
     });
     if (!sent)
       return say(
