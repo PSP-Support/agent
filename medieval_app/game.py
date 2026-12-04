@@ -135,7 +135,7 @@ def register(bot, owner_id):
             kb.add(types.InlineKeyboardButton("🔙 بازگشت به قاره‌ها",callback_data="sel:back"))
         else:
             rows=realms_for(continent,region); pages=max(1,(len(rows)+7)//8); page=max(0,min(page,pages-1));
-            LIST_CONTEXT[user_id]=(continent,region,page))
+            LIST_CONTEXT[user_id]=(continent,region,page)
             text=f"🏰 <b>{REGION_NAMES[continent][region]}</b>\nصفحه {page+1} از {pages}\nبرای مشاهده مشخصات انتخاب کنید:"
             for realm in rows[page*8:(page+1)*8]:
                 kb.add(types.InlineKeyboardButton(realm["name"],callback_data="sel:d:"+realm["id"]))
