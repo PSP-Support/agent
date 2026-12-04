@@ -18,8 +18,8 @@ def register(bot, owner_id):
         ]:
             kb.add(types.InlineKeyboardButton(label,callback_data="g:"+data))
         if user_id==owner_id:
-            kb.add(types.InlineKeyboardButton("♛ فرماندهی کل / مدیریت","admin:home"))
-        kb.add(types.InlineKeyboardButton("🔄 تازه‌سازی منو","home"))
+            kb.add(types.InlineKeyboardButton("♛ فرماندهی کل / مدیریت",callback_data="admin:home"))
+        kb.add(types.InlineKeyboardButton("🔄 تازه‌سازی منو",callback_data="home"))
         with connect() as c:
             player=c.execute("SELECT realm,display_name FROM kok_players WHERE telegram_id=%s",(user_id,)).fetchone()
         if player:
