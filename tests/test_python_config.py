@@ -18,24 +18,28 @@ class PythonRuntimeConfigTests(unittest.TestCase):
         self.assertEqual(settings.database_url, "postgresql://user:pass@localhost/game")
         self.assertEqual(settings.owner_telegram_id, 123456)
         self.assertEqual(settings.port, 3000)
+        self.assertEqual(settings.openai_model, "gpt-6.2-sol")
         self.assertTrue(settings.backup_enabled)
 
-    def test_preserves_optional_panel_and_backup_settings(self):
+    def test_preserves_existing_panel_and_backup_settings(self):
         env = self.base()
         env.update({
             "PORT": "8080",
-            "TELEGRAM_GATEWAY_TOKEN": "gateway-secret",
             "WEB_ADMIN_SESSION_SECRET": "a" * 40,
+            "PUBLIC_BASE_URL": "https://example.test",
+            "BOT_USERNAME": "@king_test_bot",
             "BACKUP_ADMIN_IDS": "222,333",
             "BACKUP_PASSPHRASE": "backup-secret",
-            "NEWS_CHANNEL_ID": "@news",
+            "BACKUP_DIR": "/data/backups",
+            "BACKUP_KEEP": "12",
         })
         settings = load_settings(env)
         self.assertEqual(settings.port, 8080)
-        self.assertEqual(settings.telegram_gateway_token, "gateway-secret")
         self.assertEqual(settings.web_admin_session_secret, "a" * 40)
-        self.assertEqual(settings.news_channel_id, "@news")
-        self.assertEqual(settings.war_channel_id, "@news")
+        self.assertEqual(settings.public_base_url, "https://example.test")
+        self.assertEqual(settings.bot_username, "king_test_bot")
+        self.assertEqual(settings.backup_dir, "/data/backups")
+        self.assertEqual(settings.backup_keep, 12)
         self.assertEqual(set(settings.backup_admin_ids), {123456, 222, 333})
 
     def test_test_mode_uses_existing_test_variables(self):
@@ -62,18 +66,22 @@ class PythonRuntimeConfigTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "separate TEST_DATABASE_URL"):
             load_settings(env)
 
-    def test_legacy_source_aliases_are_optional_fallbacks(self):
+    def test_reference_bot_aliases_are_optional(self):
+        env = self.base()
+        env.update({"ADMIN_ID": "222", "CHANNEL_ID": "@news", "WAR_CHANNEL_ID": "@war"})
+        settings = load_settings(env)
+        self.assertEqual(settings.owner_telegram_id, 123456)
+        self.assertEqual(settings.channel_id, "@news")
+        self.assertEqual(settings.war_channel_id, "@war")
+
+    def test_legacy_admin_alias_is_fallback_only(self):
         env = {
             "BOT_TOKEN": "12345:example-token",
             "DATABASE_URL": "postgresql://user:pass@localhost/game",
             "ADMIN_ID": "123456",
-            "CHANNEL_ID": "@news",
-            "WAR_CHANNEL_ID": "@war",
         }
         settings = load_settings(env)
         self.assertEqual(settings.owner_telegram_id, 123456)
-        self.assertEqual(settings.news_channel_id, "@news")
-        self.assertEqual(settings.war_channel_id, "@war")
 
     def test_invalid_ssl_mode_is_rejected(self):
         env = self.base()
