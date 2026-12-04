@@ -1,6 +1,7 @@
 import { Bot, InlineKeyboard, Keyboard } from "grammy";
 import pg from "pg";
 import http from "node:http";
+import { handleWebAdminRequest } from "./web-admin.js";
 import { countries } from "./data/countries.js";
 import { countryWeapons, weaponResourceCosts } from "./data/weapons.js";
 import { initDb } from "./db.js";
@@ -6392,6 +6393,22 @@ bot.catch(async (err) => {
   }
 });
 const server = http.createServer((req, res) => {
+  const pathname = String(req.url || "").split("?")[0];
+  if (pathname === "/admin" || pathname === "/admin/" || pathname.startsWith("/api/admin")) {
+    void handleWebAdminRequest(req, res, {
+      pool,
+      ownerTelegramId,
+      bot,
+      botToken: token,
+    }).catch((error) => {
+      console.error("Web admin server error:", error);
+      if (!res.headersSent) {
+        res.writeHead(500, { "content-type": "application/json; charset=utf-8" });
+        res.end(JSON.stringify({ error: "خطای داخلی پنل مدیریت" }));
+      }
+    });
+    return;
+  }
   res.writeHead(200, { "content-type": "application/json" });
   res.end(JSON.stringify({ status: "ok", game: "shah-shahanshah" }));
 });
