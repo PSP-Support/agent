@@ -5867,8 +5867,8 @@ economyScale = await initDb({ pool, ownerTelegramId, oilField, oilStartingStock 
 
 if (!isTest) {
   const releaseId =
-    process.env.RAILWAY_DEPLOYMENT_ID ||
     process.env.RAILWAY_GIT_COMMIT_SHA ||
+    process.env.RAILWAY_DEPLOYMENT_ID ||
     process.env.RELEASE_NOTICE_ID ||
     "";
   const validScope = ["admin", "all", "country"].includes(releaseNotice.scope);
