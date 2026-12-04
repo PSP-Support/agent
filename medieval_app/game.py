@@ -154,6 +154,8 @@ def register(bot, owner_id):
     def realm_select(q):
         parts=q.data.split(":")
         if parts[1]=="prev":
+            SEARCH_WAITING.discard(q.from_user.id)
+            RULER_WAITING.pop(q.from_user.id,None)
             context=LIST_CONTEXT.get(q.from_user.id)
             bot.answer_callback_query(q.id)
             if context: realm_menu(q.message.chat.id,q.from_user.id,q.message.message_id,continent=context[0],region=context[1],page=context[2])
