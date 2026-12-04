@@ -1,6 +1,12 @@
 import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { InputFile } from "grammy";
+import { createBackup, createSqlBackup, decodeBackup, summarize, restoreBackup, ensureBackupState, maintenance } from "./backup.js";
 
 const MAX_BODY = 8192;
+const MAX_BACKUP_UPLOAD = 20 * 1024 * 1024;
+const pendingWebRestores = new Map();
 const SESSION_SECONDS = 2 * 60 * 60;
 const attempts = new Map();
 const json = (res, status, data, headers = {}) => {
@@ -50,14 +56,26 @@ const safeEqualHex = (left, right) => {
   const b = Buffer.from(String(right || ""), "hex");
   return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(a, b);
 };
-const body = async (req) => {
+const body = async (req, limit = MAX_BODY) => {
   let raw = "";
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > MAX_BODY) throw new Error("درخواست بیش از حد بزرگ است.");
+    if (raw.length > limit) throw new Error("حجم درخواست بیش از حد مجاز است.");
   }
   return raw ? JSON.parse(raw) : {};
 };
+function persistBackup(dir, filename, buffer, keep = 8, sql = false) {
+  if (!dir) return false;
+  try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const target = path.join(dir, filename), temporary = target + ".tmp-" + process.pid;
+    fs.writeFileSync(temporary, buffer, { mode: 0o600 }); fs.renameSync(temporary, target);
+    const pattern = sql ? /^shah-backup-.*\.sql(?:\.gz)?$/i : /^shah-backup-.*\.json(?:\.gz)?(?:\.enc)?$/i;
+    const files = fs.readdirSync(dir).filter((name) => pattern.test(name)).sort();
+    for (const name of files.slice(0, Math.max(0, files.length - keep))) fs.unlinkSync(path.join(dir, name));
+    return true;
+  } catch (error) { console.error("Web backup persistence failed:", error.message); return false; }
+}
 const page = (
   username,
 ) => String.raw`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071b16"><title>دیوان عالی | شاه شاهان</title>
@@ -530,7 +548,71 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
   }
   const role = "chief";
   try {
-    if (pathname === "/api/admin/me" && req.method === "GET") {
+    if (pathname === "/api/admin/backup/status" && req.method === "GET") {
+      await ensureBackupState(pool);
+      const state=(await pool.query("SELECT last_backup_at,last_status,last_error FROM bot_backup_state WHERE id=1")).rows[0]||{};
+      json(res,200,{lastBackup:state.last_backup_at||null,lastStatus:state.last_status||"—",lastError:state.last_error||null,dirConfigured:Boolean(process.env.BACKUP_DIR),encryptionEnabled:Boolean(process.env.BACKUP_PASSPHRASE)});
+    } else if (pathname === "/api/admin/backup/create" && req.method === "POST") {
+      const input=await body(req),format=String(input.format||"json.gz");
+      if(!["json","json.gz","sql","sql.gz"].includes(format)){json(res,400,{error:"قالب خروجی معتبر نیست."});return true}
+      const isSql=format.startsWith("sql"),compressed=format.endsWith(".gz");
+      const result=isSql?await createSqlBackup(pool,{compress:compressed}):await createBackup(pool,{passphrase:process.env.BACKUP_PASSPHRASE||undefined,compress:compressed});
+      const keep=Math.max(1,Math.floor(Number(process.env.BACKUP_KEEP)||8));
+      const saved=persistBackup(process.env.BACKUP_DIR,result.filename,result.buffer,keep,isSql);
+      await ensureBackupState(pool);
+      await pool.query("UPDATE bot_backup_state SET last_backup_at=NOW(),last_status=$1,last_error=NULL WHERE id=1",[saved?"manual-web-saved":"manual-web-downloaded"]);
+      await pool.query("INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_backup_created',TRUE,$2::jsonb)",[id,JSON.stringify({format,bytes:result.buffer.length,tables:result.meta.tableCount,rows:result.meta.totalRows,saved})]);
+      res.writeHead(200,{"content-type":"application/octet-stream","content-length":result.buffer.length,"content-disposition":"attachment; filename*=UTF-8''"+encodeURIComponent(result.filename),"cache-control":"no-store","x-content-type-options":"nosniff","x-backup-persisted":saved?"1":"0"});
+      res.end(result.buffer);
+    } else if (pathname === "/api/admin/backup/inspect" && req.method === "POST") {
+      const input=await body(req,28*1024*1024),encoded=String(input.fileBase64||"");
+      if(!encoded||encoded.length>28*1024*1024){json(res,413,{error:"حجم فایل باید حداکثر ۲۰ مگابایت باشد."});return true}
+      const buffer=Buffer.from(encoded,"base64");
+      if(!buffer.length||buffer.length>MAX_BACKUP_UPLOAD){json(res,413,{error:"حجم فایل باید حداکثر ۲۰ مگابایت باشد."});return true}
+      const envelope=decodeBackup(buffer,{passphrase:process.env.BACKUP_PASSPHRASE||undefined}),summary=summarize(envelope);
+      const restoreKey=crypto.randomBytes(24).toString("hex");
+      pendingWebRestores.set(restoreKey,{envelope,summary,owner:id,at:Date.now()});
+      json(res,200,{restoreKey,summary});
+    } else if (pathname === "/api/admin/backup/restore/otp" && req.method === "POST") {
+      const input=await body(req),pending=pendingWebRestores.get(String(input.restoreKey||""));
+      if(!pending||pending.owner!==id||Date.now()-pending.at>15*60*1000){json(res,410,{error:"درخواست بازیابی منقضی شده است؛ فایل را دوباره بررسی کنید."});return true}
+      const row=(await pool.query("SELECT otp_locked_until FROM game_web_admin_auth WHERE telegram_id=$1",[id])).rows[0];
+      if(row?.otp_locked_until&&new Date(row.otp_locked_until).getTime()>Date.now()){json(res,429,{error:"ارسال کد امنیتی به‌دلیل تلاش‌های ناموفق قفل است."});return true}
+      const code=String(crypto.randomInt(0,1000000)).padStart(6,"0");
+      await pool.query("UPDATE game_web_admin_auth SET otp_hash=$2,otp_purpose='backup_restore',otp_expires_at=NOW()+INTERVAL '3 minutes',otp_failures=0,otp_locked_until=NULL,updated_at=NOW() WHERE telegram_id=$1",[id,digest(code)]);
+      await bot.api.sendMessage(Number(id),"کد امنیتی بازیابی نسخه پشتیبان شاه شاهان: <code>"+code+"</code>\nاعتبار: ۳ دقیقه",{parse_mode:"HTML"});
+      await pool.query("INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_backup_restore_otp_issued',TRUE,$2::jsonb)",[id,JSON.stringify({players:pending.summary.players,tables:pending.summary.tableCount})]);
+      json(res,200,{ok:true});
+    } else if (pathname === "/api/admin/backup/restore" && req.method === "POST") {
+      const input=await body(req),restoreKey=String(input.restoreKey||""),pending=pendingWebRestores.get(restoreKey);
+      if(!pending||pending.owner!==id||Date.now()-pending.at>15*60*1000){json(res,410,{error:"درخواست بازیابی منقضی شده است؛ فایل را دوباره بررسی کنید."});return true}
+      const auth=(await pool.query("SELECT * FROM game_web_admin_auth WHERE telegram_id=$1",[id])).rows[0];
+      if(auth?.otp_locked_until&&new Date(auth.otp_locked_until).getTime()>Date.now()){json(res,429,{error:"کد امنیتی برای ۱۵ دقیقه قفل شده است."});return true}
+      if(!auth?.otp_hash||auth.otp_purpose!=="backup_restore"||!auth.otp_expires_at||new Date(auth.otp_expires_at).getTime()<Date.now()){json(res,401,{error:"ابتدا کد امنیتی بازیابی را دریافت کنید."});return true}
+      if(!safeEqualHex(digest(String(input.code||"")),auth.otp_hash)){
+        const failed=await pool.query("UPDATE game_web_admin_auth SET otp_failures=otp_failures+1,otp_locked_until=CASE WHEN otp_failures+1>=3 THEN NOW()+INTERVAL '15 minutes' ELSE otp_locked_until END,updated_at=NOW() WHERE telegram_id=$1 RETURNING otp_failures",[id]);
+        await pool.query("INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_backup_restore_otp_failed',FALSE,$2::jsonb)",[id,JSON.stringify({attempts:failed.rows[0]?.otp_failures||1})]);
+        json(res,401,{error:"کد امنیتی نادرست است."});return true
+      }
+      await pool.query("UPDATE game_web_admin_auth SET otp_hash=NULL,otp_purpose=NULL,otp_expires_at=NULL,otp_failures=0,otp_locked_until=NULL,updated_at=NOW() WHERE telegram_id=$1",[id]);
+      pendingWebRestores.delete(restoreKey);maintenance.on=true;
+      try{
+        const safety=await createBackup(pool,{passphrase:process.env.BACKUP_PASSPHRASE||undefined});
+        const keep=Math.max(1,Math.floor(Number(process.env.BACKUP_KEEP)||8));
+        const saved=persistBackup(process.env.BACKUP_DIR,safety.filename,safety.buffer,keep,false);
+        let sent=false;
+        if(safety.buffer.length<=49*1024*1024){try{await bot.api.sendDocument(Number(id),new InputFile(safety.buffer,safety.filename),{caption:"نسخه پشتیبان ایمنی پیش از بازیابی پنل شاه شاهان"});sent=true}catch(error){console.error("Safety backup delivery failed:",error.message)}}
+        if(!saved&&!sent)throw new Error("بکاپ ایمنی نه در فضای پایدار ذخیره شد و نه به تلگرام ارسال شد؛ بازیابی متوقف شد.");
+        const restored=await restoreBackup(pool,pending.envelope);
+        await ensureBackupState(pool);
+        await pool.query("UPDATE bot_backup_state SET last_backup_at=NOW(),last_status='restored-from-web',last_error=NULL WHERE id=1");
+        await pool.query("INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_backup_restored',TRUE,$2::jsonb)",[id,JSON.stringify({players:restored.players,totalRows:restored.totalRows,safetySaved:saved,safetySent:sent,warnings:restored.warnings})]);
+        json(res,200,{ok:true,players:restored.players,totalRows:restored.totalRows,warnings:restored.warnings,safetySaved:saved,safetySent:sent});
+      }catch(error){
+        await pool.query("INSERT INTO game_admin_audit(actor_telegram_id,action,success,details) VALUES($1,'web_backup_restore_failed',FALSE,$2::jsonb)",[id,JSON.stringify({error:String(error.message||error).slice(0,300)})]).catch(()=>{});
+        throw error;
+      }finally{maintenance.on=false}
+    } else if (pathname === "/api/admin/me" && req.method === "GET") {
       const p =
         id === String(ownerTelegramId)
           ? null
@@ -951,27 +1033,9 @@ export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, b
           "اطلاعات پیکربندی غیرمحرمانه؛ توکن‌ها و مقادیر حساس نمایش داده نمی‌شوند",
         );
       } else if (section === "backup") {
-        const r = await pool.query(
-          "SELECT COUNT(*)::int AS players,MAX(last_settlement) AS latest FROM game_players",
-        );
-        data = result(
-          "پشتیبان‌گیری و بازیابی",
-          [
-            { key: "item", label: "شاخص" },
-            { key: "value", label: "وضعیت" },
-          ],
-          [
-            { item: "اتصال پایگاه داده بازی", value: "فعال" },
-            { item: "بازیکنان ثبت‌شده", value: r.rows[0].players },
-            {
-              item: "آخرین تسویه ثبت‌شده",
-              value: r.rows[0].latest ? new Date(r.rows[0].latest).toLocaleString("fa-IR") : "—",
-            },
-            { item: "اجرای پشتیبان‌گیری از پنل", value: "در این مرحله هنوز فعال نشده است" },
-          ],
-          [],
-          "هیچ عملیات ساخت/بازیابی نسخه پشتیبان از این صفحه اجرا نمی‌شود تا گردش امن و آزموده آن متصل شود",
-        );
+        await ensureBackupState(pool);
+        const state=(await pool.query("SELECT last_backup_at,last_status FROM bot_backup_state WHERE id=1")).rows[0]||{};
+        data={kind:"backup",title:"پشتیبان‌گیری و بازیابی",note:"موتور پشتیبان‌گیری یکپارچه با ربات؛ خروجی JSON و SQL و بازیابی کنترل‌شده",lastBackup:state.last_backup_at||null,lastStatus:state.last_status||"—"};
       } else {
         json(res, 404, { error: "بخش موردنظر پیدا نشد." });
         return true;
