@@ -94,13 +94,13 @@ def create_app():
                 (SELECT count(*) FROM kok_offers WHERE status='open') offers,
                 (SELECT count(*) FROM kok_battles) battles,
                 (SELECT count(*) FROM kok_relations WHERE status='pending') diplomacy""").fetchone()
-            players = c.execute("SELECT id,telegram_id,username,display_name,realm,created_at FROM kok_players ORDER BY id DESC LIMIT 100").fetchall()
+            players = c.execute("SELECT id,telegram_id,username,display_name,realm,population,created_at FROM kok_players ORDER BY id DESC LIMIT 100").fetchall()
             settings = c.execute("SELECT key,value FROM kok_settings ORDER BY key LIMIT 100").fetchall()
             logs = c.execute("SELECT action,detail,created_at FROM kok_audit ORDER BY id DESC LIMIT 30").fetchall()
         token = html.escape(csrf_token())
         if tab == "players":
-            rows = "".join(f"<tr><td>{p['telegram_id']}</td><td>{html.escape(str(p['display_name']))}</td><td>{html.escape(str(p['realm']))}</td><td>{html.escape(str(p['username'] or '—'))}</td><td><a href='/player/{p['id']}'>مدیریت بازیکن</a></td></tr>" for p in players)
-            body = "<div class='card'><h3>فهرست بازیکنان و قلمروها</h3><div class='table-wrap'><table><tr><th>شناسه تلگرام</th><th>فرمانروا</th><th>قلمرو</th><th>نام کاربری</th><th>عملیات</th></tr>" + (rows or "<tr><td colspan='5'>هنوز بازیکنی ثبت نشده است.</td></tr>") + "</table></div></div>"
+            rows = "".join(f"<tr><td>{p['telegram_id']}</td><td>{html.escape(str(p['display_name']))}</td><td>{html.escape(str(p['realm']))}</td><td>{p['population']:,}</td><td>{html.escape(str(p['username'] or '—'))}</td><td><a href='/player/{p['id']}'>مدیریت بازیکن</a></td></tr>" for p in players)
+            body = "<div class='card'><h3>فهرست بازیکنان و قلمروها</h3><div class='table-wrap'><table><tr><th>شناسه تلگرام</th><th>فرمانروا</th><th>قلمرو</th><th>جمعیت برآوردی</th><th>نام کاربری</th><th>عملیات</th></tr>" + (rows or "<tr><td colspan='6'>هنوز بازیکنی ثبت نشده است.</td></tr>") + "</table></div></div>"
             title = "مدیریت بازیکنان"
         elif tab == "settings":
             rows = "".join(f"<tr><td>{html.escape(x['key'])}</td><td>{html.escape(x['value'])}</td></tr>" for x in settings)
@@ -119,7 +119,7 @@ def create_app():
     @owner
     def player_detail(player_id):
         with connect() as c:
-            p = c.execute("SELECT id,telegram_id,username,display_name,realm,created_at FROM kok_players WHERE id=%s", (player_id,)).fetchone()
+            p = c.execute("SELECT id,telegram_id,username,display_name,realm,population,created_at FROM kok_players WHERE id=%s", (player_id,)).fetchone()
             if not p:
                 abort(404)
             resources = c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key", (player_id,)).fetchall()
@@ -127,7 +127,7 @@ def create_app():
             buildings = c.execute("SELECT key,level FROM kok_buildings WHERE player_id=%s ORDER BY key", (player_id,)).fetchall()
         token = html.escape(csrf_token())
         resource_options = "".join(f"<option value='{html.escape(k)}'>{html.escape(k)}</option>" for k in RESOURCES)
-        body = f"""<div class='card'><h3>اطلاعات فرمانروا</h3><p>شناسه تلگرام: <b>{p['telegram_id']}</b> | نام کاربری: @{html.escape(str(p['username'] or 'ندارد'))}</p><form method='post' action='/player/{player_id}/profile'><input type='hidden' name='csrf' value='{token}'><input name='display_name' maxlength='80' value='{html.escape(p['display_name'], quote=True)}' required><input name='realm' maxlength='100' value='{html.escape(p['realm'], quote=True)}' required><button>ذخیره مشخصات</button></form></div>
+        body = f"""<div class='card'><h3>اطلاعات فرمانروا</h3><p>شناسه تلگرام: <b>{p['telegram_id']}</b> | جمعیت برآوردی: <b>{p['population']:,}</b> | نام کاربری: @{html.escape(str(p['username'] or 'ندارد'))}</p><form method='post' action='/player/{player_id}/profile'><input type='hidden' name='csrf' value='{token}'><input name='display_name' maxlength='80' value='{html.escape(p['display_name'], quote=True)}' required><input name='realm' maxlength='100' value='{html.escape(p['realm'], quote=True)}' required><button>ذخیره مشخصات</button></form></div>
         <div class='card'><h3>افزودن منابع به خزانه بازیکن</h3><form method='post' action='/player/{player_id}/grant'><input type='hidden' name='csrf' value='{token}'><select name='resource'>{resource_options}</select><input name='amount' type='number' min='1' max='1000000000' placeholder='مقدار' required><button>اعطای منبع</button></form></div>
         <div class='card'><h3>منابع</h3><div class='table-wrap'><table><tr><th>منبع</th><th>موجودی</th></tr>{''.join(f"<tr><td>{html.escape(x['key'])}</td><td>{x['amount']:,}</td></tr>" for x in resources)}</table></div></div>
         <div class='card'><h3>نیروهای نظامی</h3><div class='table-wrap'><table><tr><th>نوع نیرو</th><th>تعداد</th></tr>{''.join(f"<tr><td>{html.escape(x['key'])}</td><td>{x['amount']:,}</td></tr>" for x in units)}</table></div></div>
