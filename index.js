@@ -104,7 +104,7 @@ bot.use(async (ctx, next) => {
   if (!data) return next();
   const isOwner = String(ctx.from?.id) === String(ownerTelegramId);
   if (isOwner) return next();
-  const adminAction = /^(adminpanel:|intl|approve_country:|reject_country:|season:|backup:)/.test(data);
+  const adminAction = /^(adminpanel:|intl|approve_country:|reject_country:|reject_country_reason:|season:|backup:)/.test(data);
   if (!adminAction) return next();
   const roleResult = await pool.query(
     "SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",
@@ -114,7 +114,7 @@ bot.use(async (ctx, next) => {
   let permission = "chief";
   if (/^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlhome$|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlblock$)/.test(data)) permission = "read";
   if (/^(intlresources$|intlchats$)/.test(data)) permission = "execute";
-  if (/^(approve_country:|reject_country:|intlremove:country:|intlblock:\\d+$|intlblockplayer:\\d+$|intlgrant|intlchat:|intlnews:)/.test(data)) permission = "execute";
+  if (/^(approve_country:|reject_country:|reject_country_reason:|intlremove:country:|intlblock:\\d+$|intlblockplayer:\\d+$|intlgrant|intlchat:|intlnews:)/.test(data)) permission = "execute";
   if (/^adminpanel:roles/.test(data) || /^season:/.test(data) || /^backup:/.test(data) || /^intlloans/.test(data)) permission = "chief";
   const allowed = role === "executive" && ["read", "execute"].includes(permission) ||
     role === "observer" && permission === "read";
@@ -2330,10 +2330,7 @@ bot.callbackQuery(/^request_country$/, async (ctx) => {
 });
 bot.callbackQuery(/^approve_country:(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
-  if (String(ctx.from.id) !== ownerTelegramId) {
-    await say(ctx, "این عملیات فقط برای مدیر بازی مجاز است.");
-    return;
-  }
+  if (!(await intlAdminOnly(ctx, "requests"))) return;
   const id = Number(ctx.match[1]),
     client = await pool.connect();
   try {
