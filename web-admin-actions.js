@@ -1650,6 +1650,27 @@ export async function executeWebAdminAction({
         throw new Error("وضعیت نگهداری در دسترس نیست.");
       maintenance.on = enabled;
       await audit(client, actorId, "web_maintenance_mode_changed", null, { enabled });
+    } else if (action === "chat.set_news") {
+      const chatId = String(input.chatId || "");
+      if (!/^-?\\d{5,20}$/.test(chatId)) throw new Error("شناسه کانال خبری معتبر نیست.");
+      const target = (
+        await client.query(
+          "SELECT chat_id,title,chat_type,enabled FROM game_managed_chats WHERE chat_id=$1 FOR UPDATE",
+          [chatId],
+        )
+      ).rows[0];
+      if (!target || target.chat_type !== "channel" || !target.enabled)
+        throw new Error("فقط یک کانال فعال و ثبت‌شده می‌تواند کانال خبری باشد.");
+      await client.query("UPDATE game_managed_chats SET is_news_channel=FALSE WHERE is_news_channel=TRUE");
+      await client.query(
+        "UPDATE game_managed_chats SET is_news_channel=TRUE,updated_at=NOW() WHERE chat_id=$1",
+        [chatId],
+      );
+      await audit(client, actorId, "web_news_channel_selected", null, {
+        chatId,
+        title: target.title,
+      });
+      result = { ...result, newsChannel: target.title };
     } else if (action === "chat.toggle") {
       const chatId = String(input.chatId || "");
       if (!/^-?\d{5,20}$/.test(chatId)) throw new Error("شناسه کانال یا گروه معتبر نیست.");
@@ -1780,10 +1801,10 @@ export async function executeWebAdminAction({
         throw new Error("متن خبر باید بین ۱ تا ۴۰۰۰ نویسه باشد.");
       const chats = (
         await client.query(
-          "SELECT chat_id,title FROM game_managed_chats WHERE enabled=TRUE ORDER BY title",
+          "SELECT chat_id,title FROM game_managed_chats WHERE enabled=TRUE AND is_news_channel=TRUE AND chat_type='channel' ORDER BY title",
         )
       ).rows;
-      if (!chats.length) throw new Error("هیچ کانال یا گروه فعالی برای انتشار خبر ثبت نشده است.");
+      if (!chats.length) throw new Error("ابتدا در تنظیمات ربات یک کانال فعال را به‌عنوان کانال خبری تعیین کنید.");
       broadcast = { message, chats };
       await audit(client, actorId, "web_news_broadcast_requested", null, {
         length: message.length,
