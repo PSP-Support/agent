@@ -119,7 +119,7 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
       "INSERT INTO game_admin_security(telegram_id,failed_attempts,locked_until,code_hash,code_expires_at,updated_at) VALUES($1,0,NULL,$2,NOW()+INTERVAL '3 minutes',NOW()) ON CONFLICT(telegram_id) DO UPDATE SET failed_attempts=0,locked_until=NULL,code_hash=EXCLUDED.code_hash,code_expires_at=EXCLUDED.code_expires_at,updated_at=NOW()",
       [ownerTelegramId, hash],
     );
-    pendingOtp.set(ctx.from.id, { operation, hash, expiresAt: now + 180000 });
+    pendingOtp.set(ctx.from.id, { step: "otp", operation, hash, expiresAt: now + 180000 });
     await bot.api.sendMessage(Number(ownerTelegramId), "🔐 کد امنیتی یک‌بارمصرف شاه شاهان: <code>" + code + "</code>\nاعتبار: ۳ دقیقه\nبرای لغو، /cancel را بزنید.", { parse_mode: "HTML" });
     await edit(ctx, "🔐 کد یک‌بارمصرف به تلگرام مدیر ارشد ارسال شد. کد ۶ رقمی را در همین گفت‌وگو ارسال کنید.\nاعتبار کد: ۳ دقیقه", K([[{ text: "❌ لغو عملیات", callback_data: "adminpanel:roles:cancel" }], backRow()]));
   }
