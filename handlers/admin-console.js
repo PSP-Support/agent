@@ -199,8 +199,17 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
 
   async function applyPendingOperation(ctx, operation) {
     if (operation.type === "assign") {
+      const existing = (await pool.query(
+        "SELECT role FROM game_admin_roles WHERE telegram_id=$1 AND active=TRUE",
+        [operation.targetId],
+      )).rows[0];
+      if (existing) {
+        pendingOtp.delete(ctx.from.id);
+        await edit(ctx, "این شناسه هم‌اکنون مدیر فعال است. برای تغییر سمت، ابتدا دسترسی فعلی را به‌طور کامل لغو کنید.", K([backRow()]));
+        return;
+      }
       await pool.query(
-        "INSERT INTO game_admin_roles(telegram_id,role,active,assigned_by) VALUES($1,$2,TRUE,$3) ON CONFLICT(telegram_id) DO UPDATE SET role=EXCLUDED.role,active=TRUE,assigned_by=EXCLUDED.assigned_by,updated_at=NOW()",
+        "INSERT INTO game_admin_roles(telegram_id,role,active,assigned_by) VALUES($1,$2,TRUE,$3) ON CONFLICT(telegram_id) DO UPDATE SET role=EXCLUDED.role,active=TRUE,assigned_by=EXCLUDED.assigned_by,updated_at=NOW() WHERE game_admin_roles.active=FALSE",
         [operation.targetId, operation.role, ownerTelegramId],
       );
       await audit(ctx.from.id, "admin_role_assigned", operation.targetId, true, {
