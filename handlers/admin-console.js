@@ -109,14 +109,18 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
   async function issueOtp(ctx, operation) {
     const now = Date.now();
     const lock = otpLocks.get(ctx.from.id);
-    if (lock && lock > now) {
+    const persistedLock = (await pool.query(
+      "SELECT locked_until FROM game_admin_security WHERE telegram_id=$1",
+      [ownerTelegramId],
+    )).rows[0]?.locked_until;
+    if ((lock && lock > now) || (persistedLock && new Date(persistedLock).getTime() > now)) {
       await ctx.answerCallbackQuery({ text: "به‌دلیل تلاش‌های ناموفق، ورود کد موقتاً قفل است.", show_alert: true });
       return;
     }
     const code = String(crypto.randomInt(0, 1000000)).padStart(6, "0");
     const hash = crypto.createHash("sha256").update(code).digest("hex");
     await pool.query(
-      "INSERT INTO game_admin_security(telegram_id,failed_attempts,locked_until,code_hash,code_expires_at,updated_at) VALUES($1,0,NULL,$2,NOW()+INTERVAL '3 minutes',NOW()) ON CONFLICT(telegram_id) DO UPDATE SET failed_attempts=0,locked_until=NULL,code_hash=EXCLUDED.code_hash,code_expires_at=EXCLUDED.code_expires_at,updated_at=NOW()",
+      "INSERT INTO game_admin_security(telegram_id,failed_attempts,locked_until,code_hash,code_expires_at,updated_at) VALUES($1,0,NULL,$2,NOW()+INTERVAL '3 minutes',NOW()) ON CONFLICT(telegram_id) DO UPDATE SET failed_attempts=CASE WHEN game_admin_security.locked_until IS NOT NULL AND game_admin_security.locked_until<=NOW() THEN 0 ELSE game_admin_security.failed_attempts END,locked_until=CASE WHEN game_admin_security.locked_until<=NOW() THEN NULL ELSE game_admin_security.locked_until END,code_hash=EXCLUDED.code_hash,code_expires_at=EXCLUDED.code_expires_at,updated_at=NOW()",
       [ownerTelegramId, hash],
     );
     pendingOtp.set(ctx.from.id, { step: "otp", operation, hash, expiresAt: now + 180000 });
