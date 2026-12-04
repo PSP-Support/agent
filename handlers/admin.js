@@ -295,7 +295,8 @@ export function registerAdminHandlers({
           (x.enabled ? "🟢 " : "⚪ ") +
           (x.chat_type === "channel" ? "📢 " : "👥 ") +
           x.title +
-          (x.mandatory ? " · ⭐ اجباری" : ""),
+          (x.mandatory ? " · ⭐ اجباری" : "") +
+          (x.is_news_channel ? " · 📰 کانال خبری" : ""),
         callback_data: "intlchat:open:" + x.chat_id,
       },
     ]);
@@ -333,11 +334,19 @@ export function registerAdminHandlers({
         x.chat_id +
         "</code>\nنوع: " +
         x.chat_type +
+        "\nکانال خبری: " +
+        (x.is_news_channel ? "✅ انتخاب شده" : "خیر") +
         "\nعضویت اجباری: " +
         (x.mandatory ? "فعال" : "غیرفعال") +
         "\nوضعیت: " +
         (x.enabled ? "فعال" : "غیرفعال"),
       K([
+        ...(x.chat_type === "channel" && x.enabled
+          ? [[{
+              text: x.is_news_channel ? "📰 کانال خبری فعلی" : "📰 انتخاب به‌عنوان کانال خبری",
+              callback_data: "intlchat:news:" + x.chat_id,
+            }]]
+          : []),
         [
           {
             text: x.mandatory ? "🔕 غیرفعال‌کردن عضویت اجباری" : "⭐ اجباری‌کردن عضویت",
@@ -353,6 +362,40 @@ export function registerAdminHandlers({
         [{ text: "🗑 حذف از فهرست", callback_data: "intlchat:delete:" + x.chat_id }],
         [{ text: "↩️ بازگشت به فهرست", callback_data: "intlchats" }],
       ]),
+    );
+  });
+  bot.callbackQuery(/^intlchat:news:(-?\d+)$/, async (ctx) => {
+    await ctx.answerCallbackQuery();
+    if (!(await internationalAllowed(ctx))) return;
+    const chatId = ctx.match[1];
+    const target = (
+      await pool.query(
+        "SELECT chat_id,title,chat_type,enabled FROM game_managed_chats WHERE chat_id=$1",
+        [chatId],
+      )
+    ).rows[0];
+    if (!target || target.chat_type !== "channel" || !target.enabled)
+      return say(ctx, "فقط یک کانال فعال می‌تواند کانال خبری باشد.");
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("UPDATE game_managed_chats SET is_news_channel=FALSE WHERE is_news_channel=TRUE");
+      await client.query(
+        "UPDATE game_managed_chats SET is_news_channel=TRUE,updated_at=NOW() WHERE chat_id=$1",
+        [chatId],
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+    await edit(
+      ctx,
+      "✅ کانال خبری شاه شاهان تعیین شد.\n\n📢 " + escapeAdminHtml(target.title) +
+        "\n🆔 <code>" + escapeAdminHtml(chatId) + "</code>\n\nنامه‌های سرگشاده و اطلاعیه‌های خودکار رویدادهای بازی به این کانال ارسال خواهند شد.",
+      K([[{ text: "⚙️ تنظیمات کانال", callback_data: "intlchat:open:" + chatId }], [{ text: "↩️ فهرست کانال‌ها", callback_data: "intlchats" }]]),
     );
   });
   bot.callbackQuery(/^intlchat:mandatory:(-?\d+)$/, async (ctx) => {
