@@ -1787,7 +1787,9 @@ bot.on("message:text", async (ctx) => {
     }
     if (menuText === "🪪 درخواست‌های کشور") {
       await ctx.reply("درخواست‌های کشور:", {
-        reply_markup: playerK([[{ text: "🪪 باز کردن درخواست‌ها", callback_data: "intlrequests" }]]),
+        reply_markup: playerK([
+          [{ text: "🪪 باز کردن درخواست‌ها", callback_data: "intlrequests" }],
+        ]),
       });
       return;
     }
@@ -5354,7 +5356,11 @@ bot.callbackQuery(/^dipinbox$/, async (ctx) => {
   }
   if (!r.rows.length) texts.push("📭 پیشنهاد معوق ندارید.");
   rows.push([{ text: "↩️ بازگشت به دیپلماسی", callback_data: "n:diplomacy" }]);
-  await edit(ctx, "<b>📨 پیشنهادهای دریافتی</b>\n\n" + texts.join("\n\n────────────\n\n"), playerK(rows));
+  await edit(
+    ctx,
+    "<b>📨 پیشنهادهای دریافتی</b>\n\n" + texts.join("\n\n────────────\n\n"),
+    playerK(rows),
+  );
 });
 bot.callbackQuery(/^diprelations$/, async (ctx) => {
   await ctx.answerCallbackQuery();
