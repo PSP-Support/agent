@@ -373,7 +373,7 @@ function renderSection(d){
 function actionField(label,name,placeholder='',type='text',value=''){
  return '<label class="action-field"><span>'+label+'</span><input data-field="'+name+'" type="'+type+'" placeholder="'+placeholder+'" value="'+value+'" '+(type==='number'?'step="any"':'')+'></label>';
 }
-function actionTextarea(label,name,placeholder=''){return '<label class="action-field action-wide"><span>'+label+'</span><textarea data-field="'+name+'" placeholder="'+placeholder+'" rows="4"></textarea></label>}
+function actionTextarea(label,name,placeholder=''){return '<label class="action-field action-wide"><span>'+label+'</span><textarea data-field="'+name+'" placeholder="'+placeholder+'" rows="4"></textarea></label>'}
 function actionSelect(label,name,options){
  return '<label class="action-field"><span>'+label+'</span><select data-field="'+name+'">'+options.map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')+'</select></label>';
 }
