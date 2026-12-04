@@ -120,13 +120,13 @@ bot.use(async (ctx, next) => {
     const role = roleResult.rows[0]?.role || null;
     let permission = "chief";
     if (
-      /^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlhome$|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlremove:\\d+$|intlblock$|intlchats$|intlchat:open:|intlactivity:\\d+$)/.test(
+      /^(adminpanel:home|adminpanel:section:|adminpanel:audit|intlhome$|intlrequests$|intlrequest:\\d+$|intlplayers$|intlplayer:\\d+$|intlrevoke:list$|intlremove$|intlremove:\\d+$|intlremove:country:|intlblock$|intlchats$|intlchat:open:|intlactivity:\\d+$)/.test(
         data,
       )
     )
       permission = "read";
     if (
-      /^(intlresources$|intlgrant|intlchat:(?!open:)|intlnews:|approve_country:|reject_country:|reject_country_reason:|intlremove:country:|intlremove:confirm:\\d+$|intlblock:\\d+$|intlblockplayer:\\d+$)/.test(
+      /^(intlresources$|intlgrant|intlchat:(?!open:)|intlnews:|approve_country:|reject_country:|reject_country_reason:|intlremove:confirm:\\d+$|intlblock:\\d+$|intlblockplayer:\\d+$)/.test(
         data,
       )
     )
@@ -153,7 +153,7 @@ bot.use(async (ctx, next) => {
     }
   }
   const mutation =
-    /^(intlgrantconfirm|intlblock:\\d+$|intlblockplayer:\\d+$|intlremove:country:|intlchat:(?!open:)|intlnews:publish|season:start|season:finish:confirm:|backup:restore)/.test(
+    /^(intlgrantconfirm|intlblock:\\d+$|intlblockplayer:\\d+$|intlremove:confirm:\\d+$|intlchat:(?!open:)|intlnews:publish|season:start|season:finish:confirm:|backup:restore)/.test(
       data,
     );
   try {
