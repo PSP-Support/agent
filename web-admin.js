@@ -63,22 +63,73 @@ const page = (
 ) => String.raw`<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#071b16"><title>دیوان عالی | شاه شاهان</title>
 <style>
 :root{color-scheme:dark;--bg:#08111f;--panel:#111d30;--line:#2c3b52;--silver:#cbd5e1;--muted:#91a0b5;--text:#f4f7fb}*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 82% 0,#1a2c46,transparent 34%),var(--bg);color:var(--text);font-family:Tahoma,Arial,sans-serif}.shell{min-height:100vh;display:grid;grid-template-columns:260px minmax(0,1fr);transition:grid-template-columns .25s}.shell.collapsed{grid-template-columns:82px minmax(0,1fr)}.side{background:#091526;border-left:1px solid var(--line);padding:22px 14px;display:flex;flex-direction:column;gap:18px;min-height:100vh;position:sticky;top:0;height:100vh}.brand{padding:10px 12px 20px;border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden}.brand b{display:block;color:var(--silver);font-size:20px;margin-bottom:8px}.brand small,.sub{color:var(--muted)}nav{display:grid;gap:8px}button{font:inherit;cursor:pointer}nav button,.logout,.collapse{border:1px solid transparent;background:transparent;color:#dce5f0;text-align:right;padding:13px;border-radius:12px}nav button{display:flex;align-items:center;justify-content:space-between;gap:8px}nav button.active,nav button:hover,.collapse:hover{background:#1b2b42;border-color:#43556e;color:#fff}.logout{margin-top:auto;border-color:var(--line)}.collapse{border-color:var(--line);text-align:center}.navbadge{background:#cbd5e1;color:#0b1728;border-radius:30px;padding:2px 8px;font-size:11px}.collapsed .brand small,.collapsed .brand b span,.collapsed .navlabel,.collapsed .navbadge,.collapsed .logout span,.collapsed .collapse span{display:none}.collapsed nav button{justify-content:center;font-size:18px}.collapsed .brand b{text-align:center}.collapsed .logout{text-align:center}main{padding:30px;max-width:1550px;width:100%;margin:auto;min-width:0}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;gap:16px}h1{font-size:25px;margin:0 0 8px}.pill{border:1px solid #536780;color:var(--silver);background:#15243a;border-radius:99px;padding:9px 14px;font-size:12px}.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin:20px 0}.card,.panel{background:linear-gradient(145deg,#17263b,#101b2c);border:1px solid var(--line);border-radius:17px;padding:19px;box-shadow:0 12px 28px #0002}.card label{display:block;color:var(--muted);font-size:13px}.card strong{display:block;color:var(--silver);font-size:28px;margin-top:12px}.panel{margin-top:16px}.panel h2{font-size:17px;margin:0 0 16px;color:#e5ebf3}.toolbar{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}input{background:#0b1728;border:1px solid var(--line);border-radius:10px;color:var(--text);padding:11px;min-width:220px}table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;padding:13px 10px;border-bottom:1px solid #2a3a50}th{color:#c3cedc}td{color:#e0e7f0}tbody tr[data-player]{cursor:pointer}tbody tr[data-player]:hover{background:#20324a}.status{border-radius:99px;padding:5px 9px;background:#183c38;color:#8ce0c1;font-size:11px}.off{background:#482a35;color:#ffc0c0}.notice{color:var(--muted);padding:22px;text-align:center}.login{min-height:100vh;display:grid;place-items:center;padding:20px}.loginbox{width:min(440px,100%);text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:38px 24px;box-shadow:0 25px 70px #0005}.crown{font-size:44px;color:var(--silver)}.loginbox h1{color:var(--silver);margin:14px}.loginbox p{color:var(--muted);line-height:2}.widget{display:flex;justify-content:center;margin-top:24px}.hidden{display:none!important}.dossier-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.dossier-item{background:#0c192b;border:1px solid var(--line);border-radius:12px;padding:12px}.dossier-item small{display:block;color:var(--muted);margin-bottom:7px}.dossier-item b{color:#e4eaf2;font-size:15px;overflow-wrap:anywhere}.view:not(.hidden){animation:pageIn .28s ease both}.card,.panel,nav button{transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease,background .2s ease}.card:hover{transform:translateY(-3px);box-shadow:0 16px 34px #0004;border-color:#536780}.panel{animation:panelIn .35s ease both}nav button:active,.pill:active{transform:scale(.98)}.toast{animation:toastIn .28s ease both}@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}@keyframes panelIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}@keyframes toastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}.toast{position:fixed;left:22px;bottom:22px;background:#17283e;border:1px solid #52657e;color:#edf3fa;padding:13px 18px;border-radius:12px;z-index:20;max-width:calc(100vw - 44px)}@media(max-width:900px){.shell,.shell.collapsed{grid-template-columns:1fr}.side{position:relative;height:auto;min-height:0;border:0;border-bottom:1px solid var(--line);padding:12px;gap:10px}nav{grid-template-columns:repeat(2,minmax(0,1fr))}.logout{margin:0}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:18px}}@media(max-width:560px){.top{align-items:flex-start;flex-direction:column}.card{padding:14px}.card strong{font-size:22px}.tablewrap{overflow:auto}table{min-width:650px}.dossier-grid{grid-template-columns:repeat(2,minmax(0,1fr))}input{min-width:0;width:100%}}
+
+/* Visual refinement: quieter hierarchy, cleaner spacing, no decorative emoji navigation */
+:root{--bg:#0b1422;--panel:#121e2e;--line:#26364b;--silver:#d5deea;--muted:#91a0b3;--text:#edf2f8}
+body{background:radial-gradient(ellipse at 75% -12%,#1b2b40 0,transparent 42%),var(--bg)}
+.shell{grid-template-columns:248px minmax(0,1fr)}
+.side{padding:20px 12px;gap:14px;background:#0a1524;border-left-color:#26364b}
+.brand{padding:8px 12px 17px}
+.brand b{font-size:19px;letter-spacing:.1px}
+.brand small{font-size:11px;letter-spacing:.15px}
+nav{gap:5px}
+nav button{min-height:43px;padding:10px 12px;border-radius:10px;color:#cbd5e1;font-size:13px}
+nav button.active{background:#1a2a3e;border-color:#344860;color:#fff;box-shadow:inset -2px 0 0 #9eafc4}
+nav button:hover{background:#17263a;border-color:#30445d}
+main{max-width:1480px;padding:28px 34px}
+.top{margin-bottom:20px}
+h1{font-size:23px;font-weight:700;letter-spacing:-.25px}
+.pill{background:#142237;border-color:#34475f;color:#d4deea}
+.cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:17px 0}
+.card,.panel{background:#111d2d;border:1px solid #27384e;border-radius:14px;box-shadow:0 7px 18px #00000014}
+.card{padding:17px 18px}
+.card label{font-size:12px;letter-spacing:.05px}
+.card strong{font-size:25px;margin-top:9px}
+.panel{padding:18px;margin-top:14px}
+.panel h2{font-size:16px;margin-bottom:13px}
+th,td{padding:11px 10px}
+th{font-size:12px;color:#aebdd0;background:#101b2a}
+td{font-size:12px}
+tbody tr:hover{background:#17263a}
+.dossier-item{background:#0e1a2a;border-color:#26374c}
+.dossier-grid{gap:8px}
+.dossier-item{padding:11px}
+.collapse{font-size:12px;padding:10px}
+.logout{font-size:12px}
+.collapsed{grid-template-columns:76px minmax(0,1fr)}
+.collapsed nav button{justify-content:center;padding:10px 5px}
+.collapsed nav button .navlabel{font-size:0;line-height:1}
+.collapsed nav button .navlabel::after{content:attr(data-short);font-size:12px;font-weight:700;letter-spacing:-.2px}
+.collapsed .brand b{font-size:18px}
+@media(max-width:900px){
+ .side{padding:12px;gap:9px}
+ nav{gap:6px}
+ nav button{min-height:40px;padding:9px 10px}
+ main{padding:18px}
+}
+@media(max-width:560px){
+ .cards{gap:9px}
+ .card{padding:12px}
+ .card strong{font-size:20px}
+ .panel{padding:14px}
+ h1{font-size:21px}
+}
 </style></head><body>
 <div id="login" class="login"><div class="loginbox"><div class="crown">♛</div><h1>شاه شاهان</h1><p>دیوان عالی اداره امپراتوری‌ها<br>ابتدا هویت تلگرام، سپس رمز پنل و کد یک‌بارمصرف را تأیید کنید.</p><div class="widget" id="telegramWidget"><button type="button" id="retryTelegram" class="pill hidden" style="background:#168bd1;border:0;color:white;padding:12px 20px">تلاش مجدد برای بارگذاری ورود تلگرام</button></div><p id="widgetHelp" class="sub">در حال بارگذاری روش ورود امن تلگرام…</p><div id="passwordStep" class="hidden"><input id="adminPassword" type="password" autocomplete="current-password" placeholder="رمز عبور پنل" style="width:100%;margin:12px 0"><button type="button" class="pill" id="verifyPassword">تأیید رمز و دریافت کد امنیتی</button><button type="button" class="pill" id="resetPassword" style="margin:10px">فراموشی / بازنشانی رمز</button></div><div id="otpStep" class="hidden"><input id="adminOtp" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="کد ۶ رقمی تلگرام" style="width:100%;margin:12px 0"><button type="button" class="pill" id="verifyOtp">تأیید کد و ورود</button></div><p id="loginmsg" class="sub"></p></div></div>
 <div id="app" class="shell hidden"><aside class="side"><div class="brand"><b>♛ <span>شاه شاهان</span></b><small>سازمان بین‌الملل · دیوان عالی</small></div><button class="collapse" id="collapseSide" type="button">☰ <span>جمع‌کردن منو</span></button><nav>
-<button class="active" data-view="overview"><span class="navlabel">◈ نمای کلی</span></button>
-<button data-view="players"><span class="navlabel">👥 بازیکنان و حساب‌ها</span></button>
-<button data-view="countries"><span class="navlabel">🌍 کشورها و امپراتوری‌ها</span></button>
-<button data-view="requests"><span class="navlabel">📨 درخواست‌های عضویت</span><span class="navbadge hidden" id="requestsBadge">0</span></button>
-<button data-view="economy"><span class="navlabel">💰 خزانه، اقتصاد و منابع</span></button>
-<button data-view="trade"><span class="navlabel">🤝 تجارت و قراردادها</span></button>
-<button data-view="diplomacy"><span class="navlabel">⚖️ دیپلماسی و تحریم</span></button>
-<button data-view="military"><span class="navlabel">⚔️ ارتش و تجهیزات</span></button>
-<button data-view="construction"><span class="navlabel">🏗️ ساخت‌وساز و زیرساخت</span></button>
-<button data-view="security"><span class="navlabel">🛡️ امنیت و دسترسی‌ها</span></button>
-<button data-view="reports"><span class="navlabel">📊 گزارش‌ها و تاریخچه</span></button>
-<button data-view="settings"><span class="navlabel">⚙️ تنظیمات ربات</span></button>
-<button data-view="backup"><span class="navlabel">💾 پشتیبان‌گیری و بازیابی</span></button>
+<button class="active" data-view="overview"><span class="navlabel" data-short="ن.ک">نمای کلی</span></button>
+<button data-view="players"><span class="navlabel" data-short="بازیکنان">بازیکنان و حساب‌ها</span></button>
+<button data-view="countries"><span class="navlabel" data-short="کشورها">کشورها و امپراتوری‌ها</span></button>
+<button data-view="requests"><span class="navlabel" data-short="درخواست">درخواست‌های عضویت</span><span class="navbadge hidden" id="requestsBadge">0</span></button>
+<button data-view="economy"><span class="navlabel" data-short="اقتصاد">خزانه، اقتصاد و منابع</span></button>
+<button data-view="trade"><span class="navlabel" data-short="تجارت">تجارت و قراردادها</span></button>
+<button data-view="diplomacy"><span class="navlabel" data-short="دیپلماسی">دیپلماسی و تحریم</span></button>
+<button data-view="military"><span class="navlabel" data-short="ارتش">ارتش و تجهیزات</span></button>
+<button data-view="construction"><span class="navlabel" data-short="ساخت">ساخت‌وساز و زیرساخت</span></button>
+<button data-view="security"><span class="navlabel" data-short="امنیت">امنیت و دسترسی‌ها</span></button>
+<button data-view="reports"><span class="navlabel" data-short="گزارش">گزارش‌ها و تاریخچه</span></button>
+<button data-view="settings"><span class="navlabel" data-short="تنظیمات">تنظیمات ربات</span></button>
+<button data-view="backup"><span class="navlabel" data-short="پشتیبان">پشتیبان‌گیری و بازیابی</span></button>
 </nav><button class="logout" id="logout">↩ <span>خروج امن از پنل</span></button></aside>
 <main><header class="top"><div><h1 id="heading">گزارش زنده دیوان</h1><div class="sub" id="welcome">سامانه مدیریت شاه شاهان</div></div><span class="pill" id="liveStatus">● همگام‌سازی خودکار هر ۱۵ ثانیه</span></header>
 <section id="overview" class="view"><div class="cards"><div class="card"><label>بازیکنان تأییدشده</label><strong id="playersCount">—</strong></div><div class="card"><label>کشورهای فعال</label><strong id="countriesCount">—</strong></div><div class="card"><label>درخواست‌های در انتظار</label><strong id="requestsCount">—</strong></div><div class="card"><label>فصل‌های فعال</label><strong id="seasonsCount">—</strong></div></div><div class="panel"><h2>وضعیت سامانه</h2><p class="sub">آمار از پایگاه داده اصلی بازی خوانده می‌شود و سطح دسترسی در هر درخواست دوباره بررسی می‌شود.</p><div id="roleText" class="sub"></div></div></section>
