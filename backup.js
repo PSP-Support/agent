@@ -227,7 +227,7 @@ export function decodeBackup(buffer, { passphrase } = {}) {
   try {
     envelope = JSON.parse(payload.toString("utf8"));
   } catch {
-    throw new BackupError("BAD_FILE", "فایل بکاپ خراب است یا از حد مجاز بزرگ‌تر است.");
+    throw new BackupError("BAD_FORMAT", "فایل ورودی ساختار یک بکاپ شاه شاهان را ندارد.");
   }
   if (
     envelope?.format !== FORMAT ||
