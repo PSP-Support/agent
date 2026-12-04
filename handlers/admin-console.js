@@ -149,7 +149,9 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
     }
     try {
       const current = (
-        await pool.query("SELECT password_hash FROM game_web_admin_auth WHERE telegram_id=$1", [ownerTelegramId])
+        await pool.query("SELECT password_hash FROM game_web_admin_auth WHERE telegram_id=$1", [
+          ownerTelegramId,
+        ])
       ).rows[0];
       if (!current?.password_hash) {
         const password = crypto.randomBytes(24).toString("base64url");
@@ -162,15 +164,30 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
         try {
           await bot.api.sendMessage(
             Number(ownerTelegramId),
-            "🔐 <b>رمز اولیه پنل شاه شاهان</b>\n\n<code>" + password + "</code>\n\nاین رمز فقط یک‌بار تولید شده است. آن را در جای امن نگه دارید و با هیچ‌کس به اشتراک نگذارید.",
+            "🔐 <b>رمز اولیه پنل شاه شاهان</b>\n\n<code>" +
+              password +
+              "</code>\n\nاین رمز فقط یک‌بار تولید شده است. آن را در جای امن نگه دارید و با هیچ‌کس به اشتراک نگذارید.",
             { parse_mode: "HTML" },
           );
-          checks.push(["ساخت رمز اولیه و ارسال خصوصی", true, "رمز قوی ساخته و فقط برای مدیر ارشد ارسال شد"]);
+          checks.push([
+            "ساخت رمز اولیه و ارسال خصوصی",
+            true,
+            "رمز قوی ساخته و فقط برای مدیر ارشد ارسال شد",
+          ]);
         } catch (error) {
-          checks.push(["ساخت رمز اولیه و ارسال خصوصی", false, "رمز ساخته شد اما پیام خصوصی ارسال نشد؛ از گزینه بازنشانی رمز استفاده کنید: " + error.message]);
+          checks.push([
+            "ساخت رمز اولیه و ارسال خصوصی",
+            false,
+            "رمز ساخته شد اما پیام خصوصی ارسال نشد؛ از گزینه بازنشانی رمز استفاده کنید: " +
+              error.message,
+          ]);
         }
       } else {
-        checks.push(["رمز اولیه پنل", true, "رمز قبلاً تنظیم شده؛ برای تغییر آن از گزینه بازنشانی رمز استفاده کنید"]);
+        checks.push([
+          "رمز اولیه پنل",
+          true,
+          "رمز قبلاً تنظیم شده؛ برای تغییر آن از گزینه بازنشانی رمز استفاده کنید",
+        ]);
       }
     } catch (error) {
       checks.push(["رمز اولیه پنل", false, error.message]);
@@ -381,7 +398,9 @@ export function createAdminConsole({ bot, pool, ownerTelegramId, edit, K }) {
       try {
         await bot.api.sendMessage(
           Number(ownerTelegramId),
-          "🔐 <b>رمز جدید پنل شاه شاهان</b>\n\n<code>" + password + "</code>\n\nنشست‌های قبلی بسته شدند. این رمز را در جای امن نگه دارید.",
+          "🔐 <b>رمز جدید پنل شاه شاهان</b>\n\n<code>" +
+            password +
+            "</code>\n\nنشست‌های قبلی بسته شدند. این رمز را در جای امن نگه دارید.",
           { parse_mode: "HTML" },
         );
       } catch {
