@@ -278,49 +278,32 @@ async function showAdminPlayers(ctx, filter = "all", offset = 0, search = "") {
   if (filter === "blocked") where.push("COALESCE(bot_blocked,FALSE)=TRUE");
   if (filter === "unblocked") where.push("COALESCE(bot_blocked,FALSE)=FALSE");
   if (search) {
-    values.push("%" + search.replace(/[\\%_]/g, "\\\\bot.callbackQuery(/^intlplayers$/, async (ctx) => {
-  await ctx.answerCallbackQuery();
-  if (!(await internationalAllowed(ctx))) return;
-  const r = await pool.query(
-    "SELECT telegram_id,display_name,country_id,approved FROM game_players WHERE approved=TRUE AND country_id IS NOT NULL ORDER BY display_name LIMIT 25",
-  );
-  const rows = r.rows.map((x) => [
-    {
-      text:
-        (x.approved ? country(x.country_id)?.[1] || "کشور" : "بدون کشور") +
-        " · " +
-        x.display_name +
-        " · " +
-        x.telegram_id,
-      callback_data: "intlplayer:" + x.telegram_id,
-    },
-  ]);
-  if (!rows.length) rows.push([{ text: "بازیکنی ثبت نشده", callback_data: "noop" }]);
-  rows.push([{ text: "↩️ سازمان بین‌الملل", callback_data: "intlhome" }]);
-  await edit(ctx, "<b>🔍 فهرست بازیکنان برای بازرسی</b>", K(rows));
-});") + "%");
+    values.push("%" + search + "%");
     const n = values.length;
     where.push("(display_name ILIKE $" + n + " OR COALESCE(username,'') ILIKE $" + n + " OR telegram_id::text LIKE $" + n + " OR country_id ILIKE $" + n + ")");
   }
-  const total = Number((await pool.query("SELECT COUNT(*)::int AS n FROM game_players WHERE " + where.join(" AND "), values)).rows[0].n);
+  const total = Number((await pool.query(
+    "SELECT COUNT(*)::int AS n FROM game_players WHERE " + where.join(" AND "), values,
+  )).rows[0].n);
   const pageSize = 20;
   const rowsData = (await pool.query(
-    "SELECT telegram_id,display_name,country_id,bot_blocked FROM game_players WHERE " + where.join(" AND ") +
-    " ORDER BY display_name LIMIT " + pageSize + " OFFSET " + Math.max(0, offset),
+    "SELECT telegram_id,display_name,country_id,bot_blocked FROM game_players WHERE " +
+      where.join(" AND ") + " ORDER BY display_name LIMIT " + pageSize + " OFFSET " + Math.max(0, offset),
     values,
   )).rows;
   const rows = [
     [
       { text: filter === "all" ? "🔘 همه" : "همه", callback_data: "intlplayers:filter:all:0" },
       { text: filter === "blocked" ? "🔘 مسدود" : "مسدود", callback_data: "intlplayers:filter:blocked:0" },
-      { text: filter === "unblocked" ? "🔘 آزاد" : "آزاد", callback_data: "intlplayers:filter:unblocked:0" },
     ],
+    [{ text: filter === "unblocked" ? "🔘 آزاد" : "آزاد", callback_data: "intlplayers:filter:unblocked:0" }],
     [{ text: search ? "🔎 جست‌وجو: " + search.slice(0, 24) : "🔎 جست‌وجوی نام، شناسه یا کشور", callback_data: "intlplayers:search" }],
   ];
   for (const player of rowsData) {
     rows.push([{
-      text: (player.bot_blocked ? "⛔ " : "👤 ") + (country(player.country_id)?.[1] || player.country_id) +
-        " · " + (player.display_name || "بازیکن") + " · " + player.telegram_id,
+      text: (player.bot_blocked ? "⛔ " : "👤 ") +
+        (country(player.country_id)?.[1] || player.country_id) + " · " +
+        (player.display_name || "بازیکن") + " · " + player.telegram_id,
       callback_data: "intlplayer:" + player.telegram_id,
     }]);
   }
@@ -335,15 +318,14 @@ async function showAdminPlayers(ctx, filter = "all", offset = 0, search = "") {
   rows.push([{ text: "↩️ بازگشت به دیوان قبل", callback_data: "intlhome" }]);
   await edit(ctx, "<b>🔍 فهرست بازیکنان و کشورها</b>\nتعداد: " + total +
     (search ? "\nعبارت جست‌وجو: " + search : "") + "\nفیلتر: " +
-    (filter === "blocked" ? "مسدود" : filter === "unblocked" ? "آزاد" : "همه"),
-    K(rows));
+    (filter === "blocked" ? "مسدود" : filter === "unblocked" ? "آزاد" : "همه"), K(rows));
 }
 bot.callbackQuery(/^intlplayers$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   await showAdminPlayers(ctx);
 });
-bot.callbackQuery(/^intlplayers:filter:(all|blocked|unblocked):(\\d+)$/, async (ctx) => {
+bot.callbackQuery(/^intlplayers:filter:(all|blocked|unblocked):(\d+)$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   await showAdminPlayers(ctx, ctx.match[1], Number(ctx.match[2]));
@@ -352,7 +334,8 @@ bot.callbackQuery(/^intlplayers:search$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
   playerSearchState.set(ctx.from.id, { filter: "all" });
-  await edit(ctx, "عبارت جست‌وجو را ارسال کنید؛ می‌توانید نام، شناسه تلگرام یا شناسه کشور را بنویسید.", K([[{ text: "❌ لغو جست‌وجو", callback_data: "intlplayers" }]]));
+  await edit(ctx, "عبارت جست‌وجو را ارسال کنید؛ می‌توانید نام، شناسه تلگرام یا شناسه کشور را بنویسید.",
+    K([[{ text: "❌ لغو جست‌وجو", callback_data: "intlplayers" }]]));
 });
 bot.on("message:text", async (ctx, next) => {
   const search = playerSearchState.get(ctx.from.id);
