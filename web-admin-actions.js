@@ -120,6 +120,14 @@ export async function executeWebAdminAction({
   if (String(actorId) !== String(ownerTelegramId))
     throw new Error("این عملیات فقط در اختیار مدیر ارشد است.");
   const action = String(input.action || "");
+  if (action === "settlement.run") {
+    const target=positiveId(input.targetId);
+    if(typeof settleOne!=="function") throw new Error("موتور تسویه در دسترس نیست.");
+    const settlement=await settleOne(target);
+    if(!settlement) throw new Error("هنوز زمان تسویه این کشور نرسیده است.");
+    await pool.query("INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,success,details) VALUES($1,'web_manual_settlement', $2, TRUE, $3::jsonb)",[actorId,target,JSON.stringify({settlementAt:new Date().toISOString()})]);
+    return {ok:true,settled:true};
+  }
   const client = await pool.connect();
   let notify = null,
     broadcast = null,
