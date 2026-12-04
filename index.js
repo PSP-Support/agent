@@ -7,6 +7,7 @@ import { initDb } from "./db.js";
 import { createCallbackGuard } from "./handlers/callback-guard.js";
 import { registerAiWriter } from "./handlers/ai-writer.js";
 import { registerAdminHandlers, handleLoanAdminText, handleChannelAdminText } from "./handlers/admin.js";
+import { registerSeasonHandlers } from "./handlers/seasons.js";
 import { registerMarketHandlers } from "./handlers/market.js";
 import { registerMilitaryHandlers } from "./handlers/military.js";
 import { registerDiplomacyHandlers } from "./handlers/diplomacy.js";
@@ -5236,6 +5237,7 @@ async function showAdminPanel(ctx) {
       [{ text: "📦 افزودن منابع", callback_data: "intlresources" }],
       [{ text: "🚫 سلب کشور از بازیکن", callback_data: "intlrevoke:list" }],
       [{ text: "⛔ مسدودسازی بازیکن", callback_data: "intlblock" }],
+      [{ text: "🏆 مدیریت فصل‌ها و افتخارات", callback_data: "season:home" }],
       [{ text: "📢 مدیریت کانال‌ها و گروه‌ها", callback_data: "intlchats" }],
       [{ text: "💾 پشتیبان‌گیری و خروجی‌ها", callback_data: "backup:menu" }],
     ]),
@@ -6046,6 +6048,16 @@ registerAdminHandlers({
   money,
   fmt,
   getEconomyScale: () => economyScale,
+});
+
+registerSeasonHandlers({
+  bot,
+  pool,
+  internationalAllowed,
+  edit,
+  K,
+  country,
+  gameChannelId: process.env.GAME_CHANNEL_ID || process.env.REQUIRED_CHANNEL_ID || process.env.CHANNEL_ID || null,
 });
 
 // Register the catch-all only after every feature handler so it cannot swallow valid callbacks.
