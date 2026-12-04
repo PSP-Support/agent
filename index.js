@@ -29,6 +29,10 @@ import {
   runRestoreCli,
   maintenance,
 } from "./backup.js";
+
+// Change this scope for each release:
+// "admin" = owner only, "all" = every registered player, "country" = one country's active player.
+const releaseNotice = { scope: "admin", countryId: null };
 const { Pool } = pg,
   appEnv = process.env.APP_ENV || "production",
   isTest = appEnv === "test",
@@ -5860,6 +5864,75 @@ const server = http.createServer((req, res) => {
   res.end(JSON.stringify({ status: "ok", game: "shah-shahanshah" }));
 });
 economyScale = await initDb({ pool, ownerTelegramId, oilField, oilStartingStock });
+
+if (!isTest) {
+  const releaseId =
+    process.env.RAILWAY_DEPLOYMENT_ID ||
+    process.env.RAILWAY_GIT_COMMIT_SHA ||
+    process.env.RELEASE_NOTICE_ID ||
+    "";
+  const validScope = ["admin", "all", "country"].includes(releaseNotice.scope);
+  if (!releaseId) {
+    console.warn("Release notice skipped: Railway deployment/commit ID is unavailable.");
+  } else if (!validScope) {
+    console.warn("Release notice skipped: invalid releaseNotice.scope.");
+  } else if (releaseNotice.scope === "country" && !releaseNotice.countryId) {
+    console.warn("Release notice skipped: country scope requires releaseNotice.countryId.");
+  } else {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS game_release_notifications (
+        release_id TEXT PRIMARY KEY,
+        scope TEXT NOT NULL,
+        country_id TEXT,
+        delivered_count INTEGER NOT NULL DEFAULT 0,
+        failed_count INTEGER NOT NULL DEFAULT 0,
+        sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+    const claimed = await pool.query(
+      "INSERT INTO game_release_notifications(release_id,scope,country_id) VALUES($1,$2,$3) ON CONFLICT(release_id) DO NOTHING RETURNING release_id",
+      [releaseId, releaseNotice.scope, releaseNotice.countryId],
+    );
+    if (claimed.rowCount) {
+      let recipients = [];
+      if (releaseNotice.scope === "admin") {
+        recipients = [{ telegram_id: ownerTelegramId }];
+      } else if (releaseNotice.scope === "country") {
+        recipients = (await pool.query(
+          "SELECT telegram_id FROM game_players WHERE approved=TRUE AND country_id=$1 AND COALESCE(bot_blocked,FALSE)=FALSE",
+          [releaseNotice.countryId],
+        )).rows;
+      } else {
+        recipients = (await pool.query(
+          "SELECT telegram_id FROM game_players WHERE COALESCE(bot_blocked,FALSE)=FALSE",
+        )).rows;
+        if (!recipients.some((p) => String(p.telegram_id) === String(ownerTelegramId)))
+          recipients.push({ telegram_id: ownerTelegramId });
+      }
+      let delivered = 0, failed = 0;
+      const noticeText =
+        "🔄 نسخه جدید شاه شاهان فعال شد.\\n\\nبرای دریافت منوها و تغییرات جدید، لطفاً دستور /start را ارسال کنید.";
+      for (const recipient of recipients) {
+        try {
+          await bot.api.sendMessage(recipient.telegram_id, noticeText);
+          delivered++;
+        } catch (error) {
+          failed++;
+          console.warn("Release notice delivery failed:", recipient.telegram_id, error.message);
+        }
+      }
+      await pool.query(
+        "UPDATE game_release_notifications SET delivered_count=$2,failed_count=$3,sent_at=NOW() WHERE release_id=$1",
+        [releaseId, delivered, failed],
+      );
+      console.log("Release notice completed:", {
+        releaseId, scope: releaseNotice.scope, delivered, failed,
+      });
+    } else {
+      console.log("Release notice already sent for deployment:", releaseId);
+    }
+  }
+}
 
 const restoreIndex = process.argv.indexOf("--restore");
 if (restoreIndex >= 0) {
