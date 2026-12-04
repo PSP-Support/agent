@@ -355,6 +355,7 @@ $('verifyOtp').addEventListener('click',async()=>{
 async function boot(){try{const me=await api('/me');$('login').classList.add('hidden');$('app').classList.remove('hidden');$('welcome').textContent=me.name+' · شناسه '+me.id;$('roleText').textContent='سطح دسترسی: '+me.role;await loadSummary();return true}catch(e){$('login').classList.remove('hidden');$('app').classList.add('hidden');$('loginmsg').textContent=e.message;return false}}
 async function loadSummary(){const d=await api('/summary');$('playersCount').textContent=fmt(d.players);$('countriesCount').textContent=fmt(d.countries);$('requestsCount').textContent=fmt(d.requests);$('seasonsCount').textContent=fmt(d.seasons)}
 const titles={overview:'نمای کلی دیوان',players:'بازیکنان و مدیریت حساب‌ها',countries:'کشورها و مالکیت امپراتوری‌ها',requests:'درخواست‌های عضویت و تأیید کشور',economy:'خزانه، اقتصاد و منابع',trade:'تجارت، قراردادها و بازار کالا',diplomacy:'دیپلماسی، اتحاد و تحریم',military:'ارتش، تجهیزات و عملیات نظامی',construction:'ساخت‌وساز و زیرساخت',security:'امنیت، مسدودسازی و دسترسی‌ها',reports:'گزارش‌ها، آمار و تاریخچه',settings:'تنظیمات و مدیریت ربات',backup:'پشتیبان‌گیری و بازیابی',audit:'دفتر ثبت عملیات'};
+let lastWebWriterOutput='';
 let currentSection="overview",selectedPlayerId=null;
 const dataSections=new Set(['countries','economy','trade','diplomacy','military','construction','security','reports','settings','backup']);
 async function view(n){currentSection=n;document.querySelectorAll('.view').forEach(x=>x.classList.add('hidden'));const target=dataSections.has(n)?$('dataView'):$(n);if(!target)return;target.classList.remove('hidden');document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===n));$('heading').textContent=titles[n]||'دیوان عالی';$('error').textContent='';try{if(n==='players')await loadPlayers();if(n==='requests')await loadRequests();if(n==='audit')await loadAudit();if(dataSections.has(n))await loadSection(n)}catch(e){$('error').textContent=e.message}}
@@ -452,7 +453,7 @@ async function runAdminAction(button){
  finally{button.disabled=false;button.textContent=original}
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)runAdminAction(b)});
-document.addEventListener('click',async e=>{if(!e.target.closest('#webWriterRun'))return;const button=$('webWriterRun'),output=$('webWriterOutput');try{const text=$('webWriterText').value.trim();if(!text||text.length>2500)throw new Error('متن باید بین ۱ تا ۲۵۰۰ نویسه باشد.');button.disabled=true;button.textContent='در حال نگارش…';const result=await api('/ai-writer',{method:'POST',body:JSON.stringify({mode:$('webWriterMode').value,text})});output.textContent=result.text;output.classList.remove('hidden');toast('متن پیشنهادی آماده شد.')}catch(e){toast(e.message)}finally{button.disabled=false;button.textContent='تولید متن پیشنهادی'}});
+document.addEventListener('click',async e=>{const target=e.target.closest('#webWriterRun,#webWriterRefineFormal,#webWriterRefineShort');if(!target)return;const output=$('webWriterOutput'),isFormal=target.id==='webWriterRefineFormal',isShort=target.id==='webWriterRefineShort',mode=isFormal?'refine_formal':isShort?'refine_short':$('webWriterMode').value,text=isFormal||isShort?lastWebWriterOutput:$('webWriterText').value.trim();try{if(!text||text.length>2500)throw new Error('متن باید بین ۱ تا ۲۵۰۰ نویسه باشد.');target.disabled=true;target.textContent='در حال نگارش…';const result=await api('/ai-writer',{method:'POST',body:JSON.stringify({mode,text})});lastWebWriterOutput=result.text;output.innerHTML=esc(result.text)+'<div class="action-buttons"><button class="pill" type="button" id="webWriterRefineFormal">رسمی‌تر</button><button class="pill" type="button" id="webWriterRefineShort">کوتاه‌تر</button></div>';output.classList.remove('hidden');toast('متن پیشنهادی آماده شد.')}catch(e){toast(e.message)}finally{target.disabled=false;target.textContent=isFormal?'رسمی‌تر':isShort?'کوتاه‌تر':'تولید متن پیشنهادی'}});
 
 let backupRestoreKey=null;
 async function loadBackupStatus(){try{return await api('/backup/status')}catch(e){return {lastBackup:null,lastStatus:'نامشخص',dirConfigured:false,encryptionEnabled:false,error:e.message}}}
@@ -961,6 +962,8 @@ export async function handleWebAdminRequest(
           "ویرایش و اصلاح",
           "غلط‌های نگارشی و دستوری را اصلاح کن، متن را منسجم کن و لحن اصلی نویسنده را حفظ کن.",
         ],
+        refine_formal: ["رسمی‌تر", "متن فارسی زیر را رسمی‌تر و دیپلماتیک‌تر کن؛ معنا و اطلاعات اصلی را تغییر نده. فقط متن نهایی را بده."],
+        refine_short: ["کوتاه‌تر", "متن فارسی زیر را کوتاه‌تر و موجزتر کن؛ معنا و اطلاعات اصلی را تغییر نده. فقط متن نهایی را بده."],
       };
       if (!modes[mode] || !draft || draft.length > 2500) {
         json(res, 400, { error: "نوع نگارش یا متن معتبر نیست؛ متن باید حداکثر ۲۵۰۰ نویسه باشد." });
