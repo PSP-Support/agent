@@ -2360,6 +2360,10 @@ bot.callbackQuery(/^approve_country:(\d+)$/, async (ctx) => {
         "UPDATE game_country_requests SET status='rejected',processed_at=NOW() WHERE id=$1",
         [id],
       );
+      await client.query(
+        "INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,target_country_id,success,details) VALUES($1,'country_request_auto_rejected',$2,$3,TRUE,$4::jsonb)",
+        [ctx.from.id, req.telegram_id, req.country_id, JSON.stringify({ reason: "country_already_assigned" })],
+      );
       await client.query("COMMIT");
       try {
         await bot.api.sendMessage(
@@ -2391,6 +2395,10 @@ bot.callbackQuery(/^approve_country:(\d+)$/, async (ctx) => {
     await client.query(
       "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,'خزانه‌ی آغاز حکومت',$2,$2)",
       [req.telegram_id, Number(c[5])],
+    );
+    await client.query(
+      "INSERT INTO game_admin_audit(actor_telegram_id,action,target_telegram_id,target_country_id,success,details) VALUES($1,'country_request_approved',$2,$3,TRUE,$4::jsonb)",
+      [ctx.from.id, req.telegram_id, req.country_id, JSON.stringify({ countryName: c[1] })],
     );
     await client.query("COMMIT");
     try {
