@@ -6238,6 +6238,13 @@ bot.callbackQuery(
         "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,0,$3)",
         [ctx.from.id, "اجرای مانور رزمی (هزینه منابع)", Number(me.treasury)],
       );
+      await publishNewsEvent(bot, pool, {
+        heading: "🎖️ آغاز عملیات و مانور رزمی",
+        body:
+          "<b>کشور برگزارکننده:</b> " + escapeNewsHtml(country(p.country_id)?.[1] || p.display_name) +
+          "\n<b>نوع رویداد:</b> مانور و تمرین رزمی" +
+          "\n<b>وضعیت:</b> ✅ مانور با موفقیت ثبت و اجرا شد",
+      });
       return say(
         ctx,
         "✅ مانور رزمی با موفقیت برگزار شد.\nآمادگی رزمی +5٪، روحیه +4، ثبات +2، مشروعیت +1.\nمصرف منابع: " +
@@ -6470,6 +6477,14 @@ bot.callbackQuery(
         "INSERT INTO game_ledger(telegram_id,description,amount,balance) VALUES($1,$2,0,$3)",
         [ctx.from.id, "گشت ناوگان در " + zone + " (هزینه منابع)", Number(me.treasury)],
       );
+      await publishNewsEvent(bot, pool, {
+        heading: "⚓ آغاز عملیات گشت دریایی",
+        body:
+          "<b>کشور:</b> " + escapeNewsHtml(country(p.country_id)?.[1] || p.display_name) +
+          "\n<b>منطقه عملیاتی:</b> " + escapeNewsHtml(zone) +
+          "\n<b>واحدهای مستقر:</b> " + escapeNewsHtml(active + 1) +
+          "\n<b>وضعیت:</b> ✅ استقرار ناوگان ثبت شد",
+      });
       return say(
         ctx,
         "⚓ گشت دریایی در " + zone + " ثبت شد. واحدهای مستقر: " + (active + 1),
