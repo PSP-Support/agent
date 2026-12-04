@@ -44,10 +44,17 @@ def register(bot, owner_id):
                     return
             main(m.chat.id,m.from_user.id)
         except Exception:
-            import logging
+            import logging, traceback
+            error_text=traceback.format_exc()
             logging.exception("Telegram /start handler failed for user_id=%s",m.from_user.id)
+            # Send diagnostic details only to the configured owner, never to ordinary players.
             try:
-                bot.send_message(m.chat.id,"⚠️ هنگام باز کردن بازی مشکلی پیش آمد. لطفاً چند لحظه بعد دوباره /start را بفرستید.")
+                if owner_id:
+                    bot.send_message(owner_id,"🛠 خطای اجرای /start\\nکاربر: "+str(m.from_user.id)+"\\n\\n"+error_text[-3000:])
+            except Exception:
+                logging.exception("Could not deliver /start diagnostic to owner")
+            try:
+                bot.send_message(m.chat.id,"⚠️ هنگام باز کردن بازی مشکلی پیش آمد. گزارش خطا برای مالک بازی ارسال شد.")
             except Exception:
                 logging.exception("Could not send /start error message")
 
