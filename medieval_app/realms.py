@@ -4,7 +4,6 @@ This is a curated initial catalogue, not a claim that every polity or border is
 known with equal certainty. Vassalage is descriptive metadata only: it never
 blocks independent player selection.
 """
-from collections import defaultdict
 
 CONTINENTS = [
     ("africa", "آفریقا"),
@@ -15,7 +14,7 @@ CONTINENTS = [
 
 # id, continent, region, Persian name, polity type, capital, historical overlord/status
 _ROWS = [
-("abyssinia","africa","east","امپراتوری حبشه","امپراتوری","گُندر / دربار سیار","مستقل"),
+("abyssinia","africa","east","امپراتوری حبشه","امپراتوری","دربار سیار (ناحیه شیوا)","مستقل"),
 ("ad al","africa","west","امپراتوری مالی","امپراتوری","نیانی","مستقل"),
 ("kanem","africa","central","امپراتوری کانم","امپراتوری","نجیمی","مستقل"),
 ("bornu","africa","central","پادشاهی بورنو","پادشاهی","نگازارگامو","مستقل"),
@@ -80,7 +79,7 @@ _ROWS = [
 ("timurid","asia","central","امپراتوری تیموری","امپراتوری","سمرقند","مستقل"),
 ("chagatai","asia","central","خانات جغتای","خانات","کاشغر","مستقل"),
 ("moghulistan","asia","central","مغولستان","خانات","آلمالیق","مستقل"),
-("northern_yuan","asia","east","یوآن شمالی","خانات","قراقروم","مستقل"),
+("northern_yuan","asia","east","یوآن شمالی","خانات","اردوی خان (مغولستان)","مستقل"),
 ("ming","asia","east","سلسله مینگ","امپراتوری","نانجینگ","مستقل"),
 ("joseon","asia","east","پادشاهی چوسان","پادشاهی","هان‌یانگ","مستقل"),
 ("japan","asia","east","ژاپن دوره موروماچی","شوگون‌سالاری","کیوتو","امپراتوری تشریفاتی و شوگون‌سالاری"),
@@ -101,10 +100,10 @@ _ROWS = [
 ("malacca","asia","southeast","سلطنت مالاکا","سلطنت","مالاکا","مستقل"),
 ("champa","asia","southeast","پادشاهی چامپا","پادشاهی","ویجایا","مستقل"),
 ("mali_sindh","asia","south","سلطنت سند","سلطنت","تهته","مستقل"),
-("aztec","americas","north","اتحاد سه‌گانه آزتک","اتحاد شهری","تنشتیتلان","مستقل"),
+("tenochtitlan","americas","north","شهر-دولت تنوشتیتلان","دولت‌شهر","تنوشتیتلان","مستقل"),
 ("tarascan","americas","north","دولت تاراسکی","پادشاهی","تسینتسونتسان","مستقل"),
 ("maya","americas","north","دولت‌شهرهای مایا","مجموعه دولت‌شهرها","مایاپان / دولت‌شهرهای مستقل","مستقل"),
-("inca","americas","south","پادشاهی کوسکو (آغاز گسترش اینکا)","پادشاهی","کوسکو","مستقل"),
+("cusco","americas","south","پادشاهی کوسکو","پادشاهی","کوسکو","مستقل"),
 ("chimu","americas","south","پادشاهی چیمو","پادشاهی","چان‌چان","مستقل"),
 ("muisca","americas","south","کنفدراسیون موئیسکا","کنفدراسیون","هونزا و باکاتا","مستقل"),
 ]
