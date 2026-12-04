@@ -126,7 +126,6 @@ bot.use(async (ctx, next) => {
         await ctx.answerCallbackQuery({ text: "هنوز عضویت شما در همه مقصدهای اجباری تأیید نشده است.", show_alert: true });
         return;
       }
-      await ctx.answerCallbackQuery({ text: "✅ عضویت شما تأیید شد." });
       return next();
     }
     const requiredChats = (await pool.query("SELECT chat_id,title,username,invite_link FROM game_managed_chats WHERE enabled=TRUE AND mandatory=TRUE ORDER BY title")).rows;
