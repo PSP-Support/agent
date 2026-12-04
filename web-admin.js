@@ -1782,7 +1782,8 @@ export async function handleWebAdminRequest(
               " · " +
               (x.chat_type || "") +
               " · " +
-              (x.mandatory ? "عضویت اجباری" : "اختیاری") + (x.is_news_channel ? " · 📰 کانال خبری رویدادها" : ""),
+              (x.mandatory ? "عضویت اجباری" : "اختیاری") +
+              (x.is_news_channel ? " · 📰 کانال خبری رویدادها" : ""),
             when: "—",
           })),
           {
