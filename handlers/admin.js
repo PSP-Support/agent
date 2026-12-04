@@ -1,4 +1,69 @@
 export const pendingLoanInputs = new Map();
+export const pendingChannelActions = new Map();
+
+export async function handleChannelAdminText(ctx, { ownerTelegramId, pool, bot }) {
+  if (String(ctx.from?.id) !== String(ownerTelegramId)) return false;
+  const state = pendingChannelActions.get(ctx.from.id);
+  if (!state || !["add_chat", "news"].includes(state.step)) return false;
+  const value = String(ctx.message?.text || "").trim();
+  if (!value) {
+    await ctx.reply("متن خالی است؛ دوباره ارسال کنید.");
+    return true;
+  }
+  if (state.step === "add_chat") {
+    if (!/^(?:@[A-Za-z0-9_]{5,}|-?\\d{5,20})$/.test(value)) {
+      await ctx.reply("شناسه معتبر بفرستید؛ مانند @MyGameChannel یا -1001234567890.");
+      return true;
+    }
+    try {
+      const chat = await bot.api.getChat(value);
+      if (!["channel", "group", "supergroup"].includes(chat.type)) {
+        await ctx.reply("فقط کانال یا گروه تلگرام قابل ثبت است.");
+        return true;
+      }
+      const me = await bot.api.getMe();
+      const botMember = await bot.api.getChatMember(chat.id, me.id);
+      if (!["administrator", "creator"].includes(botMember.status)) {
+        await ctx.reply("ابتدا ربات را در آن کانال/گروه ادمین کنید و دوباره شناسه را بفرستید.");
+        return true;
+      }
+      let inviteLink = chat.username ? "https://t.me/" + chat.username : chat.invite_link || null;
+      if (!inviteLink) {
+        try {
+          const invite = await bot.api.createChatInviteLink(chat.id, { name: "شاه شاهان - عضویت اجباری" });
+          inviteLink = invite.invite_link;
+        } catch {}
+      }
+      await pool.query(
+        "INSERT INTO game_managed_chats(chat_id,title,username,chat_type,invite_link,added_by) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(chat_id) DO UPDATE SET title=EXCLUDED.title,username=EXCLUDED.username,chat_type=EXCLUDED.chat_type,invite_link=COALESCE(EXCLUDED.invite_link,game_managed_chats.invite_link),enabled=TRUE,updated_at=NOW()",
+        [chat.id, chat.title || chat.username || String(chat.id), chat.username || null, chat.type, inviteLink, ctx.from.id],
+      );
+      pendingChannelActions.delete(ctx.from.id);
+      await ctx.reply("✅ " + (chat.title || "کانال/گروه") + " به فهرست مدیریت اضافه شد.");
+    } catch (error) {
+      await ctx.reply("❌ دریافت اطلاعات یا ثبت کانال/گروه ناموفق بود. مطمئن شوید ربات عضو آن است و شناسه درست است.\n" + String(error.message || "").slice(0, 250));
+    }
+    return true;
+  }
+  if (state.step === "news") {
+    if (value.length > 4000) {
+      await ctx.reply("متن خبر بیش از حد طولانی است؛ حداکثر ۴۰۰۰ نویسه ارسال کنید.");
+      return true;
+    }
+    state.text = value;
+    state.step = "confirm_news";
+    pendingChannelActions.set(ctx.from.id, state);
+    await ctx.reply("📰 پیش‌نمایش خبر\n\n" + value + "\n\nارسال به تمام کانال‌ها و گروه‌های فعال؟", {
+      reply_markup: { inline_keyboard: [
+        [{ text: "📣 انتشار خبر", callback_data: "intlnews:publish" }],
+        [{ text: "❌ لغو", callback_data: "intlnews:cancel" }],
+      ] },
+    });
+    return true;
+  }
+  return false;
+}
+
 export async function handleLoanAdminText(ctx, { ownerTelegramId, money, getEconomyScale = () => 1 }) {
  if (String(ctx.from?.id)!==String(ownerTelegramId)) return false;
  const d=pendingLoanInputs.get(ctx.from.id); if(!d) return false;
@@ -117,10 +182,103 @@ bot.callbackQuery(/^intlhome$/, async (ctx) => {
       [{ text: "📦 منابع", callback_data: "intlresources" }],
       [{ text: "🚫 سلب کشور", callback_data: "intlrevoke:list" }],
       [{ text: "⛔ مسدودسازی ربات", callback_data: "intlblock" }],
+      [{ text: "📢 مدیریت کانال‌ها و گروه‌ها", callback_data: "intlchats" }],
+      [{ text: "📰 ایجاد خبر در کانال", callback_data: "intlnews:new" }],
       [{ text: "💾 پشتیبان‌گیری و خروجی‌ها", callback_data: "backup:menu" }],
     ]),
   );
 });
+bot.callbackQuery(/^intlchats$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  if (!(await internationalAllowed(ctx))) return;
+  const r = await pool.query("SELECT * FROM game_managed_chats ORDER BY enabled DESC,chat_type,title");
+  const rows = r.rows.map((x) => [{
+    text: (x.enabled ? "🟢 " : "⚪ ") + (x.chat_type === "channel" ? "📢 " : "👥 ") + x.title + (x.mandatory ? " · ⭐ اجباری" : ""),
+    callback_data: "intlchat:open:" + x.chat_id,
+  }]);
+  if (!rows.length) rows.push([{ text: "هنوز کانال یا گروهی ثبت نشده", callback_data: "noop" }]);
+  rows.push([{ text: "➕ افزودن کانال یا گروه", callback_data: "intlchat:add" }]);
+  rows.push([{ text: "↩️ سازمان بین‌الملل", callback_data: "intlhome" }]);
+  await edit(ctx, "<b>📢 مدیریت کانال‌ها و گروه‌ها</b>\nربات باید در مقصد ادمین باشد. کانال/گروه اجباری برای ورود بازیکنان بررسی می‌شود.", K(rows));
+});
+bot.callbackQuery(/^intlchat:add$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  if (!(await internationalAllowed(ctx))) return;
+  pendingChannelActions.set(ctx.from.id, { step: "add_chat" });
+  await say(ctx, "➕ شناسه کانال یا گروه را بفرستید؛ مثلاً @MyGameChannel یا -1001234567890. ربات باید در آن ادمین باشد.");
+});
+bot.callbackQuery(/^intlchat:open:(-?\\d+)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  if (!(await internationalAllowed(ctx))) return;
+  const chatId = ctx.match[1];
+  const x = (await pool.query("SELECT * FROM game_managed_chats WHERE chat_id=$1", [chatId])).rows[0];
+  if (!x) return say(ctx, "این مقصد در فهرست وجود ندارد.");
+  await edit(ctx, "<b>⚙️ تنظیمات مقصد</b>\n" + x.title + "\nشناسه: <code>" + x.chat_id + "</code>\nنوع: " + x.chat_type + "\nعضویت اجباری: " + (x.mandatory ? "فعال" : "غیرفعال") + "\nوضعیت: " + (x.enabled ? "فعال" : "غیرفعال"), K([
+    [{ text: x.mandatory ? "🔕 غیرفعال‌کردن عضویت اجباری" : "⭐ اجباری‌کردن عضویت", callback_data: "intlchat:mandatory:" + x.chat_id }],
+    [{ text: x.enabled ? "⏸ غیرفعال‌کردن مقصد" : "▶️ فعال‌کردن مقصد", callback_data: "intlchat:enable:" + x.chat_id }],
+    [{ text: "🗑 حذف از فهرست", callback_data: "intlchat:delete:" + x.chat_id }],
+    [{ text: "↩️ بازگشت به فهرست", callback_data: "intlchats" }],
+  ]));
+});
+bot.callbackQuery(/^intlchat:mandatory:(-?\\d+)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  if (!(await internationalAllowed(ctx))) return;
+  await pool.query("UPDATE game_managed_chats SET mandatory=NOT mandatory,updated_at=NOW() WHERE chat_id=$1", [ctx.match[1]]);
+  const x = (await pool.query("SELECT chat_id FROM game_managed_chats WHERE chat_id=$1", [ctx.match[1]])).rows[0];
+  if (!x) return say(ctx, "مقصد یافت نشد.");
+  await ctx.api.answerCallbackQuery(ctx.callbackQuery.id, { text: "تنظیم عضویت اجباری تغییر کرد." }).catch(()=>{});
+  const q = (await pool.query("SELECT * FROM game_managed_chats WHERE chat_id=$1", [ctx.match[1]])).rows[0];
+  await edit(ctx, "<b>⚙️ تنظیمات مقصد</b>\n" + q.title + "\nعضویت اجباری: " + (q.mandatory ? "فعال" : "غیرفعال"), K([
+    [{ text: q.mandatory ? "🔕 غیرفعال‌کردن عضویت اجباری" : "⭐ اجباری‌کردن عضویت", callback_data: "intlchat:mandatory:" + q.chat_id }],
+    [{ text: q.enabled ? "⏸ غیرفعال‌کردن مقصد" : "▶️ فعال‌کردن مقصد", callback_data: "intlchat:enable:" + q.chat_id }],
+    [{ text: "🗑 حذف از فهرست", callback_data: "intlchat:delete:" + q.chat_id }],
+    [{ text: "↩️ بازگشت به فهرست", callback_data: "intlchats" }],
+  ]));
+});
+bot.callbackQuery(/^intlchat:enable:(-?\\d+)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  if (!(await internationalAllowed(ctx))) return;
+  await pool.query("UPDATE game_managed_chats SET enabled=NOT enabled,updated_at=NOW() WHERE chat_id=$1", [ctx.match[1]]);
+  await edit(ctx, "✅ وضعیت مقصد تغییر کرد.", K([[{ text: "↩️ بازگشت به فهرست", callback_data: "intlchats" }]]));
+});
+bot.callbackQuery(/^intlchat:delete:(-?\\d+)$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  if (!(await internationalAllowed(ctx))) return;
+  await pool.query("DELETE FROM game_managed_chats WHERE chat_id=$1", [ctx.match[1]]);
+  await edit(ctx, "🗑 مقصد از فهرست مدیریت حذف شد.", K([[{ text: "↩️ بازگشت به فهرست", callback_data: "intlchats" }]]));
+});
+bot.callbackQuery(/^intlnews:new$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  if (!(await internationalAllowed(ctx))) return;
+  const count = (await pool.query("SELECT COUNT(*)::int AS n FROM game_managed_chats WHERE enabled=TRUE")).rows[0].n;
+  if (!count) return say(ctx, "ابتدا حداقل یک کانال یا گروه را از بخش مدیریت مقصدها اضافه کنید.");
+  pendingChannelActions.set(ctx.from.id, { step: "news" });
+  await say(ctx, "📰 متن خبر را ارسال کنید. این خبر پس از تأیید شما به تمام کانال‌ها و گروه‌های فعال ارسال می‌شود.");
+});
+bot.callbackQuery(/^intlnews:publish$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  if (!(await internationalAllowed(ctx))) return;
+  const state = pendingChannelActions.get(ctx.from.id);
+  if (!state || state.step !== "confirm_news" || !state.text) return say(ctx, "پیش‌نویس خبر پیدا نشد؛ دوباره خبر را ایجاد کنید.");
+  const targets = (await pool.query("SELECT chat_id,title FROM game_managed_chats WHERE enabled=TRUE ORDER BY title")).rows;
+  let sent = 0, failed = 0;
+  for (const target of targets) {
+    try { await bot.api.sendMessage(target.chat_id, state.text, { link_preview_options: { is_disabled: false } }); sent++; }
+    catch (error) { failed++; console.warn("News publish failed:", target.chat_id, error.message); }
+  }
+  pendingChannelActions.delete(ctx.from.id);
+  await edit(ctx, "📣 نتیجه انتشار خبر\n✅ موفق: " + sent + "\n❌ ناموفق: " + failed, K([
+    [{ text: "📢 مدیریت کانال‌ها و گروه‌ها", callback_data: "intlchats" }],
+    [{ text: "↩️ سازمان بین‌الملل", callback_data: "intlhome" }],
+  ]));
+});
+bot.callbackQuery(/^intlnews:cancel$/, async (ctx) => {
+  await ctx.answerCallbackQuery();
+  if (!(await internationalAllowed(ctx))) return;
+  pendingChannelActions.delete(ctx.from.id);
+  await say(ctx, "❌ انتشار خبر لغو شد.");
+});
+
 bot.callbackQuery(/^intlplayers$/, async (ctx) => {
   await ctx.answerCallbackQuery();
   if (!(await internationalAllowed(ctx))) return;
