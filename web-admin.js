@@ -452,7 +452,11 @@ $('playersRows').addEventListener('click',e=>{const row=e.target.closest('tr[dat
 let previousPending=null;function toast(message){$('toast').textContent=message;$('toast').classList.remove('hidden');setTimeout(()=>$('toast').classList.add('hidden'),4200)}async function syncLive(){try{const d=await api('/summary');$('playersCount').textContent=fmt(d.players);$('countriesCount').textContent=fmt(d.countries);$('requestsCount').textContent=fmt(d.requests);$('seasonsCount').textContent=fmt(d.seasons);const badge=$('requestsBadge');badge.textContent=fmt(d.requests);badge.classList.toggle('hidden',!d.requests);if(previousPending!==null&&d.requests>previousPending)toast('درخواست جدید کشور ثبت شد.');previousPending=d.requests;if(!$('players').classList.contains('hidden')&&$('dossier').classList.contains('hidden'))await loadPlayers();if(!$('requests').classList.contains('hidden'))await loadRequests();$('liveStatus').textContent='● آخرین همگام‌سازی: '+new Date().toLocaleTimeString('fa-IR')}catch(e){$('liveStatus').textContent='● اختلال در همگام‌سازی'}}$('logout').addEventListener('click',async()=>{await api('/logout',{method:'POST',body:'{}'});location.reload()});boot().then(authenticated=>{if(authenticated){syncLive();setInterval(syncLive,15000)}});
 </script></body></html>`;
 
-export async function handleWebAdminRequest(req, res, { pool, ownerTelegramId, bot, botToken, oilField, oilStartingStock }) {
+export async function handleWebAdminRequest(
+  req,
+  res,
+  { pool, ownerTelegramId, bot, botToken, oilField, oilStartingStock },
+) {
   const pathname = new URL(req.url, "http://localhost").pathname;
   if (pathname !== "/admin" && !pathname.startsWith("/api/admin")) return false;
   const secret = process.env.WEB_ADMIN_SESSION_SECRET || botToken;
