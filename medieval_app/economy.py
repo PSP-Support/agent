@@ -5,7 +5,7 @@ import json
 import logging
 
 from psycopg.types.json import Jsonb
-from .db import BUILDINGS, connect, resource_label, unit_label, building_label
+from .db import BUILDINGS, BUILDING_DAILY_INCOME, connect, resource_label, unit_label, building_label
 
 UNIT_KEYS = {
     "swordsmen", "gunmen", "cavalry_swordsmen", "cavalry_gunmen",
@@ -58,6 +58,7 @@ def settle_cycle(conn, cycle_start):
             (player["id"],),
         ).fetchall()
         resources_added, units_added, building_rows = {}, {}, []
+        cash_income = 0
         for building in buildings:
             name = building["key"]
             level = int(building["level"])
@@ -66,10 +67,16 @@ def settle_cycle(conn, cycle_start):
                 continue
             _costs, product, output_per_level = definition
             amount = int(output_per_level) * level
-            target = units_added if product in UNIT_KEYS else resources_added
-            target[product] = target.get(product, 0) + amount
+            building_cash = (int(BUILDING_DAILY_INCOME.get(name, 0)) * level) // 4
+            cash_income += building_cash
+            if product != "money":
+                target = units_added if product in UNIT_KEYS else resources_added
+                target[product] = target.get(product, 0) + amount
+            else:
+                amount = 0
             building_rows.append({
-                "key": name, "level": level, "product": product, "amount": amount,
+                "key": name, "level": level, "product": product,
+                "amount": amount, "cash_income": building_cash,
             })
 
         for key, amount in resources_added.items():
@@ -92,8 +99,8 @@ def settle_cycle(conn, cycle_start):
             "realm": player["realm"],
             "cycle_start": cycle_start.isoformat(),
             "money_before": money_before,
-            "money_added": resources_added.get("money", 0),
-            "money_after": money_before + resources_added.get("money", 0),
+            "money_added": cash_income,
+            "money_after": money_before + cash_income,
             "resources_added": resources_added,
             "units_added": units_added,
             "buildings": building_rows,
@@ -140,9 +147,12 @@ def _render_report(report):
     if buildings:
         for item in buildings:
             product_label = unit_label(item["product"]) if item["product"] in UNIT_KEYS else resource_label(item["product"])
+            details = [f"خزانه: <b>+{item.get('cash_income', 0):,}</b>"]
+            if item["amount"]:
+                details.append(f"{html.escape(product_label)}: <b>+{item['amount']:,}</b>")
             lines.append(
                 f"• {html.escape(building_label(item['key']))} — سطح {item['level']} "
-                f"→ {html.escape(product_label)}: <b>+{item['amount']:,}</b>"
+                f"→ " + " | ".join(details)
             )
     else:
         lines.append("• هنوز ساختمان فعالی برای تولید ثبت نشده است.")
