@@ -198,4 +198,12 @@ BUILDING_DAILY_INCOME = {
 }
 
 
-# One gold coin is worth ten silver coins in the game economy.\nCURRENCY_RATES = {"money": 1, "gold_coin": 10}\nRESOURCE_PRIORITY = ("money", "gold_coin", "food", "wood", "meat", "iron", "gold", "silver", "stones", "coal", "copper", "salt", "lead", "marble", "gems", "clothes", "jewelry", "tools")\n\ndef resource_sort_key(key):\n    try:\n        return RESOURCE_PRIORITY.index(key)\n    except ValueError:\n        return len(RESOURCE_PRIORITY)\n
+# One gold coin is worth ten silver coins in the game economy.
+CURRENCY_RATES = {"money": 1, "gold_coin": 10}
+RESOURCE_PRIORITY = ("money", "gold_coin", "food", "wood", "meat", "iron", "gold", "silver", "stones", "coal", "copper", "salt", "lead", "marble", "gems", "clothes", "jewelry", "tools")
+
+def resource_sort_key(key):
+    try:
+        return RESOURCE_PRIORITY.index(key)
+    except ValueError:
+        return len(RESOURCE_PRIORITY)
