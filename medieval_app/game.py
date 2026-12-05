@@ -63,24 +63,38 @@ def register(bot, owner_id):
         with connect() as c:
             required = c.execute("SELECT channel_id,title,invite_url FROM kok_channels WHERE enabled=TRUE AND force_join=TRUE ORDER BY id").fetchall()
         missing = []
+        unverifiable = []
         for channel in required:
+            channel_id = channel["channel_id"]
             try:
-                member = bot.get_chat_member(channel["channel_id"], user_id)
-                status = getattr(member, "status", "")
-                is_member = status in {"member", "administrator", "creator"} or (status == "restricted" and bool(getattr(member, "is_member", False)))
+                # Telegram accepts either a numeric chat ID or a public @username.
+                if isinstance(channel_id, str) and channel_id.strip().lstrip("-").isdigit():
+                    channel_id = int(channel_id.strip())
+                member = bot.get_chat_member(channel_id, user_id)
+                status = str(getattr(member, "status", "")).lower()
+                is_member = status in {"member", "administrator", "creator"} or (
+                    status == "restricted" and bool(getattr(member, "is_member", False))
+                )
                 if not is_member:
                     missing.append(channel)
             except Exception:
-                missing.append(channel)
-        if not missing:
+                # Do not silently mislabel an API/permission failure as a membership failure.
+                logging.exception("Membership check failed for channel %r and user %s",
+                                  channel["channel_id"], user_id)
+                unverifiable.append(channel)
+        if not missing and not unverifiable:
             return False
         kb = types.InlineKeyboardMarkup(row_width=1)
-        for channel in missing:
-            url = channel["invite_url"] or ("https://t.me/" + channel["channel_id"].lstrip("@") if str(channel["channel_id"]).startswith("@") else "")
+        for channel in missing + unverifiable:
+            raw_id = str(channel["channel_id"]).strip()
+            url = channel["invite_url"] or ("https://t.me/" + raw_id.lstrip("@") if raw_id.startswith("@") else "")
             if url:
-                kb.add(types.InlineKeyboardButton("📢 عضویت در " + channel["title"], url=url))
+                kb.add(types.InlineKeyboardButton("📢 عضویت در " + (channel["title"] or "کانال"), url=url))
         kb.add(styled_button("🔄 بررسی عضویت", callback_data="membership:check"))
-        bot.send_message(chat_id, "🔒 <b>برای ورود به بازی، ابتدا در کانال‌های زیر عضو شوید.</b>\nپس از عضویت، دکمه بررسی عضویت را بزنید.", reply_markup=kb, parse_mode="HTML")
+        message = "🔒 <b>برای ورود به بازی، ابتدا در کانال‌های زیر عضو شوید.</b>\nپس از عضویت، دکمه بررسی عضویت را بزنید."
+        if unverifiable:
+            message += "\n\n⚠️ <b>بررسی عضویت در یکی از کانال‌ها ممکن نیست.</b> مدیر بودن ربات در کانال و درست بودن شناسه کانال را بررسی کنید؛ سپس دوباره تلاش کنید."
+        bot.send_message(chat_id, message, reply_markup=kb, parse_mode="HTML")
         return True
 
     def main(chat_id, user_id, message_id=None):
