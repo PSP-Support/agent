@@ -1020,7 +1020,9 @@ def register(bot, owner_id):
                 logging.exception("Could not notify trade offer recipient")
                 bot.send_message(q.message.chat.id,"✅ پیشنهاد ثبت شد؛ اما اطلاع‌رسانی خصوصی به مقصد ناموفق بود. پیشنهاد در بخش بازار او نیز نمایش داده می‌شود.")
             bot.answer_callback_query(q.id,"پیشنهاد ثبت شد.")
-            bot.edit_message_text("✅ <b>پیشنهاد مبادله ثبت شد</b>\nپس از پذیرش طرف مقابل، انتقال هر دو کالا انجام می‌شود.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+            sender_kb=types.InlineKeyboardMarkup()
+            sender_kb.add(styled_button("🔙 بازگشت به بازار",callback_data="g:market"))
+            bot.edit_message_text("✅ <b>پیشنهاد مبادله ثبت شد</b>\nپس از پذیرش طرف مقابل، انتقال هر دو کالا انجام می‌شود.",q.message.chat.id,q.message.message_id,reply_markup=sender_kb,parse_mode="HTML")
         except Exception as exc:
             bot.answer_callback_query(q.id,str(exc)[:180],show_alert=True)
 
@@ -1043,16 +1045,19 @@ def register(bot, owner_id):
                 stock_map={(int(x["player_id"]),x["key"]):int(x["amount"]) for x in stocks}
                 give_have=stock_map.get((int(offer["proposer_id"]),offer["give_resource"]),0)
                 want_have=stock_map.get((int(offer["target_id"]),offer["want_resource"]),0)
-                if give_have<int(offer["give_quantity"]) or want_have<int(offer["want_quantity"]):
+                insufficient = give_have<int(offer["give_quantity"]) or want_have<int(offer["want_quantity"])
+                if insufficient:
                     conn.execute("UPDATE kok_trade_offers SET status='expired',decided_at=now() WHERE id=%s",(offer_id,))
-                    raise ValueError("موجودی یکی از دو قلمرو برای انجام مبادله کافی نیست؛ پیشنهاد منقضی شد.")
-                conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key=%s",(offer["give_quantity"],offer["proposer_id"],offer["give_resource"]))
-                conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key=%s",(offer["want_quantity"],offer["target_id"],offer["want_resource"]))
-                conn.execute("UPDATE kok_resources SET amount=amount+%s WHERE player_id=%s AND key=%s",(offer["want_quantity"],offer["proposer_id"],offer["want_resource"]))
-                conn.execute("UPDATE kok_resources SET amount=amount+%s WHERE player_id=%s AND key=%s",(offer["give_quantity"],offer["target_id"],offer["give_resource"]))
-                conn.execute("UPDATE kok_trade_offers SET status='accepted',decided_at=now() WHERE id=%s",(offer_id,))
+                else:
+                    conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key=%s",(offer["give_quantity"],offer["proposer_id"],offer["give_resource"]))
+                    conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key=%s",(offer["want_quantity"],offer["target_id"],offer["want_resource"]))
+                    conn.execute("INSERT INTO kok_resources(player_id,key,amount) VALUES(%s,%s,%s) ON CONFLICT(player_id,key) DO UPDATE SET amount=kok_resources.amount+EXCLUDED.amount",(offer["proposer_id"],offer["want_resource"],offer["want_quantity"]))
+                    conn.execute("INSERT INTO kok_resources(player_id,key,amount) VALUES(%s,%s,%s) ON CONFLICT(player_id,key) DO UPDATE SET amount=kok_resources.amount+EXCLUDED.amount",(offer["target_id"],offer["give_resource"],offer["give_quantity"]))
+                    conn.execute("UPDATE kok_trade_offers SET status='accepted',decided_at=now() WHERE id=%s",(offer_id,))
                 sender=by_id[int(offer["proposer_id"])]
                 target=by_id[int(offer["target_id"])]
+            if insufficient:
+                raise ValueError("موجودی یکی از دو قلمرو برای انجام مبادله کافی نیست؛ پیشنهاد منقضی شد.")
             publish_international(bot,f"💱 <b>مبادله اقتصادی انجام شد</b>\n🏰 {html.escape(sender['realm'])} و {html.escape(target['realm'])}\n📦 {offer['give_quantity']:,} {html.escape(resource_label(offer['give_resource']))} در برابر {offer['want_quantity']:,} {html.escape(resource_label(offer['want_resource']))} مبادله شد.")
             bot.send_message(int(sender["telegram_id"]),f"✅ پیشنهاد مبادله شما با قلمرو <b>{html.escape(target['realm'])}</b> پذیرفته شد و کالاها منتقل شدند.",parse_mode="HTML")
             bot.send_message(int(target["telegram_id"]),f"✅ مبادله با قلمرو <b>{html.escape(sender['realm'])}</b> انجام شد و کالاها به انبار شما افزوده شدند.",parse_mode="HTML")
