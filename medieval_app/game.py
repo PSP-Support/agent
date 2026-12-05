@@ -430,12 +430,12 @@ def register(bot, owner_id):
         is_unit=product in UNIT_EMOJIS
         product_name=unit_label(product) if is_unit else resource_label(product)
         product_emoji=UNIT_EMOJIS.get(product,"⚔️") if is_unit else RESOURCE_EMOJIS.get(product,"📦")
-        cost_lines="\\n".join(f"• {RESOURCE_EMOJIS.get(key,'📦')} {html.escape(resource_label(key))}: <b>{amount:,}</b>" for key,amount in costs.items())
-        text=(f"🏗 <b>{html.escape(building_label(name))}</b>\\n"
-              f"📶 سطح فعلی: <b>{level}</b>\\n"
-              f"⚙️ تولید در هر ۶ ساعت برای هر سطح: {product_emoji} <b>{html.escape(product_name)} +{output:,}</b>\\n"
-              f"📈 تولید این ساختمان در سطح فعلی: <b>+{output*level:,}</b>\\n\\n"
-              f"🧾 <b>هزینه ارتقای بعدی</b>\\n{cost_lines}")
+        cost_lines="\n".join(f"• {RESOURCE_EMOJIS.get(key,'📦')} {html.escape(resource_label(key))}: <b>{amount:,}</b>" for key,amount in costs.items())
+        text=(f"🏗 <b>{html.escape(building_label(name))}</b>\n"
+              f"📶 سطح فعلی: <b>{level}</b>\n"
+              f"⚙️ تولید در هر ۶ ساعت برای هر سطح: {product_emoji} <b>{html.escape(product_name)} +{output:,}</b>\n"
+              f"📈 تولید این ساختمان در سطح فعلی: <b>+{output*level:,}</b>\n\n"
+              f"🧾 <b>هزینه ارتقای بعدی</b>\n{cost_lines}")
         kb=types.InlineKeyboardMarkup(row_width=1)
         kb.add(types.InlineKeyboardButton("⬆️ ارتقا / ساخت این ساختمان",callback_data="up:"+name))
         kb.add(types.InlineKeyboardButton("🔙 بازگشت به فهرست ساخت‌وساز",callback_data="g:build"))
@@ -455,7 +455,13 @@ def register(bot, owner_id):
                     if not row: raise ValueError("منابع کافی نیست؛ عملیات انجام نشد.")
                 lvl=c.execute("INSERT INTO kok_buildings(player_id,key,level) VALUES(%s,%s,1) ON CONFLICT(player_id,key) DO UPDATE SET level=kok_buildings.level+1 RETURNING level",(p["id"],name)).fetchone()["level"]
             bot.answer_callback_query(q.id,f"ارتقا به سطح {lvl} انجام شد.")
-            game(q)
+            kb=types.InlineKeyboardMarkup()
+            kb.add(types.InlineKeyboardButton("🔙 بازگشت به فهرست ساخت‌وساز",callback_data="g:build"))
+            bot.edit_message_text(
+                f"✅ <b>{html.escape(building_label(name))}</b> با موفقیت به سطح <b>{lvl}</b> رسید.\n"
+                f"⚙️ تولید این ساختمان در هر ۶ ساعت: <b>+{output*lvl:,}</b>",
+                q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"
+            )
         except Exception as e: bot.answer_callback_query(q.id,str(e)[:180],show_alert=True)
     @bot.callback_query_handler(func=lambda q: q.data.startswith("ally:"))
     def ally(q):
