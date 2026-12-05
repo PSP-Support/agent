@@ -68,7 +68,7 @@ def building_label(key):
 
 RESOURCE_UNITS = {
     "money": "سکه", "gold": "گرم", "iron": "تن", "stones": "تن",
-    "wood": "تن", "food": "تن", "meat": "تن", "clothes": "دست",
+    "wood": "متر مکعب", "food": "تن", "meat": "تن", "clothes": "دست",
     "coal": "تن", "silver": "گرم", "jewelry": "قطعه", "tools": "قطعه",
 }
 UNIT_COUNT_UNITS = {
