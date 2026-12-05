@@ -29,18 +29,22 @@ class SixHourEconomyTests(unittest.TestCase):
             "money_after": 2500,
             "resources_added": {"food": 3000},
             "units_added": {"swordsmen": 500},
+            "gold_coin_before": 50, "gold_coin_added": 15, "gold_coin_after": 65,
             "buildings": [{
-                "key": "farm", "level": 2, "product": "food", "amount": 3000, "cash_income": 400,
+                "key": "farm", "level": 2, "product": "food", "amount": 3000, "cash_income": 400, "gold_income": 40,
             }],
         }
         message = _render_report(report)
         self.assertIn("موجودی پیش از واریز", message)
         self.assertIn("مبلغ واریزی این دوره", message)
-        self.assertIn("موجودی نهایی خزانه", message)
+        self.assertIn("موجودی نهایی نقره", message)
+        self.assertIn("سکه طلا", message)
         self.assertIn("غلات و آذوقه", message)
         self.assertIn("شمشیرزنان پیاده", message)
         self.assertIn("مزرعه غلات", message)
         self.assertIn("خزانه: <b>+400</b>", message)
+        self.assertIn("طلا: <b>+40</b>", message)
+        self.assertIn("درآمد سکه طلا", message)
         self.assertIn("18:00 UTC", message)
 
 
