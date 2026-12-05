@@ -5,7 +5,7 @@ from datetime import datetime, timezone, timedelta
 from .db import (
     connect, RESOURCES, UNITS, BUILDINGS, EQUIPMENT_RECIPES, EQUIPMENT_LABELS,
     EQUIPMENT_UNITS, EQUIPMENT_EMOJI, resource_label, unit_label, building_label,
-    resource_unit, unit_count_unit, resource_sort_key, seed_player,
+    resource_unit, unit_count_unit, resource_sort_key, unit_sort_key, equipment_sort_key, seed_player,
 )
 from .config import load
 import hashlib
@@ -200,6 +200,8 @@ def create_app(bot=None):
             equipment = c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s ORDER BY key", (player_id,)).fetchall()
             buildings = c.execute("SELECT key,level FROM kok_buildings WHERE player_id=%s ORDER BY key", (player_id,)).fetchall()
         resources = sorted(resources, key=lambda x: resource_sort_key(x["key"]))
+        units = sorted(units, key=lambda x: unit_sort_key(x["key"]))
+        equipment = sorted(equipment, key=lambda x: equipment_sort_key(x["key"]))
         token = html.escape(csrf_token())
         resource_options = "".join(f"<option value='{html.escape(k)}'>{html.escape(resource_label(k))} ({html.escape(resource_unit(k))})</option>" for k in sorted(RESOURCES,key=resource_sort_key))
         unit_options = "".join(f"<option value='{html.escape(k)}'>{html.escape(unit_label(k))} ({html.escape(unit_count_unit(k))})</option>" for k in UNITS)
