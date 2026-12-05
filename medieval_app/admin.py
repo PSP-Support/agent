@@ -122,6 +122,66 @@ td,th{font-size:12.5px;line-height:1.65}
  .card{padding:16px}
  .num{font-size:23px}
 }
+
+/* Channel management — polished responsive form and accessible toggles */
+.channel-card{padding:clamp(17px,2.4vw,27px)}
+.channel-heading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:22px;padding-bottom:17px;border-bottom:1px solid #203650}
+.channel-heading h3{margin:4px 0 5px;font-size:18px!important;color:#f0f7ff}
+.channel-heading p{margin:0;color:#91a5bf;font-size:12px}
+.channel-kicker{color:#56baff;font-size:10px;letter-spacing:.04em}
+.channel-heading-icon{width:48px;height:48px;display:grid;place-items:center;flex:none;border-radius:15px;background:linear-gradient(145deg,#12395e,#0b1c30);border:1px solid #21669c;box-shadow:0 0 22px #168bff1b;font-size:23px}
+.channel-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.channel-field{display:flex;flex-direction:column;gap:7px;min-width:0;color:#cfe0f3;font-size:12px}
+.channel-field>span{font-weight:700;color:#cfe4fb}
+.channel-field input{width:100%;min-height:47px;border-radius:12px;background:#091525;border:1px solid #294563;padding:11px 14px;transition:border-color .2s,box-shadow .2s,background .2s}
+.channel-field input:focus{background:#0b1b2e;border-color:#168bff;box-shadow:0 0 0 3px #168bff19;outline:0}
+.channel-field small,.channel-option-copy small{color:#7f95b0;font-size:10.5px;line-height:1.7}
+.channel-field-wide{grid-column:1/-1}
+.channel-options-title{margin:22px 0 10px;color:#b9d5f1;font-size:12px;font-weight:700}
+.channel-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.channel-option{position:relative;display:flex;align-items:center;gap:10px;min-width:0;min-height:76px;padding:12px;border:1px solid #263e5b;border-radius:14px;background:linear-gradient(145deg,#101f33,#0a1524);cursor:pointer;transition:border-color .22s,background .22s,transform .22s,box-shadow .22s}
+.channel-option:hover{border-color:#287fc0;background:linear-gradient(145deg,#132b45,#0b192a);transform:translateY(-2px)}
+.channel-option input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.channel-option-icon{width:34px;height:34px;display:grid;place-items:center;flex:none;border-radius:10px;background:#142b43;border:1px solid #294d70;font-size:16px}
+.channel-option-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.channel-option-copy b{font-size:11.5px;color:#dcecff}
+.channel-check{width:21px;height:21px;display:grid;place-items:center;flex:none;border:1px solid #49617d;border-radius:7px;color:transparent;background:#091525;font-size:13px;font-weight:900;transition:all .2s}
+.channel-option:has(input:checked){border-color:#167fd0;background:linear-gradient(145deg,#102c48,#0c1c2e);box-shadow:inset 0 0 0 1px #168bff22,0 0 18px #168bff12}
+.channel-option:has(input:checked) .channel-check{background:linear-gradient(145deg,#0877d7,#159eff);border-color:#52baff;color:#fff;box-shadow:0 0 12px #168bff55}
+.channel-option:has(input:focus-visible){outline:2px solid #52baff;outline-offset:3px}
+.channel-form-actions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:20px;padding-top:16px;border-top:1px solid #1d3048}
+.channel-form-hint{color:#7f95b0;font-size:10.5px}
+.channel-submit{min-width:145px;min-height:44px;border-radius:12px;font-size:12.5px;box-shadow:0 5px 18px #087cff25}
+.channel-submit span{font-size:17px;vertical-align:-1px;margin-left:5px}
+.channel-list-card .section-title{margin-bottom:15px}
+.channel-list-card .table-wrap{border:1px solid #1d3048}
+.channel-list-card table{min-width:650px}
+.channel-list-card td:last-child form{margin:0}
+.channel-list-card td:last-child button{padding:7px 11px;font-size:11px;border-radius:9px}
+@media(max-width:720px){
+ .channel-card{padding:15px!important}
+ .channel-heading{margin-bottom:16px;padding-bottom:13px}
+ .channel-heading h3{font-size:16px!important}
+ .channel-heading p{max-width:245px;font-size:10.5px}
+ .channel-heading-icon{width:41px;height:41px;border-radius:13px;font-size:20px}
+ .channel-fields{grid-template-columns:1fr;gap:12px}
+ .channel-field-wide{grid-column:auto}
+ .channel-field{font-size:11.5px;gap:6px}
+ .channel-field input{min-height:44px;font-size:12px;padding:10px 12px}
+ .channel-field small,.channel-option-copy small{font-size:9.5px}
+ .channel-options-title{margin:17px 0 9px}
+ .channel-options{grid-template-columns:1fr;gap:8px}
+ .channel-option{min-height:62px;padding:9px 11px;border-radius:12px}
+ .channel-option-icon{width:32px;height:32px}
+ .channel-option-copy b{font-size:11px}
+ .channel-check{width:22px;height:22px}
+ .channel-form-actions{align-items:stretch;flex-direction:column-reverse;gap:9px;margin-top:15px;padding-top:13px}
+ .channel-submit{width:100%;min-height:43px}
+ .channel-form-hint{text-align:center}
+ .channel-list-card{padding:13px!important}
+}
+@media(min-width:721px) and (max-width:1050px){.channel-options{grid-template-columns:1fr 1fr}.channel-option:last-child{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.channel-option,.channel-field input,.channel-check{transition:none!important}}
 </style><div class="layout" id="adminLayout"><aside class="side"><button type="button" class="sidebar-close" id="sidebarClose" aria-label="بستن منو" title="بستن منو">✕ <span>بستن منو</span></button><div class="side-brand"><div class="brand-mark">♛</div><div class="brand-copy"><div class="brand-title">شاه شاهان</div><div class="brand-sub">مرکز فرماندهی امپراتوری</div></div></div><div class="nav-caption">مدیریت سامانه</div><nav>
 <a href="/"><span class="nav-ico">🏠</span><span class="nav-label">نمای کلی</span></a><a href="/?tab=applications"><span class="nav-ico">📜</span><span class="nav-label">درخواست‌های فرمانروایی</span></a><a href="/?tab=players"><span class="nav-ico">👥</span><span class="nav-label">بازیکنان و قلمروها</span></a><a href="/?tab=economy"><span class="nav-ico">💰</span><span class="nav-label">اقتصاد و دارایی‌ها</span></a><a href="/?tab=market"><span class="nav-ico">💱</span><span class="nav-label">بازار و قراردادها</span></a><a href="/?tab=diplomacy"><span class="nav-ico">🤝</span><span class="nav-label">دیپلماسی</span></a><a href="/?tab=broadcast"><span class="nav-ico">📣</span><span class="nav-label">پیام همگانی</span></a><a href="/?tab=updates"><span class="nav-ico">🔔</span><span class="nav-label">اطلاعیه به‌روزرسانی</span></a><a href="/?tab=channels"><span class="nav-ico">📡</span><span class="nav-label">کانال‌ها</span></a><a href="/?tab=settings"><span class="nav-ico">⚙️</span><span class="nav-label">تنظیمات بازی</span></a><a href="/?tab=reports"><span class="nav-ico">📊</span><span class="nav-label">گزارش‌ها و رویدادها</span></a></nav><div class="side-footer"><a class="logout" href="/logout"><span>⏻</span><span class="logout-label">خروج امن</span></a></div></aside><div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div><main class="main"><div class="top"><div class="top-start"><button type="button" class="menu-toggle" id="sidebarToggle" aria-label="باز و بسته کردن منو">☰</button><div><h1>{{ title }}</h1><p class="muted">سامانه مدیریتی بازی شاه شاهان · دوره قرون‌وسطی</p></div></div><div class="top-actions"><span class="top-chip"><span class="live-dot"></span> سامانه مدیریت</span><span class="badge good">♛ دسترسی مالک سامانه</span></div></div>{% if notice %}<div class="notice">{{notice}}</div>{% endif %}{{ body|safe }}</main></div><script>(function(){const l=document.getElementById('adminLayout'),toggle=document.getElementById('sidebarToggle'),close=document.getElementById('sidebarClose'),backdrop=document.getElementById('sidebarBackdrop');if(!l||!toggle||!close)return;const mobile=()=>window.matchMedia('(max-width:720px)').matches;const shut=()=>{l.classList.remove('mobile-open');if(!mobile())l.classList.add('sidebar-hidden')};toggle.addEventListener('click',()=>{if(mobile()){l.classList.toggle('mobile-open')}else{l.classList.toggle('sidebar-hidden');l.classList.remove('sidebar-collapsed')}});close.addEventListener('click',shut);if(backdrop)backdrop.addEventListener('click',shut);document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});const mq=window.matchMedia('(max-width:720px)');const sync=()=>{l.classList.remove('mobile-open','sidebar-hidden','sidebar-collapsed')};if(mq.addEventListener)mq.addEventListener('change',sync);document.querySelectorAll('.side nav a').forEach(a=>{const t=new URL(a.href,location.href),c=new URL(location.href);if(t.pathname===c.pathname&&(t.searchParams.get('tab')||'overview')===(c.searchParams.get('tab')||'overview'))a.classList.add('active');a.addEventListener('click',()=>{if(mobile())l.classList.remove('mobile-open')})})})();</script></html></html>"""
 LOGIN = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ورود مدیر | شاه شاهان</title><style>
@@ -321,7 +381,7 @@ def create_app(bot=None):
             title = "اطلاعیه به‌روزرسانی"
         elif tab == "channels":
             rows = "".join(f"<tr><td>{html.escape(x['title'])}</td><td>{html.escape(x['channel_id'])}</td><td>{'فعال' if x['enabled'] else 'خاموش'}</td><td>{'بله' if x['force_join'] else 'خیر'}</td><td>{'بله' if x['auto_publish'] else 'خیر'}</td><td><form method='post' action='/channel/{x['id']}/delete'><input type='hidden' name='csrf' value='{token}'><button class='danger'>حذف</button></form></td></tr>" for x in channels)
-            body = f"""<div class='card'><h3>افزودن کانال</h3><form method='post' action='/channel/add' class='form-row'><input type='hidden' name='csrf' value='{token}'><input name='channel_id' placeholder='@channel یا شناسه عددی' required><input name='title' placeholder='عنوان کانال' required><input name='invite_url' placeholder='لینک عضویت https://t.me/...' ><label><input type='checkbox' name='enabled' checked> فعال</label><label><input type='checkbox' name='force_join'> عضویت اجباری</label><label><input type='checkbox' name='auto_publish' checked> انتشار اطلاعیه</label><button>ثبت کانال</button></form></div><div class='card'><h3>کانال‌های ثبت‌شده</h3><div class='table-wrap'><table><tr><th>عنوان</th><th>شناسه</th><th>وضعیت</th><th>عضویت اجباری</th><th>انتشار خودکار</th><th>عملیات</th></tr>{rows or '<tr><td colspan=6>کانالی ثبت نشده است.</td></tr>'}</table></div></div>"""
+            body = f"""<div class='card channel-card'><div class='channel-heading'><div><span class='channel-kicker'>تنظیمات ارتباطی</span><h3>افزودن کانال</h3><p>مشخصات کانال و نحوه استفاده از آن در بازی را تعیین کنید.</p></div><span class='channel-heading-icon'>📡</span></div><form method='post' action='/channel/add' class='channel-form'><input type='hidden' name='csrf' value='{token}'><div class='channel-fields'><label class='channel-field'><span>شناسه کانال</span><input name='channel_id' placeholder='@channel یا شناسه عددی' autocomplete='off' required><small>نام کاربری عمومی یا شناسه عددی کانال</small></label><label class='channel-field'><span>عنوان نمایشی</span><input name='title' placeholder='مثلاً کانال رسمی شاه شاهان' maxlength='100' required><small>عنوانی که در پنل نمایش داده می‌شود</small></label><label class='channel-field channel-field-wide'><span>لینک عضویت (اختیاری)</span><input name='invite_url' type='url' placeholder='https://t.me/...' autocomplete='url'><small>برای کانال خصوصی، در صورت فعال بودن عضویت اجباری، ضروری است</small></label></div><div class='channel-options-title'>قابلیت‌های کانال</div><div class='channel-options'><label class='channel-option'><input type='checkbox' name='enabled' checked><span class='channel-option-icon'>🟢</span><span class='channel-option-copy'><b>کانال فعال</b><small>کانال در سامانه فعال باشد</small></span><span class='channel-check' aria-hidden='true'>✓</span></label><label class='channel-option'><input type='checkbox' name='force_join'><span class='channel-option-icon'>🔒</span><span class='channel-option-copy'><b>عضویت اجباری</b><small>بازیکنان پیش از ورود عضو شوند</small></span><span class='channel-check' aria-hidden='true'>✓</span></label><label class='channel-option'><input type='checkbox' name='auto_publish' checked><span class='channel-option-icon'>📣</span><span class='channel-option-copy'><b>انتشار اطلاعیه</b><small>اطلاعیه‌ها در این کانال منتشر شوند</small></span><span class='channel-check' aria-hidden='true'>✓</span></label></div><div class='channel-form-actions'><span class='channel-form-hint'>تنظیمات پس از ثبت ذخیره می‌شوند.</span><button class='primary channel-submit' type='submit'><span>＋</span> ثبت کانال</button></div></form></div><div class='card channel-list-card'><div class='section-title'><h3>کانال‌های ثبت‌شده</h3><span class='badge'>{len(channels)} کانال</span></div><div class='table-wrap'><table><tr><th>عنوان</th><th>شناسه</th><th>وضعیت</th><th>عضویت اجباری</th><th>انتشار خودکار</th><th>عملیات</th></tr>{rows or '<tr><td colspan=6>کانالی ثبت نشده است.</td></tr>'}</table></div></div>"""
             title = "مدیریت کانال‌ها"
         elif tab == "settings":
             rows = "".join(f"<tr><td>{html.escape(x['key'])}</td><td>{html.escape(x['value'])}</td></tr>" for x in settings)
