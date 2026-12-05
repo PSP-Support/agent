@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS kok_settings(key TEXT PRIMARY KEY, value TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS kok_otp(owner_id BIGINT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS kok_audit(id BIGSERIAL PRIMARY KEY, actor BIGINT, action TEXT NOT NULL, detail JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ DEFAULT now());
 CREATE INDEX IF NOT EXISTS kok_offers_status_idx ON kok_offers(status,created_at DESC);
+CREATE TABLE IF NOT EXISTS kok_settlement_runs(id BIGSERIAL PRIMARY KEY, player_id BIGINT NOT NULL REFERENCES kok_players(id) ON DELETE CASCADE, cycle_start TIMESTAMPTZ NOT NULL, report JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), delivered_at TIMESTAMPTZ, UNIQUE(player_id,cycle_start));
+CREATE INDEX IF NOT EXISTS kok_settlement_pending_idx ON kok_settlement_runs(delivered_at,cycle_start);
 """
 RESOURCES={"money":2000,"gold":2000,"iron":2000,"stones":2000,"wood":2000,"food":2000,"meat":2000,"clothes":2000}
 UNITS={"swordsmen":1500,"gunmen":1500,"cavalry_swordsmen":1500,"cavalry_gunmen":1500,"special_guard":1500,"medium_cannons":1500,"large_cannons":1500,"small_ships":1500,"medium_ships":1500,"large_ships":1500,"caravans":1500}
