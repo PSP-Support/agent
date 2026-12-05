@@ -636,13 +636,16 @@ def register(bot, owner_id):
                               f"\n📈 تولید در سطح فعلی: <b>+{output*level:,}</b> <i>{html.escape(unit_count_unit(product) if is_unit else resource_unit(product))}</i>")
         text=(f"🏗 <b>{html.escape(building_label(name))}</b>\n"
               f"📶 سطح فعلی: <b>{level}</b>\n"
-              f"💰 درآمد خزانه در هر ۶ ساعت برای هر سطح: <b>+{cash_per_level:,}</b> <i>سکه</i>\n"
-              f"💵 درآمد این ساختمان در سطح فعلی: <b>+{cash_current:,}</b> <i>سکه</i>"
+              f"🥈 درآمد نقره در هر ۶ ساعت برای هر سطح: <b>+{cash_per_level:,}</b> <i>سکه نقره</i>\\n"
+              f"🪙 درآمد طلا در هر ۶ ساعت برای هر سطح: <b>+{gold_per_level:,}</b> <i>سکه طلا</i>\\n"
+              f"💵 درآمد نقره در سطح فعلی: <b>+{cash_current:,}</b> <i>سکه نقره</i>\\n"
+              f"💵 درآمد طلا در سطح فعلی: <b>+{gold_current:,}</b> <i>سکه طلا</i>"
               f"{production_lines}\n\n"
               f"\n\n<b>🧾 منابع موردنیاز برای ایجاد / ارتقا</b>\n<blockquote>{cost_lines}</blockquote>")
         kb=types.InlineKeyboardMarkup(row_width=1)
         kb.add(styled_button("⬆️ ارتقا / ساخت این ساختمان",callback_data="up:"+name))
-        kb.add(styled_button("🔙 بازگشت به "+("معادن" if name in ("gold_mine","coal_mine") else "کارگاه‌ها"),callback_data="economy:mines" if name in ("gold_mine","coal_mine") else "economy:workshops"))
+        is_mine=name in {"gold_mine","coal_mine","iron_mine","silver_mine","copper_mine","salt_mine","gem_mine","lead_mine","stone_quarry","marble_quarry"}
+        kb.add(styled_button("🔙 بازگشت به "+("معادن" if is_mine else "کارگاه‌ها"),callback_data="economy:mines" if is_mine else "economy:workshops"))
         bot.answer_callback_query(q.id)
         bot.edit_message_text(text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
 
@@ -681,8 +684,8 @@ def register(bot, owner_id):
             kb.add(styled_button("🔙 بازگشت به "+("معادن" if is_mine else "کارگاه‌ها"),callback_data="economy:mines" if is_mine else "economy:workshops"))
             cash_per_level=BUILDING_DAILY_INCOME.get(name,0)//4
             success_text=(f"✅ <b>{html.escape(building_label(name))}</b> با موفقیت به سطح <b>{lvl}</b> رسید.\n"
-                          f"💰 درآمد خزانه در هر ۶ ساعت: <b>+{cash_per_level*lvl:,}</b> <i>سکه</i>")
-            if product != "money":
+                          f"🥈 درآمد نقره در هر ۶ ساعت: <b>+{cash_per_level*lvl:,}</b> <i>سکه نقره</i>\\n"
+                          f"🪙 درآمد طلا در هر ۶ ساعت: <b>+{(cash_per_level//10)*lvl:,}</b> <i>سکه طلا</i>")
                 success_text += f"\n🏭 تولید در هر ۶ ساعت: <b>+{output*lvl:,}</b> <i>{unit_count_unit(product) if product in UNIT_EMOJIS else resource_unit(product)}</i>"
             bot.edit_message_text(success_text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
         except Exception as e:
