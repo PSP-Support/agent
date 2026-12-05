@@ -201,13 +201,20 @@ BUILDING_DAILY_INCOME = {
 
 # One gold coin is worth ten silver coins in the game economy.
 CURRENCY_RATES = {"money": 1, "gold_coin": 10}
-RESOURCE_PRIORITY = ("money", "gold_coin", "food", "wood", "meat", "iron", "gold", "silver", "stones", "coal", "copper", "salt", "lead", "marble", "gems", "clothes", "jewelry", "tools")
+RESOURCE_IMPORTANCE = {
+    "money": 100, "gold_coin": 98, "food": 96, "iron": 92,
+    "wood": 88, "meat": 84, "gold": 80, "silver": 78,
+    "coal": 74, "stones": 70, "copper": 66, "salt": 62,
+    "lead": 58, "marble": 54, "gems": 52, "clothes": 50,
+    "tools": 48, "jewelry": 45,
+}
+RESOURCE_PRIORITY = tuple(RESOURCE_IMPORTANCE)
+
+def resource_importance(key):
+    return RESOURCE_IMPORTANCE.get(key, 0)
 
 def resource_sort_key(key):
-    try:
-        return RESOURCE_PRIORITY.index(key)
-    except ValueError:
-        return len(RESOURCE_PRIORITY)
+    return (-resource_importance(key), RESOURCE_PRIORITY.index(key) if key in RESOURCE_IMPORTANCE else len(RESOURCE_PRIORITY))
 
 UNIT_PRIORITY = ("swordsmen", "gunmen", "cavalry_swordsmen", "cavalry_gunmen", "special_guard", "medium_cannons", "large_cannons", "small_ships", "medium_ships", "large_ships", "caravans")
 EQUIPMENT_PRIORITY = tuple(EQUIPMENT_RECIPES)
