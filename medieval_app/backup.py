@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from psycopg.types.json import Json, Jsonb
 
 FORMAT = "shah-shahanshah-backup"
 VERSION = 1
@@ -195,10 +196,25 @@ def restore_backup(conn, envelope: dict) -> dict:
             col_sql = ",".join(_ident(col) for col in columns)
             placeholders = ",".join(["%s"] * len(columns))
             statement = f"INSERT INTO {_ident(name)} ({col_sql}) VALUES ({placeholders})"
+            column_types = {
+                row["column_name"]: row["data_type"]
+                for row in conn.execute(
+                    """SELECT column_name,data_type FROM information_schema.columns
+                       WHERE table_schema=current_schema() AND table_name=%s""", (name,)
+                ).fetchall()
+            }
             for row in rows:
                 if set(row) != set(columns):
                     raise BackupError(f"ساختار ردیف‌های جدول {name} ناقص است.")
-                conn.execute(statement, tuple(row[col] for col in columns))
+                values = []
+                for column in columns:
+                    value = row[column]
+                    if value is not None and column_types.get(column) == "jsonb" and isinstance(value, (dict, list)):
+                        value = Jsonb(value)
+                    elif value is not None and column_types.get(column) == "json" and isinstance(value, (dict, list)):
+                        value = Json(value)
+                    values.append(value)
+                conn.execute(statement, tuple(values))
             restored[name] = len(rows)
         sequences = conn.execute(
             """SELECT table_name,column_name FROM information_schema.columns
