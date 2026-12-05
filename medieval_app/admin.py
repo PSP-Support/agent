@@ -17,7 +17,7 @@ import secrets
 import urllib.request
 
 _ADMIN_FONT_BYTES = None
-_ADMIN_FONT_URL = "/assets/a-kordi.ttf?v=2"
+_ADMIN_FONT_URL = "https://cdn.visualsandbox.com/uploads/981583020e9c45efb7a7e960b6ad179c/6fed19b4c0184539b9fe0f197659fc8b.bin"
 
 SHELL = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>فرماندهی کل | پنل مدیریت</title>
 <style>
@@ -102,7 +102,7 @@ def create_app(bot=None):
                 req = urllib.request.Request(_ADMIN_FONT_URL, headers={"User-Agent": "KingOfKingsAdmin/1.0"})
                 with urllib.request.urlopen(req, timeout=15) as response:
                     data = response.read(1_000_000)
-                if not (data.startswith(b"\\x00\\x01\\x00\\x00") or data.startswith(b"OTTO")):
+                if not (data.startswith(bytes.fromhex("00010000")) or data.startswith(b"OTTO")):
                     abort(502, "فایل فونت معتبر نیست.")
                 _ADMIN_FONT_BYTES = data
             except Exception:
