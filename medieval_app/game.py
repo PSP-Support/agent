@@ -1,3 +1,4 @@
+import logging
 from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS,BUILDING_DAILY_INCOME,resource_label,unit_label,building_label,resource_unit,unit_count_unit,resource_sort_key,resource_importance,unit_sort_key,equipment_sort_key,EQUIPMENT_RECIPES,EQUIPMENT_LABELS,EQUIPMENT_UNITS,EQUIPMENT_EMOJI,EQUIPMENT_CATEGORY_LABELS
 from telebot import types
 import html
