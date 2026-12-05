@@ -239,7 +239,7 @@ td,th{line-height:1.8;vertical-align:middle}
 .resource-card{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;min-height:155px;margin:0;padding:19px 20px;background:linear-gradient(145deg,#101e31,#0b1524);border:1px solid #203b5a;border-radius:20px;box-shadow:0 8px 25px #0002}
 .resource-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 .resource-name{display:flex;align-items:center;gap:9px;min-width:0;color:#e3efff;font-size:14px;font-weight:700}
-.resource-name>span:last-child{overflow-wrap:anywhere}
+.resource-name>span:last-child{overflow-wrap:normal;word-break:normal;white-space:normal}
 .resource-emoji{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:11px;background:#142b45;border:1px solid #28547b;font-size:19px}
 .resource-unit{flex:none;padding:5px 10px;border:1px solid #28517a;border-radius:9px;background:#102842;color:#a8d7ff;font-size:11px;white-space:nowrap}
 .resource-meta{display:flex;align-items:center;gap:8px}
@@ -357,6 +357,29 @@ html[dir="rtl"] .resource-value {
   unicode-bidi: isolate;
   word-break: normal !important;
   overflow-wrap: anywhere !important;
+  letter-spacing: 0 !important;
+}
+
+/* Sidebar drawer typography: use the uploaded Persian display font */
+html[dir="rtl"] .side nav a,
+html[dir="rtl"] .side nav a .nav-label,
+html[dir="rtl"] .sidebar-close,
+html[dir="rtl"] .sidebar-close span {
+  font-family: "Shafigh Mazar", Tahoma, Arial, sans-serif !important;
+  font-kerning: normal;
+  letter-spacing: 0 !important;
+  word-break: normal !important;
+  overflow-wrap: normal !important;
+}
+html[dir="rtl"] .side nav a .nav-label {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.9;
+}
+html[dir="rtl"] .resource-name > span:last-child {
+  overflow-wrap: normal !important;
+  word-break: normal !important;
   letter-spacing: 0 !important;
 }
 </style><div class="layout" id="adminLayout"><aside class="side"><button type="button" class="sidebar-close" id="sidebarClose" aria-label="بستن منو" title="بستن منو">✕ <span>بستن منو</span></button><div class="side-brand"><div class="brand-mark">♛</div><div class="brand-copy"><div class="brand-title">شاه شاهان</div><div class="brand-sub">مرکز فرماندهی امپراتوری</div></div></div><div class="nav-caption">مدیریت سامانه</div><nav>
