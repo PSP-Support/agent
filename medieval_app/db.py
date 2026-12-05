@@ -165,8 +165,18 @@ def seed_player(conn, player_id, realm_id=None):
     from .realms import STARTING_PROFILES
     profile = STARTING_PROFILES.get(realm_id, {"population": 1000000, "resource_multiplier": 1, "unit_multiplier": 1})
     conn.execute("UPDATE kok_players SET population=%s WHERE id=%s", (profile["population"], player_id))
-    resources = profile.get("resource_amounts") or {key: int(value * profile["resource_multiplier"]) for key, value in RESOURCES.items()}
-    units = profile.get("unit_amounts") or {key: int(value * profile["unit_multiplier"]) for key, value in UNITS.items()}
+    profile_resources = profile.get("resource_amounts")
+    resources = (
+        {key: int(profile_resources.get(key, RESOURCES[key])) for key in RESOURCES}
+        if profile_resources
+        else {key: int(value * profile["resource_multiplier"]) for key, value in RESOURCES.items()}
+    )
+    profile_units = profile.get("unit_amounts")
+    units = (
+        {key: int(profile_units.get(key, UNITS[key])) for key in UNITS}
+        if profile_units
+        else {key: int(value * profile["unit_multiplier"]) for key, value in UNITS.items()}
+    )
     for key in EQUIPMENT_RECIPES:
         conn.execute("INSERT INTO kok_equipment(player_id,key,amount) VALUES(%s,%s,0) ON CONFLICT DO NOTHING", (player_id,key))
     for table,values in (("kok_resources",resources),("kok_units",units),("kok_buildings",{k:0 for k in BUILDINGS})):
