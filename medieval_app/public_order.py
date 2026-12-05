@@ -9,7 +9,6 @@ CONSUMPTION_PER_MILLION = {
     "clothes": 10,
     "wood": 8,
     "iron": 5,
-    "coal": 4,
 }
 
 
