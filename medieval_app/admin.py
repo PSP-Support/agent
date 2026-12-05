@@ -8,7 +8,7 @@ from .db import (
     resource_unit, unit_count_unit, resource_sort_key, resource_importance, unit_sort_key, equipment_sort_key, seed_player,
 )
 from .config import load
-from .backup import create_backup, decode_backup, restore_backup, backup_directory, save_backup, list_backups
+from .backup import BackupError, create_backup, decode_backup, restore_backup, backup_directory, save_backup, list_backups
 import hashlib
 import hmac
 import html
@@ -487,6 +487,7 @@ def create_app(bot=None):
     s = load()
     app = Flask(__name__)
     app.secret_key = s.session_secret
+    app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
     public_url = (os.getenv("PUBLIC_BASE_URL") or "").strip().lower()
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Lax",
                       SESSION_COOKIE_SECURE=not public_url.startswith("http://"),
@@ -842,7 +843,10 @@ def create_app(bot=None):
         if not payload or len(payload) > 50 * 1024 * 1024:
             abort(413, "حجم فایل بکاپ نامعتبر یا بیش از ۵۰ مگابایت است.")
         passphrase = os.getenv("BACKUP_PASSPHRASE") or None
-        envelope = decode_backup(payload, passphrase=passphrase)
+        try:
+            envelope = decode_backup(payload, passphrase=passphrase)
+        except BackupError as exc:
+            abort(400, str(exc))
         # A persistent safety copy is mandatory before replacing live data.
         with connect() as c:
             safety_payload, safety_meta = create_backup(c, passphrase=passphrase, compress=True)
@@ -851,9 +855,12 @@ def create_app(bot=None):
             safety_path = save_backup(backup_directory(), safety_meta["filename"], safety_payload, keep)
         except OSError as exc:
             abort(503, "نسخه ایمنی در فضای ذخیره‌سازی ثبت نشد؛ بازیابی برای حفاظت از داده‌ها متوقف شد.")
-        with connect() as c:
-            result = restore_backup(c, envelope)
-            audit(c, "backup.restore", {"tables": result["tables"], "rows": result["rows"], "safety_file": safety_path.name})
+        try:
+            with connect() as c:
+                result = restore_backup(c, envelope)
+                audit(c, "backup.restore", {"tables": result["tables"], "rows": result["rows"], "safety_file": safety_path.name})
+        except BackupError as exc:
+            abort(400, str(exc))
         return redirect("/?tab=backup&notice=" + __import__("urllib.parse", fromlist=["quote"]).quote(
             f"بازیابی موفق بود؛ جدول‌ها: {result['tables']}، ردیف‌ها: {result['rows']}، بازیکنان: {result['players']}."
         ))
