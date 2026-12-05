@@ -931,6 +931,8 @@ def register(bot, owner_id):
         for i in range(0,len(TRADE_GOODS),2):
             pair=TRADE_GOODS[i:i+2]
             pair=tuple(key for key in pair if key != exclude_key)
+            if pair:
+                kb.row(*[styled_button(f"{RESOURCE_EMOJIS.get(k,'📦')} {resource_label(k)}",callback_data=f"{prefix}:{k}") for k in pair])
         kb.add(styled_button("🔙 لغو و بازگشت به بازار",callback_data="trade:cancel"))
         return kb,stock
 
@@ -1002,6 +1004,7 @@ def register(bot, owner_id):
                     raise ValueError("قلمرو مقصد دیگر معتبر نیست.")
                 stock=conn.execute("SELECT amount FROM kok_resources WHERE player_id=%s AND key=%s FOR UPDATE",(sender["id"],state["give_resource"])).fetchone()
                 if not stock or int(stock["amount"])<state["give_quantity"]:
+                    raise ValueError("موجودی کالای ارسالی برای ثبت پیشنهاد کافی نیست.")
                 if state["give_resource"] == state["want_resource"]:
                     raise ValueError("کالای ارسالی و درخواستی نمی‌توانند یکسان باشند.")
                 offer=conn.execute("""INSERT INTO kok_trade_offers(proposer_id,target_id,give_resource,give_quantity,want_resource,want_quantity)
