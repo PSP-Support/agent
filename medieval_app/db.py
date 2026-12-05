@@ -24,14 +24,14 @@ CREATE INDEX IF NOT EXISTS kok_offers_status_idx ON kok_offers(status,created_at
 CREATE TABLE IF NOT EXISTS kok_settlement_runs(id BIGSERIAL PRIMARY KEY, player_id BIGINT NOT NULL REFERENCES kok_players(id) ON DELETE CASCADE, cycle_start TIMESTAMPTZ NOT NULL, report JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), delivered_at TIMESTAMPTZ, UNIQUE(player_id,cycle_start));
 CREATE INDEX IF NOT EXISTS kok_settlement_pending_idx ON kok_settlement_runs(delivered_at,cycle_start);
 """
-RESOURCES={"money":2000,"gold":2000,"iron":2000,"stones":2000,"wood":2000,"food":2000,"meat":2000,"clothes":2000,"coal":0,"silver":0,"jewelry":0,"tools":0}
+RESOURCES={"money":2000,"gold_coin":0,"food":2000,"wood":2000,"meat":2000,"iron":2000,"gold":2000,"silver":0,"stones":2000,"coal":0,"copper":0,"salt":0,"gems":0,"lead":0,"marble":0,"clothes":2000,"jewelry":0,"tools":0}
 UNITS={"swordsmen":1500,"gunmen":1500,"cavalry_swordsmen":1500,"cavalry_gunmen":1500,"special_guard":1500,"medium_cannons":1500,"large_cannons":1500,"small_ships":1500,"medium_ships":1500,"large_ships":1500,"caravans":1500}
 
 RESOURCE_LABELS = {
-    "money": "سکه و خزانه", "gold": "طلا", "iron": "آهن",
+    "money": "سکه نقره", "gold_coin": "سکه طلا", "gold": "طلای خام", "iron": "آهن",
     "stones": "سنگ", "wood": "چوب", "food": "غلات و آذوقه",
     "meat": "گوشت و دام", "clothes": "پارچه و پوشاک", "coal": "زغال‌سنگ",
-    "silver": "نقره", "jewelry": "زیورآلات", "tools": "ابزار آهنی",
+    "silver": "نقره خام", "jewelry": "زیورآلات طلا", "tools": "ابزار آهنی", "copper": "مس", "salt": "نمک", "gems": "سنگ‌های قیمتی", "lead": "سرب", "marble": "مرمر",
 }
 EQUIPMENT_LABELS = {
     "sword": "شمشیر", "spear": "نیزه", "shield": "سپر",
@@ -103,7 +103,7 @@ BUILDING_LABELS = {
     "small_shipyard": "کشتی‌سازی سبک", "medium_shipyard": "کشتی‌سازی متوسط",
     "large_shipyard": "کشتی‌سازی سنگین", "coal_mine": "معدن زغال‌سنگ",
     "blacksmith": "کارگاه آهنگری", "goldsmith": "کارگاه زرگری",
-    "silversmith": "کارگاه نقره‌گری",
+    "silversmith": "کارگاه نقره‌گری", "iron_mine": "معدن آهن", "silver_mine": "معدن نقره", "copper_mine": "معدن مس", "salt_mine": "معدن نمک", "gem_mine": "معدن سنگ‌های قیمتی", "lead_mine": "معدن سرب", "stone_quarry": "معدن سنگ", "marble_quarry": "معدن مرمر",
 }
 
 def resource_label(key):
@@ -116,9 +116,9 @@ def building_label(key):
     return BUILDING_LABELS.get(key, key.replace("_", " ").capitalize())
 
 RESOURCE_UNITS = {
-    "money": "سکه", "gold": "گرم", "iron": "تن", "stones": "تن",
-    "wood": "متر مکعب", "food": "تن", "meat": "تن", "clothes": "دست",
-    "coal": "تن", "silver": "گرم", "jewelry": "قطعه", "tools": "قطعه",
+    "money": "سکه نقره", "gold_coin": "سکه طلا", "gold": "گرم", "iron": "تن", "stones": "تن",
+    "wood": "متر مربع", "food": "تن", "meat": "تن", "clothes": "دست",
+    "coal": "تن", "silver": "گرم", "jewelry": "قطعه", "tools": "قطعه", "copper": "تن", "salt": "تن", "gems": "قیراط", "lead": "تن", "marble": "تن",
 }
 UNIT_COUNT_UNITS = {
     "swordsmen": "نفر", "gunmen": "نفر", "cavalry_swordsmen": "نفر",
@@ -137,7 +137,7 @@ BUILDINGS={"stone_factory":({"wood":500,"money":500},"stones",1500),"wood_factor
 "coal_mine":({"wood":700,"iron":300,"money":800},"coal",1800),
 "blacksmith":({"iron":900,"coal":500,"money":900},"tools",900),
 "goldsmith":({"gold":700,"silver":300,"coal":250,"money":1200},"jewelry",450),
-"silversmith":({"silver":700,"coal":250,"money":900},"silver",500)}
+"silversmith":({"silver":700,"coal":250,"money":900},"jewelry",350), "iron_mine":({"wood":500,"stones":700,"money":650},"iron",1300), "silver_mine":({"wood":700,"iron":350,"stones":500,"money":900},"silver",650), "copper_mine":({"wood":450,"iron":250,"stones":400,"money":550},"copper",1100), "salt_mine":({"wood":350,"stones":450,"money":400},"salt",1400), "gem_mine":({"wood":900,"iron":500,"stones":700,"money":1400},"gems",120), "lead_mine":({"wood":500,"iron":300,"stones":450,"money":600},"lead",900), "stone_quarry":({"wood":300,"money":350},"stones",2200), "marble_quarry":({"wood":600,"iron":250,"stones":300,"money":750},"marble",700)}
 
 def connect():
     s=load(); kwargs={"row_factory":dict_row,"connect_timeout":10}
@@ -148,7 +148,7 @@ def connect():
 def initialize():
     with connect() as c:
         c.execute(DDL)
-        for key in ("coal", "silver", "jewelry", "tools"):
+        for key in RESOURCES:
             c.execute(
                 "INSERT INTO kok_resources(player_id,key,amount) "
                 "SELECT id,%s,0 FROM kok_players ON CONFLICT(player_id,key) DO NOTHING",
@@ -187,7 +187,7 @@ def seed_player(conn, player_id, realm_id=None):
 # Six-hour settlements credit one quarter of these values.
 BUILDING_DAILY_INCOME = {
     "stone_factory": 700, "wood_factory": 700, "iron_factory": 900,
-    "gold_mine": 2500, "farm": 800, "animal_farm": 1000,
+    "gold_mine": 2500, "iron_mine": 1700, "silver_mine": 2100, "copper_mine": 1300, "salt_mine": 900, "gem_mine": 6000, "lead_mine": 1000, "stone_quarry": 900, "marble_quarry": 2600, "farm": 800, "animal_farm": 1000,
     "clothes_factory": 1500, "bank": 12000,
     "swordsmen_camp": 900, "gunmen_camp": 1200,
     "cavalry_swordsmen_camp": 1800, "cavalry_gunmen_camp": 2200,
@@ -196,3 +196,6 @@ BUILDING_DAILY_INCOME = {
     "medium_shipyard": 7000, "large_shipyard": 10000,
     "coal_mine": 1800, "blacksmith": 2600, "goldsmith": 4200, "silversmith": 3000,
 }
+
+
+# One gold coin is worth ten silver coins in the game economy.\nCURRENCY_RATES = {"money": 1, "gold_coin": 10}\nRESOURCE_PRIORITY = ("money", "gold_coin", "food", "wood", "meat", "iron", "gold", "silver", "stones", "coal", "copper", "salt", "lead", "marble", "gems", "clothes", "jewelry", "tools")\n\ndef resource_sort_key(key):\n    try:\n        return RESOURCE_PRIORITY.index(key)\n    except ValueError:\n        return len(RESOURCE_PRIORITY)\n
