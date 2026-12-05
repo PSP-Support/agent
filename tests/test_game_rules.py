@@ -1,27 +1,36 @@
 import unittest
-from medieval_app.db import RESOURCES, UNITS, BUILDINGS, resource_unit, unit_count_unit
+from medieval_app.db import RESOURCES, UNITS, BUILDINGS, resource_unit, unit_count_unit, CURRENCY_RATES, resource_sort_key
 
 class StarterCatalogTests(unittest.TestCase):
     def test_eight_original_resources_keep_their_starting_values(self):
         original = {"money", "gold", "iron", "stones", "wood", "food", "meat", "clothes"}
         self.assertTrue(original.issubset(RESOURCES))
         self.assertTrue(all(RESOURCES[key] == 2000 for key in original))
-        self.assertTrue({"coal", "silver", "jewelry", "tools"}.issubset(RESOURCES))
-        self.assertTrue(all(RESOURCES[key] == 0 for key in ("coal", "silver", "jewelry", "tools")))
+        self.assertTrue({"coal", "silver", "jewelry", "tools", "gold_coin", "copper", "salt", "gems", "lead", "marble"}.issubset(RESOURCES))
+        self.assertTrue(all(RESOURCES[key] == 0 for key in ("coal", "silver", "jewelry", "tools", "gold_coin", "copper", "salt", "gems", "lead", "marble")))
     def test_eleven_unit_types_start_at_fifteen_hundred(self):
         self.assertEqual(len(UNITS), 11)
         self.assertTrue(all(v == 1500 for v in UNITS.values()))
-    def test_twenty_two_buildings_have_cost_and_production(self):
-        self.assertEqual(len(BUILDINGS), 22)
+    def test_expanded_building_catalog_has_cost_and_production(self):
+        self.assertGreaterEqual(len(BUILDINGS), 30)
         self.assertTrue(all(cost and output > 0 and product for cost, product, output in BUILDINGS.values()))
+        self.assertTrue({"iron_mine", "silver_mine", "copper_mine", "salt_mine", "gem_mine", "lead_mine", "stone_quarry", "marble_quarry"}.issubset(BUILDINGS))
 
 class AssetMeasurementTests(unittest.TestCase):
+    def test_gold_coin_is_more_valuable_than_silver_coin(self):
+        self.assertEqual(CURRENCY_RATES["gold_coin"], 10 * CURRENCY_RATES["money"])
+
+    def test_resources_follow_importance_order(self):
+        self.assertLess(resource_sort_key("food"), resource_sort_key("gold"))
+        self.assertLess(resource_sort_key("money"), resource_sort_key("food"))
+
     def test_resources_have_explicit_measurement_units(self):
         expected = {
-            "money": "سکه", "gold": "گرم", "silver": "گرم",
-            "iron": "تن", "stones": "تن", "wood": "متر مکعب",
+            "money": "سکه نقره", "gold_coin": "سکه طلا", "gold": "گرم", "silver": "گرم",
+            "iron": "تن", "stones": "تن", "wood": "متر مربع",
             "food": "تن", "meat": "تن", "coal": "تن",
             "clothes": "دست", "jewelry": "قطعه", "tools": "قطعه",
+            "copper": "تن", "salt": "تن", "gems": "قیراط", "lead": "تن", "marble": "تن",
         }
         for key, unit in expected.items():
             self.assertEqual(resource_unit(key), unit)
