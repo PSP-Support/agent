@@ -444,7 +444,16 @@ def register(bot, owner_id):
                     "ابتدا معادن یا کارگاه‌ها را انتخاب کنید.",
                     q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"
                 ); return
-            elif key=="army": txt="⚔️ <b>سپاه قلمرو</b>\nموجودی نیروها در بخش دارایی نمایش داده می‌شود. آموزش نیرو از اردوگاه‌های مربوط انجام می‌شود."
+            elif key=="army":
+                units=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
+                equipment=c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
+                unit_text="\n".join(unit_line(x) for x in units)
+                equipment_text="\n".join(f"{EQUIPMENT_EMOJI.get(x['key'],'📦')} <b>{html.escape(EQUIPMENT_LABELS.get(x['key'],x['key']))}</b>: <b>{x['amount']:,}</b> <i>{EQUIPMENT_UNITS.get(x['key'],'عدد')}</i>" for x in equipment if x["amount"]) or "تجهیزاتی در انبار نیست."
+                txt=f"<b>⚔️ سپاه قلمرو</b>\n\n<b>نیروهای آماده</b>\n<blockquote>{unit_text}</blockquote>\n\n<b>🛡️ تجهیزات انبار</b>\n<blockquote>{equipment_text}</blockquote>"
+                kb=types.InlineKeyboardMarkup()
+                kb.add(styled_button("🛠️ تولید تجهیزات سپاه",callback_data="equipment:home"))
+                kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
+                bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="diplomacy":
                 others=c.execute("SELECT id,realm FROM kok_players WHERE id<>%s ORDER BY realm LIMIT 30",(pid,)).fetchall()
                 kb=types.InlineKeyboardMarkup(row_width=1)
@@ -453,7 +462,11 @@ def register(bot, owner_id):
                 bot.edit_message_text("🤝 <b>درخواست پیمان با قلمروها</b>",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="market":
                 offers=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id WHERE o.status='open' ORDER BY o.id DESC LIMIT 20").fetchall()
-                txt="💱 <b>بازار آزاد</b>\n"+("\n".join(f"#{x['id']} {x['realm']} — {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} — {x['price']} سکه" for x in offers) if offers else "هنوز پیشنهادی ثبت نشده است.")
+                txt="<b>💱 بازار و تجارت</b>\n\n"+("\n".join(f"#{x['id']} {x['realm']} — {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} — {x['price']} سکه" for x in offers) if offers else "هنوز پیشنهاد تجاری ثبت نشده است.")
+                kb=types.InlineKeyboardMarkup()
+                kb.add(styled_button("🛡️ تجهیزات و ملزومات سپاه",callback_data="equipment:home"))
+                kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
+                bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             else: txt="بخش موردنظر در دسترس نیست."
         kb=types.InlineKeyboardMarkup(); kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
         bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
