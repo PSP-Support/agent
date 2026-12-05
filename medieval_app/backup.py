@@ -32,9 +32,7 @@ def _tables(conn) -> list[str]:
     rows = conn.execute(
         """SELECT table_name FROM information_schema.tables
            WHERE table_schema=current_schema() AND table_type='BASE TABLE'
-             AND (table_name LIKE 'game\\_%' ESCAPE '\\'
-               OR table_name LIKE 'kok\\_%' ESCAPE '\\'
-               OR table_name='bot_backup_state')
+             AND (left(table_name,5) IN ('game_','kok_') OR table_name='bot_backup_state')
            ORDER BY table_name"""
     ).fetchall()
     return [row["table_name"] for row in rows]
@@ -64,6 +62,7 @@ def _decrypt(data: bytes, passphrase: str) -> bytes:
 
 
 def create_backup(conn, passphrase: str | None = None, compress: bool = True) -> tuple[bytes, dict]:
+    conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
     names = _tables(conn)
     tables = {}
     for name in names:
