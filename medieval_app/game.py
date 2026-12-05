@@ -930,7 +930,7 @@ def register(bot, owner_id):
         kb=types.InlineKeyboardMarkup(row_width=2)
         for i in range(0,len(TRADE_GOODS),2):
             pair=TRADE_GOODS[i:i+2]
-            kb.row(*[styled_button(f"{RESOURCE_EMOJIS.get(k,'📦')} {resource_label(k)} · {stock.get(k,0):,}",callback_data=f"{prefix}:{k}") for k in pair])
+            kb.row(*[styled_button(f"{RESOURCE_EMOJIS.get(k,'📦')} {resource_label(k)}",callback_data=f"{prefix}:{k}") for k in pair])
         kb.add(styled_button("🔙 لغو و بازگشت به بازار",callback_data="trade:cancel"))
         return kb,stock
 
@@ -965,7 +965,7 @@ def register(bot, owner_id):
         TRADE_WAITING[q.from_user.id]={"step":"give_qty","target_id":target_id}
         kb,stock=trade_resource_keyboard("trade:give",q.from_user.id,"کالای ارسالی")
         bot.answer_callback_query(q.id)
-        bot.edit_message_text(f"🏰 <b>مقصد: {html.escape(target['realm'])}</b>\n\n<b>📦 کالایی را که می‌دهید انتخاب کنید</b>\nموجودی فعلی هر کالا کنار نام آن آمده است.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+        bot.edit_message_text(f"🏰 <b>مقصد: {html.escape(target['realm'])}</b>\n\n<b>📦 کالایی را که می‌دهید انتخاب کنید</b>",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("trade:give:"))
     def trade_give_resource(q):
