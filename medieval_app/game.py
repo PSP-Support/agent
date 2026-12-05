@@ -155,6 +155,7 @@ def register(bot, owner_id):
                 equipment=c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
             resource_lines="\n".join(resource_line(x) for x in resources) or "ثبت نشده"
             equipment_lines="\n".join(f"{EQUIPMENT_EMOJI.get(x['key'],'📦')} <b>{html.escape(EQUIPMENT_LABELS.get(x['key'],x['key']))}</b>: <b>{x['amount']:,}</b> <i>{EQUIPMENT_UNITS.get(x['key'],'عدد')}</i>" for x in equipment if x["amount"]) or "هنوز تجهیزاتی تولید نشده است."
+            unit_lines="\n".join(unit_line(x) for x in units) or "ثبت نشده"
             bot.send_message(m.chat.id,
                 f"<b>📊 وضعیت فرمانروایی</b>\n\n<blockquote>🏰 قلمرو: <b>{html.escape(p['realm'])}</b>\n👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر\n🏛 رضایت عمومی: <b>{p['public_morale']}٪</b></blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>{resource_lines}</blockquote>\n\n<b>⚔️ نیروها</b>\n<blockquote>{unit_lines}</blockquote>\n\n<b>🛡️ انبار تجهیزات سپاه</b>\n<blockquote>{equipment_lines}</blockquote>",
                 parse_mode="HTML")
@@ -433,7 +434,7 @@ def register(bot, owner_id):
             if key in ("realm","stats"):
                 r=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
                 u=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
-                txt=f"<b>🏰 {html.escape(p['realm'])}</b>\n\n<blockquote>👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر</blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>"+"\n".join(resource_line(x) for x in r)+"</blockquote>\n\n<b>⚔️ سپاه و تجهیزات</b>\n<blockquote>"+"\n".join(unit_line(x) for x in u)+"</blockquote>"
+                txt=f"<b>🏰 {html.escape(p['realm'])}</b>\n\n<blockquote>👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر\\n🏛 رضایت عمومی: <b>{p['public_morale']}٪</b></blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>"+"\n".join(resource_line(x) for x in r)+"</blockquote>\n\n<b>⚔️ سپاه و تجهیزات</b>\n<blockquote>"+"\n".join(unit_line(x) for x in u)+"</blockquote>"
             elif key=="economy":
                 kb=types.InlineKeyboardMarkup(row_width=2)
                 kb.add(styled_button("⛏️ معادن",callback_data="economy:mines"))
