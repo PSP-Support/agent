@@ -1,4 +1,4 @@
-from flask import Flask, Response, request, session, redirect, url_for, render_template_string, abort
+from flask import Flask, Response, request, session, redirect, url_for, render_template_string, abort, send_file
 from werkzeug.middleware.proxy_fix import ProxyFix
 from functools import wraps
 from datetime import datetime, timezone, timedelta
@@ -8,6 +8,7 @@ from .db import (
     resource_unit, unit_count_unit, resource_sort_key, resource_importance, unit_sort_key, equipment_sort_key, seed_player,
 )
 from .config import load
+from .backup import create_backup, decode_backup, restore_backup, backup_directory, save_backup, list_backups
 import hashlib
 import hmac
 import html
@@ -459,7 +460,7 @@ html[lang="fa"] .chart-card h3 {
   unicode-bidi: plaintext;
 }
 </style><div class="layout" id="adminLayout"><aside class="side"><button type="button" class="sidebar-close" id="sidebarClose" aria-label="بستن منو" title="بستن منو">✕ <span>بستن منو</span></button><div class="side-brand"><div class="brand-mark">♛</div><div class="brand-copy"><div class="brand-title">شاه شاهان</div><div class="brand-sub">مرکز فرماندهی امپراتوری</div></div></div><div class="nav-caption">مدیریت سامانه</div><nav>
-<a href="/"><span class="nav-ico">🏠</span><span class="nav-label">نمای کلی</span></a><a href="/?tab=applications"><span class="nav-ico">📜</span><span class="nav-label">درخواست‌های فرمانروایی</span></a><a href="/?tab=players"><span class="nav-ico">👥</span><span class="nav-label">بازیکنان و قلمروها</span></a><a href="/?tab=economy"><span class="nav-ico">💰</span><span class="nav-label">اقتصاد و دارایی‌ها</span></a><a href="/?tab=market"><span class="nav-ico">💱</span><span class="nav-label">بازار و قراردادها</span></a><a href="/?tab=diplomacy"><span class="nav-ico">🤝</span><span class="nav-label">دیپلماسی</span></a><a href="/?tab=broadcast"><span class="nav-ico">📣</span><span class="nav-label">پیام همگانی</span></a><a href="/?tab=updates"><span class="nav-ico">🔔</span><span class="nav-label">اطلاعیه به‌روزرسانی</span></a><a href="/?tab=channels"><span class="nav-ico">📡</span><span class="nav-label">کانال‌ها</span></a><a href="/?tab=settings"><span class="nav-ico">⚙️</span><span class="nav-label">تنظیمات بازی</span></a><a href="/?tab=reports"><span class="nav-ico">📊</span><span class="nav-label">گزارش‌ها و رویدادها</span></a></nav><div class="side-footer"><a class="logout" href="/logout"><span>⏻</span><span class="logout-label">خروج امن</span></a></div></aside><div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div><main class="main"><div class="top"><div class="top-start"><button type="button" class="menu-toggle" id="sidebarToggle" aria-label="باز و بسته کردن منو">☰</button><div><h1>{{ title }}</h1><p class="muted">سامانه مدیریتی بازی شاه شاهان · دوره قرون‌وسطی</p></div></div><div class="top-actions"><span class="top-chip"><span class="live-dot"></span> سامانه مدیریت</span><span class="badge good">♛ دسترسی مالک سامانه</span></div></div>{% if notice %}<div class="notice">{{notice}}</div>{% endif %}{{ body|safe }}</main></div><script>(function(){const l=document.getElementById('adminLayout'),toggle=document.getElementById('sidebarToggle'),close=document.getElementById('sidebarClose'),backdrop=document.getElementById('sidebarBackdrop');if(!l||!toggle||!close)return;const mobile=()=>window.matchMedia('(max-width:720px)').matches;const shut=()=>{l.classList.remove('mobile-open');if(!mobile())l.classList.add('sidebar-hidden')};toggle.addEventListener('click',()=>{if(mobile()){l.classList.toggle('mobile-open')}else{l.classList.toggle('sidebar-hidden');l.classList.remove('sidebar-collapsed')}});close.addEventListener('click',shut);if(backdrop)backdrop.addEventListener('click',shut);document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});const mq=window.matchMedia('(max-width:720px)');const sync=()=>{l.classList.remove('mobile-open','sidebar-hidden','sidebar-collapsed')};if(mq.addEventListener)mq.addEventListener('change',sync);document.querySelectorAll('.side nav a').forEach(a=>{const t=new URL(a.href,location.href),c=new URL(location.href);if(t.pathname===c.pathname&&(t.searchParams.get('tab')||'overview')===(c.searchParams.get('tab')||'overview'))a.classList.add('active');a.addEventListener('click',()=>{if(mobile())l.classList.remove('mobile-open')})})})();</script></html></html>"""
+<a href="/"><span class="nav-ico">🏠</span><span class="nav-label">نمای کلی</span></a><a href="/?tab=applications"><span class="nav-ico">📜</span><span class="nav-label">درخواست‌های فرمانروایی</span></a><a href="/?tab=players"><span class="nav-ico">👥</span><span class="nav-label">بازیکنان و قلمروها</span></a><a href="/?tab=economy"><span class="nav-ico">💰</span><span class="nav-label">اقتصاد و دارایی‌ها</span></a><a href="/?tab=market"><span class="nav-ico">💱</span><span class="nav-label">بازار و قراردادها</span></a><a href="/?tab=diplomacy"><span class="nav-ico">🤝</span><span class="nav-label">دیپلماسی</span></a><a href="/?tab=broadcast"><span class="nav-ico">📣</span><span class="nav-label">پیام همگانی</span></a><a href="/?tab=updates"><span class="nav-ico">🔔</span><span class="nav-label">اطلاعیه به‌روزرسانی</span></a><a href="/?tab=channels"><span class="nav-ico">📡</span><span class="nav-label">کانال‌ها</span></a><a href="/?tab=settings"><span class="nav-ico">⚙️</span><span class="nav-label">تنظیمات بازی</span></a><a href="/?tab=backup"><span class="nav-ico">💾</span><span class="nav-label">پشتیبان‌گیری و بازیابی</span></a><a href="/?tab=reports"><span class="nav-ico">📊</span><span class="nav-label">گزارش‌ها و رویدادها</span></a></nav><div class="side-footer"><a class="logout" href="/logout"><span>⏻</span><span class="logout-label">خروج امن</span></a></div></aside><div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div><main class="main"><div class="top"><div class="top-start"><button type="button" class="menu-toggle" id="sidebarToggle" aria-label="باز و بسته کردن منو">☰</button><div><h1>{{ title }}</h1><p class="muted">سامانه مدیریتی بازی شاه شاهان · دوره قرون‌وسطی</p></div></div><div class="top-actions"><span class="top-chip"><span class="live-dot"></span> سامانه مدیریت</span><span class="badge good">♛ دسترسی مالک سامانه</span></div></div>{% if notice %}<div class="notice">{{notice}}</div>{% endif %}{{ body|safe }}</main></div><script>(function(){const l=document.getElementById('adminLayout'),toggle=document.getElementById('sidebarToggle'),close=document.getElementById('sidebarClose'),backdrop=document.getElementById('sidebarBackdrop');if(!l||!toggle||!close)return;const mobile=()=>window.matchMedia('(max-width:720px)').matches;const shut=()=>{l.classList.remove('mobile-open');if(!mobile())l.classList.add('sidebar-hidden')};toggle.addEventListener('click',()=>{if(mobile()){l.classList.toggle('mobile-open')}else{l.classList.toggle('sidebar-hidden');l.classList.remove('sidebar-collapsed')}});close.addEventListener('click',shut);if(backdrop)backdrop.addEventListener('click',shut);document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});const mq=window.matchMedia('(max-width:720px)');const sync=()=>{l.classList.remove('mobile-open','sidebar-hidden','sidebar-collapsed')};if(mq.addEventListener)mq.addEventListener('change',sync);document.querySelectorAll('.side nav a').forEach(a=>{const t=new URL(a.href,location.href),c=new URL(location.href);if(t.pathname===c.pathname&&(t.searchParams.get('tab')||'overview')===(c.searchParams.get('tab')||'overview'))a.classList.add('active');a.addEventListener('click',()=>{if(mobile())l.classList.remove('mobile-open')})})})();</script></html></html>"""
 LOGIN = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ورود مدیر | شاه شاهان</title><style>
 @font-face{font-family:"Shafigh Mazar";src:url("/assets/shafigh-mazar.ttf?v=2") format("truetype");font-style:normal;font-weight:400;font-display:swap}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:28px;background:radial-gradient(ellipse at 18% 18%,#0b3156 0,transparent 36%),radial-gradient(ellipse at 88% 90%,#092342 0,transparent 30%),#070b14;color:#eaf3ff;font-family:Tahoma,"Segoe UI",sans-serif}.login-shell{width:min(980px,100%);min-height:570px;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;border:1px solid #1e3d5d;border-radius:26px;background:#0b1422;box-shadow:0 28px 90px #0009,0 0 45px #087cff18;animation:loginIn .55s ease both}.login-form-side{padding:58px 54px;display:flex;flex-direction:column;justify-content:center}.login-form-side h2{font:30px "Shafigh Mazar",Tahoma,sans-serif;margin:0 0 12px}.login-form-side p{color:#91a8c3;line-height:2;font-size:13px;margin:0 0 26px}.login-form-side input{width:100%;padding:15px 16px;margin:8px 0 14px;border-radius:12px;border:1px solid #29435f;background:#081321;color:#f2f8ff;font:18px Tahoma,sans-serif;letter-spacing:5px;text-align:center}.login-form-side input:focus{outline:3px solid #168bff24;border-color:#168bff}.login-form-side button{width:100%;padding:14px;border:1px solid #299fff;border-radius:12px;background:linear-gradient(110deg,#0877d7,#159eff);color:#fff;font:14px Tahoma,sans-serif;cursor:pointer;box-shadow:0 8px 24px #0788ff24}.login-error{padding:10px 12px;margin:0 0 12px;border:1px solid #843047;border-radius:10px;background:#3a1721;color:#ffb8c6;font-size:12px}.login-brand-side{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:42px;background:radial-gradient(circle at 50% 42%,#0d3760 0,#0a2039 34%,#091522 72%);border-right:1px solid #1d3b5b;overflow:hidden}.login-brand-side:before,.login-brand-side:after{content:"";position:absolute;width:360px;height:360px;border:1px solid #168bff2c;border-radius:50%;box-shadow:0 0 45px #168bff12,inset 0 0 45px #168bff0b}.login-brand-side:after{width:270px;height:270px;border-style:dashed;animation:slowSpin 38s linear infinite}.login-crest{position:relative;z-index:1;width:150px;height:150px;display:grid;place-items:center;border:1px solid #2a9fff;border-radius:42px;background:linear-gradient(145deg,#123b62,#0a1a2d);font-size:76px;color:#b8e4ff;box-shadow:0 0 55px #0788ff38,inset 0 0 32px #168bff20;text-shadow:0 0 25px #55bdff}.login-brand-title{position:relative;z-index:1;margin:28px 0 8px;font-size:31px;color:#f2f8ff;text-shadow:0 0 22px #168bff55}.login-brand-sub{position:relative;z-index:1;color:#8fb6d8;font-size:12px;letter-spacing:1px}.login-brand-line{position:relative;z-index:1;width:90px;height:2px;margin:22px 0;background:linear-gradient(90deg,transparent,#168bff,transparent);box-shadow:0 0 14px #168bff}.login-foot{margin-top:30px!important;font-size:11px!important;color:#627f9e!important}
@@ -665,6 +666,45 @@ def create_app(bot=None):
             rows = "".join(f"<tr><td>{html.escape(x['key'])}</td><td>{html.escape(x['value'])}</td></tr>" for x in settings)
             body = f"""<div class='card'><h3>ثبت یا به‌روزرسانی تنظیم بازی</h3><form method='post' action='/setting' class='form-row'><input type='hidden' name='csrf' value='{token}'><input name='key' maxlength='80' placeholder='کلید تنظیم' required><input name='value' maxlength='500' placeholder='مقدار' required><button>ذخیره تنظیم</button></form></div><div class='card'><h3>تنظیمات ذخیره‌شده</h3><div class='table-wrap'><table><tr><th>کلید</th><th>مقدار</th></tr>{rows or '<tr><td colspan=2>تنظیمی ثبت نشده است.</td></tr>'}</table></div></div>"""
             title = "تنظیمات بازی"
+        elif tab == "backup":
+            directory = backup_directory()
+            backups = list_backups(directory)
+            rows = "".join(
+                f"<tr><td>{html.escape(x['name'])}</td><td>{x['modified']:%Y-%m-%d %H:%M} UTC</td><td>{x['size']:,} بایت</td></tr>"
+                for x in backups
+            )
+            interval = max(1, int(float(os.getenv("BACKUP_INTERVAL_HOURS", "6") or 6)))
+            enabled = os.getenv("BACKUP_ENABLED", "true").lower() != "false"
+            passphrase_ready = bool(os.getenv("BACKUP_PASSPHRASE"))
+            body = f"""
+            <div class='grid'>
+              <div class='card'><div class='metric'><span class='muted'>نسخه‌های ذخیره‌شده</span><span class='metric-icon'>💾</span></div><div class='num'>{len(backups)}</div></div>
+              <div class='card'><div class='metric'><span class='muted'>فاصله زمان‌بندی</span><span class='metric-icon'>⏱️</span></div><div class='num'>{interval} ساعت</div></div>
+              <div class='card'><div class='metric'><span class='muted'>رمزگذاری فایل</span><span class='metric-icon'>🔐</span></div><div class='num' style='font-size:20px'>{'فعال' if passphrase_ready else 'غیرفعال'}</div></div>
+            </div>
+            <div class='card'>
+              <div class='section-title'><h3>💾 مرکز پشتیبان‌گیری شاه شاهان</h3><span class='badge {'good' if enabled else 'warn'}'>{'زمان‌بندی مجاز' if enabled else 'زمان‌بندی خاموش'}</span></div>
+              <p class='muted'>از اطلاعات بازی و پنل نسخه پشتیبان تهیه کنید. فایل شامل جدول‌های بازی با پیشوندهای game_ و kok_ است.</p>
+              <div class='form-row'>
+                <form method='post' action='/backup/create'><input type='hidden' name='csrf' value='{token}'><button class='primary'>📥 تهیه و دریافت بکاپ کامل</button></form>
+              </div>
+              <p class='muted'>مسیر ذخیره محلی: <b dir='ltr'>{html.escape(str(directory))}</b> · حداکثر نسخه‌ها: {max(1, int(os.getenv('BACKUP_KEEP','8') or 8))}</p>
+              <p class='muted'>{'🔐 فایل‌ها با رمز عبور BACKUP_PASSPHRASE رمزگذاری می‌شوند.' if passphrase_ready else '⚠️ BACKUP_PASSPHRASE تنظیم نشده؛ فایل دانلودی رمزگذاری نخواهد شد.'}</p>
+              <p class='muted'>برای ماندگاری نسخه‌ها در Railway، مسیر BACKUP_DIR را روی Volume دائمی تنظیم کنید.</p>
+            </div>
+            <div class='card'>
+              <div class='section-title'><h3>♻️ بازیابی نسخه پشتیبان</h3></div>
+              <p class='muted'>بازیابی اطلاعات فعلی را جایگزین می‌کند. قبل از بازیابی، یک نسخه ایمنی در مسیر ذخیره محلی ثبت می‌شود؛ اگر ذخیره نسخه ایمنی ممکن نباشد، بازیابی انجام نمی‌شود.</p>
+              <form method='post' action='/backup/restore' enctype='multipart/form-data' class='form-row' onsubmit="return confirm('تمام اطلاعات فعلی با اطلاعات فایل جایگزین می‌شود. ادامه می‌دهید؟')">
+                <input type='hidden' name='csrf' value='{token}'>
+                <input type='file' name='backup_file' accept='.json,.gz,.enc' required>
+                <label style='display:flex;align-items:center;gap:8px'><input type='checkbox' name='confirm_restore' required> جایگزینی کامل اطلاعات را تأیید می‌کنم</label>
+                <button class='danger' type='submit'>♻️ بازیابی بکاپ</button>
+              </form>
+            </div>
+            <div class='card'><div class='section-title'><h3>📚 نسخه‌های موجود</h3><span class='badge'>{len(backups)} فایل</span></div><div class='table-wrap'><table><tr><th>نام فایل</th><th>زمان ایجاد</th><th>حجم</th></tr>{rows or "<tr><td colspan='3'>هنوز نسخه‌ای در مسیر محلی ذخیره نشده است.</td></tr>"}</table></div></div>
+            """
+            title = "پشتیبان‌گیری و بازیابی"
         elif tab == "reports":
             rows = "".join(f"<tr><td>{html.escape(x['action'])}</td><td>{html.escape(str(x['detail']))}</td><td>{x['created_at']:%Y-%m-%d %H:%M}</td></tr>" for x in logs)
             body = "<div class='grid'>" + "".join(f"<div class='card'><div class='muted'>{label}</div><div class='num'>{stats[key]}</div></div>" for key,label in [("players","فرمانروایان"),("offers","پیشنهادهای فعال بازار"),("battles","نبردهای ثبت‌شده"),("diplomacy","درخواست‌های دیپلماتیک"),("applications","درخواست‌های فرمانروایی"),("wars","جنگ‌های فعال")]) + "</div><div class='card'><h3>گزارش اقدامات مدیریتی</h3><div class='table-wrap'><table><tr><th>عملیات</th><th>جزئیات</th><th>زمان</th></tr>" + (rows or "<tr><td colspan='3'>هنوز عملیاتی ثبت نشده است.</td></tr>") + "</table></div></div>"
@@ -764,6 +804,59 @@ def create_app(bot=None):
                       (player_id,key,new))
             audit(c, "player.asset.adjust", {"player_id":player_id,"kind":kind,"key":key,"old":old,"new":new})
         return redirect(url_for("player_detail", player_id=player_id, notice="دارایی بازیکن به‌روزرسانی شد."))
+
+    @app.post("/backup/create")
+    @owner
+    def backup_create():
+        verify_csrf()
+        passphrase = os.getenv("BACKUP_PASSPHRASE") or None
+        with connect() as c:
+            payload, meta = create_backup(c, passphrase=passphrase, compress=True)
+        local_saved = False
+        try:
+            keep = max(1, int(os.getenv("BACKUP_KEEP", "8") or 8))
+            save_backup(backup_directory(), meta["filename"], payload, keep)
+            local_saved = True
+        except OSError:
+            app.logger.exception("Could not save local backup copy")
+        response = send_file(
+            __import__("io").BytesIO(payload),
+            mimetype="application/octet-stream",
+            as_attachment=True,
+            download_name=meta["filename"],
+            max_age=0,
+        )
+        response.headers["X-Backup-Local-Saved"] = "true" if local_saved else "false"
+        return response
+
+    @app.post("/backup/restore")
+    @owner
+    def backup_restore():
+        verify_csrf()
+        if request.form.get("confirm_restore") != "on":
+            abort(400, "تأیید بازیابی الزامی است.")
+        upload = request.files.get("backup_file")
+        if not upload or not upload.filename or len(upload.filename) > 180:
+            abort(400, "فایل بکاپ انتخاب نشده است.")
+        payload = upload.read(50 * 1024 * 1024 + 1)
+        if not payload or len(payload) > 50 * 1024 * 1024:
+            abort(413, "حجم فایل بکاپ نامعتبر یا بیش از ۵۰ مگابایت است.")
+        passphrase = os.getenv("BACKUP_PASSPHRASE") or None
+        envelope = decode_backup(payload, passphrase=passphrase)
+        # A persistent safety copy is mandatory before replacing live data.
+        with connect() as c:
+            safety_payload, safety_meta = create_backup(c, passphrase=passphrase, compress=True)
+        try:
+            keep = max(1, int(os.getenv("BACKUP_KEEP", "8") or 8))
+            safety_path = save_backup(backup_directory(), safety_meta["filename"], safety_payload, keep)
+        except OSError as exc:
+            abort(503, "نسخه ایمنی در فضای ذخیره‌سازی ثبت نشد؛ بازیابی برای حفاظت از داده‌ها متوقف شد.")
+        with connect() as c:
+            result = restore_backup(c, envelope)
+            audit(c, "backup.restore", {"tables": result["tables"], "rows": result["rows"], "safety_file": safety_path.name})
+        return redirect("/?tab=backup&notice=" + __import__("urllib.parse", fromlist=["quote"]).quote(
+            f"بازیابی موفق بود؛ جدول‌ها: {result['tables']}، ردیف‌ها: {result['rows']}، بازیکنان: {result['players']}."
+        ))
 
     @app.post("/application/<int:application_id>/decision")
     @owner
