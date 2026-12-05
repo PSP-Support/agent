@@ -130,9 +130,11 @@ def settle_cycle(conn, cycle_start):
             "realm": player["realm"],
             "cycle_start": cycle_start.isoformat(),
             "money_before": money_before,
-            "money_added": cash_income,
-            "money_after": money_before + cash_income,
-            "resources_added": resources_added,
+            "money_added": total_cash_income,
+            "building_income": cash_income,
+            "tax_income": tax_income,
+            "money_after": money_before + total_cash_income,
+            "public_effect": public_effect,
             "units_added": units_added,
             "buildings": building_rows,
         }
@@ -156,7 +158,9 @@ def _render_report(report):
         "<b>💰 وضعیت خزانه</b>",
         "<blockquote>",
         f"• موجودی پیش از واریز: <b>{report['money_before']:,}</b> <i>سکه</i>",
-        f"• مبلغ واریزی این دوره: <b>+{report['money_added']:,}</b> <i>سکه</i>",
+        f"• درآمد ساختمان‌ها: <b>+{report.get('building_income', report['money_added']):,}</b> <i>سکه</i>",
+        f"• مالیات دریافتی: <b>+{report.get('tax_income', 0):,}</b> <i>سکه</i>",
+        f"• مجموع واریزی این دوره: <b>+{report['money_added']:,}</b> <i>سکه</i>",
         f"• موجودی نهایی خزانه: <b>{report['money_after']:,}</b> <i>سکه</i>",
         "</blockquote>",
         "",
@@ -176,6 +180,23 @@ def _render_report(report):
             lines.append(f"• {UNIT_EMOJI.get(key, '⚔️')} <b>{html.escape(unit_label(key))}</b>: <b>+{amount:,}</b> <i>{html.escape(unit_count_unit(key))}</i>")
     else:
         lines.append("• در این دوره نیروی تازه‌ای تولید نشد.")
+    lines.extend(["</blockquote>", "", "<b>🏛 رضایت عمومی و وضعیت مردم</b>", "<blockquote>"])
+    effect = report.get("public_effect", {})
+    if effect:
+        lines.append(f"• رضایت عمومی: <b>{effect.get('morale_before', 0)}٪ ← {effect.get('morale_after', 0)}٪</b>")
+        lines.append(f"• جمعیت: <b>{effect.get('population_before', 0):,}</b> ← <b>{effect.get('population_after', 0):,}</b> نفر")
+        lines.append(f"• درآمد مالیاتی: <b>+{effect.get('tax_income', 0):,}</b> <i>سکه</i>")
+        if effect.get("battle_count"):
+            lines.append(f"• درگیری‌های ثبت‌شده: <b>{effect['battle_count']}</b> مورد")
+        shortages = effect.get("shortages", {})
+        if shortages:
+            lines.append("<b>⚠️ کمبودهای معیشتی</b>")
+            for key, item in shortages.items():
+                lines.append(f"• {html.escape(resource_label(key))}: کسری <b>{item['missing']:,}</b> <i>{html.escape(resource_unit(key))}</i>")
+        if effect.get("population_loss"):
+            lines.append(f"• کاهش جمعیت به‌دلیل رضایت زیر ۵۰٪: <b>{effect['population_loss']:,}</b> نفر")
+    else:
+        lines.append("• گزارش رضایت عمومی در دسترس نیست.")
     lines.extend(["</blockquote>", "", "<b>🏗 جزئیات ساختمان‌های فعال</b>", "<blockquote>"])
     buildings = report.get("buildings", [])
     if buildings:
@@ -191,7 +212,7 @@ def _render_report(report):
     lines.extend([
         "</blockquote>",
         "",
-        "ℹ️ هزینه نگهداری نقدی از خزانه کسر نشد؛ فقط تولید ساختمان‌ها اعمال شد.",
+        "ℹ️ مصرف منابع ضروری، رضایت عمومی و مالیات این دوره محاسبه شد.",
         f"⏭ تسویه بعدی: <b>{end:%Y-%m-%d %H:%M} UTC</b>",
     ])
     return "\n".join(lines)
