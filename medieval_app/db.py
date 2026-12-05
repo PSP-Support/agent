@@ -32,7 +32,7 @@ RESOURCE_LABELS = {
     "money": "سکه نقره", "gold_coin": "سکه طلا", "gold": "طلای خام", "iron": "آهن",
     "stones": "سنگ", "wood": "چوب", "food": "غلات و آذوقه",
     "meat": "گوشت و دام", "clothes": "پارچه و پوشاک", "coal": "زغال‌سنگ",
-    "silver": "نقره خام", "jewelry": "زیورآلات طلا", "tools": "ابزار آهنی", "copper": "مس", "salt": "نمک", "gems": "سنگ‌های قیمتی", "lead": "سرب", "marble": "مرمر",
+    "silver": "نقره خام", "jewelry": "زیورآلات", "tools": "ابزار آهنی", "copper": "مس", "salt": "نمک", "gems": "سنگ‌های قیمتی", "lead": "سرب", "marble": "مرمر",
 }
 EQUIPMENT_LABELS = {
     "sword": "شمشیر", "spear": "نیزه", "shield": "سپر",
