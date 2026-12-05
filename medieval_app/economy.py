@@ -5,7 +5,7 @@ import json
 import logging
 
 from psycopg.types.json import Jsonb
-from .db import BUILDINGS, BUILDING_DAILY_INCOME, connect, resource_label, unit_label, building_label
+from .db import BUILDINGS, BUILDING_DAILY_INCOME, connect, resource_label, unit_label, building_label, resource_unit, unit_count_unit
 
 UNIT_KEYS = {
     "swordsmen", "gunmen", "cavalry_swordsmen", "cavalry_gunmen",
@@ -124,23 +124,23 @@ def _render_report(report):
         f"🗓 بازه تسویه: <b>{start:%Y-%m-%d %H:%M} تا {end:%H:%M} UTC</b>",
         "",
         "💰 <b>وضعیت خزانه</b>",
-        f"• موجودی پیش از واریز: <b>{report['money_before']:,}</b>",
-        f"• مبلغ واریزی این دوره: <b>+{report['money_added']:,}</b>",
-        f"• موجودی نهایی خزانه: <b>{report['money_after']:,}</b>",
+        f"• موجودی پیش از واریز: <b>{report['money_before']:,}</b> <i>سکه</i>",
+        f"• مبلغ واریزی این دوره: <b>+{report['money_added']:,}</b> <i>سکه</i>",
+        f"• موجودی نهایی خزانه: <b>{report['money_after']:,}</b> <i>سکه</i>",
         "",
         "📦 <b>منابع تولیدشده در این دوره</b>",
     ]
     resources = report.get("resources_added", {})
     if resources:
         for key, amount in sorted(resources.items()):
-            lines.append(f"• {RESOURCE_EMOJI.get(key, '📦')} {html.escape(resource_label(key))}: <b>+{amount:,}</b>")
+            lines.append(f"• {RESOURCE_EMOJI.get(key, '📦')} <b>{html.escape(resource_label(key))}</b>: <b>+{amount:,}</b> <i>{html.escape(resource_unit(key))}</i>")
     else:
         lines.append("• در این دوره منبعی تولید نشد.")
     lines.extend(["", "⚔️ <b>نیروهای آموزش‌دیده / تجهیزات تولیدشده</b>"])
     units = report.get("units_added", {})
     if units:
         for key, amount in sorted(units.items()):
-            lines.append(f"• {UNIT_EMOJI.get(key, '⚔️')} {html.escape(unit_label(key))}: <b>+{amount:,}</b>")
+            lines.append(f"• {UNIT_EMOJI.get(key, '⚔️')} <b>{html.escape(unit_label(key))}</b>: <b>+{amount:,}</b> <i>{html.escape(unit_count_unit(key))}</i>")
     else:
         lines.append("• در این دوره نیروی تازه‌ای تولید نشد.")
     lines.extend(["", "🏗 <b>جزئیات ساختمان‌های فعال</b>"])
@@ -148,11 +148,11 @@ def _render_report(report):
     if buildings:
         for item in buildings:
             product_label = unit_label(item["product"]) if item["product"] in UNIT_KEYS else resource_label(item["product"])
-            details = [f"خزانه: <b>+{item.get('cash_income', 0):,}</b>"]
+            details = [f"خزانه: <b>+{item.get('cash_income', 0):,}</b> <i>سکه</i>"]
             if item["amount"]:
-                details.append(f"{html.escape(product_label)}: <b>+{item['amount']:,}</b>")
+                details.append(f"<b>{html.escape(product_label)}</b>: <b>+{item['amount']:,}</b> <i>{html.escape(unit_count_unit(item['product']) if item['product'] in UNIT_KEYS else resource_unit(item['product']))}</i>")
             lines.append(
-                f"• {html.escape(building_label(item['key']))} — سطح {item['level']} "
+                f"• <b>{html.escape(building_label(item['key']))}</b> — <b>سطح {item['level']}</b> "
                 f"→ " + " | ".join(details)
             )
     else:
