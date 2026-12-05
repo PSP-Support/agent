@@ -641,6 +641,10 @@ def create_app(bot=None):
                 ORDER BY r.created_at DESC LIMIT 100""").fetchall()
             offers = c.execute("""SELECT o.id,o.resource,o.quantity,o.price,o.status,o.created_at,p.realm seller_realm
                 FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id ORDER BY o.created_at DESC LIMIT 150""").fetchall()
+            trade_offers = c.execute("""SELECT t.id,t.give_resource,t.give_quantity,t.want_resource,t.want_quantity,t.status,t.created_at,
+                a.realm proposer_realm,b.realm target_realm
+                FROM kok_trade_offers t JOIN kok_players a ON a.id=t.proposer_id JOIN kok_players b ON b.id=t.target_id
+                ORDER BY t.created_at DESC LIMIT 150""").fetchall()
         token = html.escape(csrf_token())
         if tab == "players":
             rows = "".join(f"<tr><td>{p['telegram_id']}</td><td>{html.escape(str(p['display_name']))}</td><td>{html.escape(str(p['realm']))}</td><td>{p['population']:,}</td><td><span class='badge {'good' if p['public_morale']>=60 else 'warn' if p['public_morale']>=40 else 'bad'}'>{p['public_morale']}٪</span><div class='bar'><span style='width:{p['public_morale']}%'></span></div></td><td>@{html.escape(str(p['username'] or '—'))}</td><td><a href='/player/{p['id']}'>مدیریت کامل ←</a></td></tr>" for p in players)
@@ -659,7 +663,9 @@ def create_app(bot=None):
             title = "اقتصاد و دارایی‌های کل"
         elif tab == "market":
             rows = "".join(f"<tr><td>#{x['id']}</td><td>{html.escape(x['seller_realm'])}</td><td>{html.escape(resource_label(x['resource']))}</td><td>{x['quantity']:,} {html.escape(resource_unit(x['resource']))}</td><td>{x['price']:,} سکه نقره</td><td>{html.escape(x['status'])}</td><td>{('<form method=post action=/offer/'+str(x['id'])+'/close><input type=hidden name=csrf value='+token+'><button class=danger>بستن پیشنهاد</button></form>') if x['status']=='open' else '—'}</td></tr>" for x in offers)
-            body = "<div class='card'><h3>پیشنهادهای بازار و قراردادهای تجاری</h3><div class='table-wrap'><table><tr><th>شناسه</th><th>قلمرو فروشنده</th><th>کالا</th><th>مقدار</th><th>قیمت</th><th>وضعیت</th><th>عملیات</th></tr>" + (rows or "<tr><td colspan='7'>پیشنهاد تجاری ثبت نشده است.</td></tr>") + "</table></div></div>"
+            trade_status = {"pending":"در انتظار پاسخ","accepted":"انجام‌شده","rejected":"ردشده","cancelled":"لغوشده","expired":"منقضی"}
+            barter_rows = "".join(f"<tr><td>#{x['id']}</td><td>{html.escape(x['proposer_realm'])}</td><td>{html.escape(x['target_realm'])}</td><td>{html.escape(resource_label(x['give_resource']))} ×{x['give_quantity']:,}</td><td>{html.escape(resource_label(x['want_resource']))} ×{x['want_quantity']:,}</td><td>{html.escape(trade_status.get(x['status'],x['status']))}</td><td>{x['created_at']:%Y-%m-%d %H:%M}</td></tr>" for x in trade_offers)
+            body = "<div class='card'><h3>🤝 مبادلات مستقیم کالا میان قلمروها</h3><div class='table-wrap'><table><tr><th>شناسه</th><th>قلمرو پیشنهاددهنده</th><th>قلمرو مقصد</th><th>کالای ارائه‌شده</th><th>کالای درخواستی</th><th>وضعیت</th><th>زمان</th></tr>" + (barter_rows or "<tr><td colspan='7'>مبادله‌ای ثبت نشده است.</td></tr>") + "</table></div></div><div class='card'><h3>پیشنهادهای قدیمی بازار</h3><div class='table-wrap'><table><tr><th>شناسه</th><th>قلمرو فروشنده</th><th>کالا</th><th>مقدار</th><th>قیمت</th><th>وضعیت</th><th>عملیات</th></tr>" + (rows or "<tr><td colspan='7'>پیشنهاد تجاری ثبت نشده است.</td></tr>") + "</table></div></div>"
             title = "بازار و قراردادها"
         elif tab == "diplomacy":
             kind_labels = {"war": "جنگ", "alliance": "پیمان"}
