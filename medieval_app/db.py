@@ -208,3 +208,18 @@ def resource_sort_key(key):
         return RESOURCE_PRIORITY.index(key)
     except ValueError:
         return len(RESOURCE_PRIORITY)
+
+UNIT_PRIORITY = ("swordsmen", "gunmen", "cavalry_swordsmen", "cavalry_gunmen", "special_guard", "medium_cannons", "large_cannons", "small_ships", "medium_ships", "large_ships", "caravans")
+EQUIPMENT_PRIORITY = tuple(EQUIPMENT_RECIPES)
+
+def unit_sort_key(key):
+    try:
+        return UNIT_PRIORITY.index(key)
+    except ValueError:
+        return len(UNIT_PRIORITY)
+
+def equipment_sort_key(key):
+    try:
+        return EQUIPMENT_PRIORITY.index(key)
+    except ValueError:
+        return len(EQUIPMENT_PRIORITY)
