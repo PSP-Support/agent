@@ -452,7 +452,7 @@ def register(bot, owner_id):
                 equipment_text="\n".join(f"{EQUIPMENT_EMOJI.get(x['key'],'📦')} <b>{html.escape(EQUIPMENT_LABELS.get(x['key'],x['key']))}</b>: <b>{x['amount']:,}</b> <i>{EQUIPMENT_UNITS.get(x['key'],'عدد')}</i>" for x in equipment if x["amount"]) or "تجهیزاتی در انبار نیست."
                 txt=f"<b>⚔️ سپاه قلمرو</b>\n\n<b>نیروهای آماده</b>\n<blockquote>{unit_text}</blockquote>\n\n<b>🛡️ تجهیزات انبار</b>\n<blockquote>{equipment_text}</blockquote>"
                 kb=types.InlineKeyboardMarkup()
-                kb.add(styled_button("🛠️ تولید تجهیزات سپاه",callback_data="equipment:home"))
+                kb.add(styled_button("🛠️ تولید تجهیزات سپاه",callback_data="equipment:home:army"))
                 kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
                 bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="diplomacy":
@@ -468,24 +468,27 @@ def register(bot, owner_id):
                 offers=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id WHERE o.status='open' ORDER BY o.id DESC LIMIT 20").fetchall()
                 txt="<b>💱 بازار و تجارت</b>\n\n"+("\n".join(f"#{x['id']} {x['realm']} — {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} — {x['price']} سکه" for x in offers) if offers else "هنوز پیشنهاد تجاری ثبت نشده است.")
                 kb=types.InlineKeyboardMarkup()
-                kb.add(styled_button("🛡️ تجهیزات و ملزومات سپاه",callback_data="equipment:home"))
+        kb.add(styled_button("🔙 بازگشت به دسته‌ها",callback_data="equipment:home:"+origin))
                 kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
                 bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             else: txt="بخش موردنظر در دسترس نیست."
         kb=types.InlineKeyboardMarkup(); kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
         bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
-    @bot.callback_query_handler(func=lambda q: q.data == "equipment:home")
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("equipment:home"))
     def equipment_home(q):
         bot.answer_callback_query(q.id)
         kb=types.InlineKeyboardMarkup(row_width=2)
+        origin=q.data.split(":")[2] if len(q.data.split(":"))>2 else "market"
         for key,label in EQUIPMENT_CATEGORY_LABELS.items():
-            kb.add(styled_button(label,callback_data="equipment:cat:"+key))
-        kb.add(styled_button("🔙 بازگشت به بازار",callback_data="g:market"))
+            kb.add(styled_button(label,callback_data="equipment:cat:"+key+":"+origin))
+        kb.add(styled_button("🔙 بازگشت",callback_data="g:army" if origin=="army" else "g:market"))
         bot.edit_message_text("<b>🛡️ زرادخانه و ملزومات سپاه</b>\nدسته تجهیزات را انتخاب کنید؛ مواد اولیه از انبار قلمرو کسر می‌شود.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("equipment:cat:"))
     def equipment_category(q):
-        category=q.data.split(":",2)[2]
+        parts=q.data.split(":")
+        category=parts[2]
+        origin=parts[3] if len(parts)>3 else "market"
         items=[key for key,(group,_costs,_amount) in EQUIPMENT_RECIPES.items() if group==category]
         if not items:
             bot.answer_callback_query(q.id,"این دسته تجهیزات ندارد.",show_alert=True); return
@@ -494,14 +497,16 @@ def register(bot, owner_id):
             inventory={x["key"]:x["amount"] for x in c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s",(player["id"],)).fetchall()} if player else {}
         kb=types.InlineKeyboardMarkup(row_width=2)
         for i in range(0,len(items),2):
-            kb.row(*[styled_button(f"{EQUIPMENT_EMOJI[key]} {EQUIPMENT_LABELS[key]} · {inventory.get(key,0)}",callback_data="equipment:view:"+key) for key in items[i:i+2]])
+            kb.row(*[styled_button(f"{EQUIPMENT_EMOJI[key]} {EQUIPMENT_LABELS[key]} · {inventory.get(key,0)}",callback_data="equipment:view:"+key+":"+origin) for key in items[i:i+2]])
         kb.add(styled_button("🔙 بازگشت به دسته‌ها",callback_data="equipment:home"))
         bot.answer_callback_query(q.id)
         bot.edit_message_text(f"<b>{EQUIPMENT_CATEGORY_LABELS[category]}</b>\nموجودی انبار کنار نام هر وسیله آمده است.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("equipment:view:"))
     def equipment_details(q):
-        key=q.data.split(":",2)[2]
+        parts=q.data.split(":")
+        key=parts[2]
+        origin=parts[3] if len(parts)>3 else "market"
         if key not in EQUIPMENT_RECIPES:
             bot.answer_callback_query(q.id,"تجهیز پیدا نشد.",show_alert=True); return
         category,costs,output=EQUIPMENT_RECIPES[key]
@@ -514,8 +519,8 @@ def register(bot, owner_id):
         costs_text="\n".join(f"• {RESOURCE_EMOJIS.get(r,'📦')} <b>{resource_label(r)}</b>: <b>{stock.get(r,0):,}</b> / <b>{v:,}</b> <i>{resource_unit(r)}</i>"+(f" — کسری <b>{v-stock.get(r,0):,}</b>" if stock.get(r,0)<v else " — ✅ کافی") for r,v in costs.items())
         text=f"<b>{EQUIPMENT_EMOJI[key]} {EQUIPMENT_LABELS[key]}</b>\n📦 موجودی انبار: <b>{row['amount'] if row else 0:,}</b> <i>{EQUIPMENT_UNITS[key]}</i>\n🏭 تولید در هر نوبت: <b>+{output:,}</b> <i>{EQUIPMENT_UNITS[key]}</i>\n\n<b>🧾 مواد اولیه هر نوبت</b>\n<blockquote>{costs_text}</blockquote>"
         kb=types.InlineKeyboardMarkup()
-        kb.add(styled_button("🏭 تولید یک نوبت",callback_data="equipment:make:"+key))
-        kb.add(styled_button("🔙 بازگشت به دسته",callback_data="equipment:cat:"+category))
+        kb.add(styled_button("🏭 تولید یک نوبت",callback_data="equipment:make:"+key+":"+origin))
+        kb.add(styled_button("🔙 بازگشت به دسته",callback_data="equipment:cat:"+category+":"+origin))
         bot.answer_callback_query(q.id)
         bot.edit_message_text(text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
 
@@ -540,7 +545,7 @@ def register(bot, owner_id):
                 total=c.execute("SELECT amount FROM kok_equipment WHERE player_id=%s AND key=%s",(player["id"],key)).fetchone()["amount"]
             bot.answer_callback_query(q.id,"تولید با موفقیت انجام شد.")
             kb=types.InlineKeyboardMarkup()
-            kb.add(styled_button("🔙 بازگشت به تجهیزات",callback_data="equipment:cat:"+category))
+            kb.add(styled_button("🔙 بازگشت به تجهیزات",callback_data="equipment:cat:"+category+":"+origin))
             bot.edit_message_text(f"✅ <b>{EQUIPMENT_LABELS[key]}</b> تولید شد.\nمقدار تولید: <b>+{output:,}</b> <i>{EQUIPMENT_UNITS[key]}</i>\nموجودی انبار: <b>{total:,}</b> <i>{EQUIPMENT_UNITS[key]}</i>",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
         except Exception as exc:
             message=str(exc)
