@@ -36,6 +36,24 @@ def unit_line(item):
     return f"• {emoji} <b>{html.escape(unit_label(key))}</b> — <b>{item['amount']:,}</b>"
 
 
+def styled_button(*args, **kwargs):
+    """Apply Telegram's official inline-button palette by action semantics."""
+    label = str(args[0] if args else kwargs.get("text", ""))
+    callback = str(kwargs.get("callback_data") or "")
+    action = (callback + " " + label).lower()
+    danger_terms = ("reject", "decline", "delete", "remove", "cancel", "sanction", "disband", "ban", "رد", "حذف", "لغو", "اخراج", "تحریم", "انحلال")
+    success_terms = ("approve", "accept", "confirm", "purchase", "buy", "build", "upgrade", "grant", "ally", "apply", "تأیید", "تایید", "پذیرش", "خرید", "ساخت", "ارتقا", "اعطا", "پیمان", "ثبت درخواست")
+    if "style" not in kwargs:
+        if any(term in action for term in danger_terms):
+            kwargs["style"] = "danger"
+        elif any(term in action for term in success_terms):
+            kwargs["style"] = "success"
+        elif callback.startswith(("g:economy", "economy:", "build:view:")):
+            kwargs["style"] = "success"
+        else:
+            kwargs["style"] = "primary"
+    return styled_button(*args, **kwargs)
+
 def register(bot, owner_id):
     def main(chat_id, user_id, message_id=None):
         kb=types.InlineKeyboardMarkup(row_width=2)
@@ -47,16 +65,16 @@ def register(bot, owner_id):
         for i in range(0, len(main_items), 2):
             pair = main_items[i:i+2]
             kb.row(*[
-                types.InlineKeyboardButton(label,callback_data="g:"+data)
+                styled_button(label,callback_data="g:"+data)
                 for label,data in pair
             ])
         if user_id==owner_id:
             kb.row(
-                types.InlineKeyboardButton("♛ فرماندهی کل / مدیریت",callback_data="admin:home"),
-                types.InlineKeyboardButton("🔄 تازه‌سازی منو",callback_data="home")
+                styled_button("♛ فرماندهی کل / مدیریت",callback_data="admin:home"),
+                styled_button("🔄 تازه‌سازی منو",callback_data="home")
             )
         else:
-            kb.add(types.InlineKeyboardButton("🔄 تازه‌سازی منو",callback_data="home"))
+            kb.add(styled_button("🔄 تازه‌سازی منو",callback_data="home"))
         with connect() as c:
             player=c.execute("SELECT realm,display_name FROM kok_players WHERE telegram_id=%s",(user_id,)).fetchone()
         if player:
@@ -153,12 +171,12 @@ def register(bot, owner_id):
         if page=="home":
             kb=types.InlineKeyboardMarkup(row_width=2)
             items=[("📊 داشبورد و آمار","overview"),("📨 درخواست‌های فرمانروایی","applications"),("👥 مدیریت بازیکنان","players"),("🏰 قلمروها","realms"),("⚔️ نبردها","battles"),("🤝 دیپلماسی","diplomacy"),("💱 بازار و تجارت","market"),("🌍 رویدادهای جهانی","events"),("⚙️ تنظیمات بازی","settings"),("📑 گزارش‌ها","reports"),("🔐 امنیت سامانه","security")]
-            for label,key in items: kb.add(types.InlineKeyboardButton(label,callback_data="admin:"+key))
+            for label,key in items: kb.add(styled_button(label,callback_data="admin:"+key))
             text="♛ <b>فرماندهی کل پادشاهی‌ها</b>\nپنل اختصاصی مالک بازی"
         else:
             kb=types.InlineKeyboardMarkup(row_width=1)
             back_page = "players" if page.startswith("player:") else "home"
-            back=types.InlineKeyboardButton("🔙 بازگشت به مرحله قبل",callback_data="admin:"+back_page)
+            back=styled_button("🔙 بازگشت به مرحله قبل",callback_data="admin:"+back_page)
             with connect() as c:
                 if page in ("overview","reports"):
                     s=c.execute("SELECT (SELECT count(*) FROM kok_players) players,(SELECT count(*) FROM kok_offers WHERE status='open') offers,(SELECT count(*) FROM kok_battles) battles,(SELECT count(*) FROM kok_relations WHERE status='pending') diplomacy").fetchone()
@@ -167,14 +185,14 @@ def register(bot, owner_id):
                     rows=c.execute("SELECT id,telegram_id,display_name,realm_name,created_at FROM kok_applications WHERE status='pending' ORDER BY created_at LIMIT 30").fetchall()
                     text="📨 <b>درخواست‌های در انتظار بررسی</b>\n"+("\n".join("#"+str(x["id"])+" | "+html.escape(x["realm_name"])+" | "+html.escape(x["display_name"])+" | <code>"+str(x["telegram_id"])+"</code>" for x in rows) if rows else "درخواست بازی جدیدی وجود ندارد.")
                     for x in rows:
-                        kb.add(types.InlineKeyboardButton("بررسی درخواست #"+str(x["id"]),callback_data="admin:application:view:"+str(x["id"])))
+                        kb.add(styled_button("بررسی درخواست #"+str(x["id"]),callback_data="admin:application:view:"+str(x["id"])))
                 elif page in ("players","realms"):
                     rows=c.execute("SELECT telegram_id,username,display_name,realm,created_at FROM kok_players ORDER BY id DESC LIMIT 25").fetchall()
                     text=("👥 <b>آخرین بازیکنان</b>\n" if page=="players" else "🏰 <b>قلمروهای ثبت‌شده</b>\n")
                     text += ("\n".join(f"• {html.escape(str(x['display_name']))} — {html.escape(str(x['realm']))}\n  @{html.escape(str(x['username'] or 'ندارد'))} | ID: <code>{x['telegram_id']}</code>" for x in rows) if rows else "هنوز بازیکنی ثبت نشده است.")
                     if page == "players":
                         for x in rows:
-                            kb.add(types.InlineKeyboardButton("👤 " + str(x["display_name"])[:35], callback_data=f"admin:player:{x['telegram_id']}"))
+                            kb.add(styled_button("👤 " + str(x["display_name"])[:35], callback_data=f"admin:player:{x['telegram_id']}"))
                 elif page.startswith("player:"):
                     try: target_id=int(page.split(":",1)[1])
                     except ValueError: target_id=0
@@ -235,26 +253,26 @@ def register(bot, owner_id):
         if continent is None:
             text="🌍 <b>انتخاب قاره</b>\nقلمروهای جهان در سال ۱۴۰۰ میلادی"
             for key,label in CONTINENTS:
-                kb.add(types.InlineKeyboardButton(label,callback_data="sel:c:"+key))
+                kb.add(styled_button(label,callback_data="sel:c:"+key))
             if user_id==owner_id:
-                kb.add(types.InlineKeyboardButton("♛ فرماندهی کل / مدیریت",callback_data="admin:home"))
+                kb.add(styled_button("♛ فرماندهی کل / مدیریت",callback_data="admin:home"))
         elif region is None:
             text="🗺 <b>انتخاب منطقه</b>"
             for key,label in regions_for(continent):
-                kb.add(types.InlineKeyboardButton(label,callback_data=f"sel:r:{continent}:{key}"))
-            kb.add(types.InlineKeyboardButton("🔙 بازگشت به قاره‌ها",callback_data="sel:back"))
+                kb.add(styled_button(label,callback_data=f"sel:r:{continent}:{key}"))
+            kb.add(styled_button("🔙 بازگشت به قاره‌ها",callback_data="sel:back"))
         else:
             rows=realms_for(continent,region); pages=max(1,(len(rows)+7)//8); page=max(0,min(page,pages-1));
             LIST_CONTEXT[user_id]=(continent,region,page)
             text=f"🏰 <b>{REGION_NAMES[continent][region]}</b>\nصفحه {page+1} از {pages}\nبرای مشاهده مشخصات انتخاب کنید:"
             for realm in rows[page*8:(page+1)*8]:
-                kb.add(types.InlineKeyboardButton(realm["name"],callback_data="sel:d:"+realm["id"]))
+                kb.add(styled_button(realm["name"],callback_data="sel:d:"+realm["id"]))
             nav=[]
-            if page>0: nav.append(types.InlineKeyboardButton("◀️ قبلی",callback_data=f"sel:p:{continent}:{region}:{page-1}"))
-            if page<pages-1: nav.append(types.InlineKeyboardButton("بعدی ▶️",callback_data=f"sel:p:{continent}:{region}:{page+1}"))
+            if page>0: nav.append(styled_button("◀️ قبلی",callback_data=f"sel:p:{continent}:{region}:{page-1}"))
+            if page<pages-1: nav.append(styled_button("بعدی ▶️",callback_data=f"sel:p:{continent}:{region}:{page+1}"))
             if nav: kb.row(*nav)
-            kb.add(types.InlineKeyboardButton("🔎 جستجوی قلمرو",callback_data="sel:search"))
-            kb.add(types.InlineKeyboardButton("🔙 بازگشت به مناطق",callback_data=f"sel:c:{continent}"))
+            kb.add(styled_button("🔎 جستجوی قلمرو",callback_data="sel:search"))
+            kb.add(styled_button("🔙 بازگشت به مناطق",callback_data=f"sel:c:{continent}"))
         if message_id:
             try: bot.edit_message_text(text,chat_id,message_id,reply_markup=kb,parse_mode="HTML"); return
             except Exception: pass
@@ -279,16 +297,16 @@ def register(bot, owner_id):
             SEARCH_WAITING.add(q.from_user.id)
             bot.answer_callback_query(q.id)
             kb=types.InlineKeyboardMarkup()
-            kb.add(types.InlineKeyboardButton("🔙 بازگشت به فهرست",callback_data="sel:prev"))
+            kb.add(styled_button("🔙 بازگشت به فهرست",callback_data="sel:prev"))
             bot.send_message(q.message.chat.id,"نام قلمرو را برای جستجو بفرستید:",reply_markup=kb)
             return
         if parts[1]=="d":
             realm=REALM_BY_ID.get(parts[2])
             if not realm: bot.answer_callback_query(q.id,"قلمرو نامعتبر است.",show_alert=True); return
             kb=types.InlineKeyboardMarkup(row_width=1)
-            kb.add(types.InlineKeyboardButton("👑 انتخاب نام پیشنهادی",callback_data="ruler:suggest:"+realm["id"]))
-            kb.add(types.InlineKeyboardButton("✍️ وارد کردن نام دلخواه",callback_data="ruler:custom:"+realm["id"]))
-            kb.add(types.InlineKeyboardButton("🔙 بازگشت به فهرست",callback_data="sel:prev"))
+            kb.add(styled_button("👑 انتخاب نام پیشنهادی",callback_data="ruler:suggest:"+realm["id"]))
+            kb.add(styled_button("✍️ وارد کردن نام دلخواه",callback_data="ruler:custom:"+realm["id"]))
+            kb.add(styled_button("🔙 بازگشت به فهرست",callback_data="sel:prev"))
             bot.answer_callback_query(q.id)
             bot.edit_message_text(f"🏰 <b>{realm['name']}</b>\nنوع حکومت: {realm['type']}\nپایتخت: {realm['capital']}\n\nوضعیت سیاسی در ۱۴۰۰: {realm['historical_status']}\n\nنام فرمانروای خود را انتخاب کنید:",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
 
@@ -300,14 +318,14 @@ def register(bot, owner_id):
             SEARCH_WAITING.discard(q.from_user.id)
             bot.answer_callback_query(q.id)
             kb=types.InlineKeyboardMarkup()
-            kb.add(types.InlineKeyboardButton("🔙 بازگشت",callback_data="sel:prev"))
+            kb.add(styled_button("🔙 بازگشت",callback_data="sel:prev"))
             bot.send_message(q.message.chat.id,"نام فرمانروای دلخواه را در یک پیام بفرستید. (حداکثر ۴۰ نویسه)",reply_markup=kb)
             RULER_WAITING[q.from_user.id]=rid
             return
         suggestions=RULER_SUGGESTIONS[realm["continent"]]
         kb=types.InlineKeyboardMarkup(row_width=1)
-        for name in suggestions: kb.add(types.InlineKeyboardButton(name,callback_data=f"apply:{rid}:{name}"))
-        kb.add(types.InlineKeyboardButton("🔙 بازگشت",callback_data=f"sel:d:{rid}"))
+        for name in suggestions: kb.add(styled_button(name,callback_data=f"apply:{rid}:{name}"))
+        kb.add(styled_button("🔙 بازگشت",callback_data=f"sel:d:{rid}"))
         bot.answer_callback_query(q.id)
         bot.edit_message_text("👑 <b>نام فرمانروا را برگزینید</b>\nاین‌ها پیشنهادهای نمونه‌اند؛ می‌توانید نام دلخواه هم وارد کنید.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
 
@@ -321,11 +339,11 @@ def register(bot, owner_id):
             if pending: return False
             c.execute("INSERT INTO kok_applications(telegram_id,username,display_name,realm_id,realm_name,status) VALUES(%s,%s,%s,%s,%s,'pending')",(user.id,user.username,ruler_name,realm_id,realm["name"]))
         kb=types.InlineKeyboardMarkup()
-        kb.add(types.InlineKeyboardButton("🔙 بازگشت به انتخاب قاره",callback_data="sel:back"))
+        kb.add(styled_button("🔙 بازگشت به انتخاب قاره",callback_data="sel:back"))
         bot.send_message(chat_id,"📜 درخواست شما برای مالک بازی ارسال شد. پس از تأیید، فرمانروایی آغاز می‌شود.",reply_markup=kb)
         try:
             ak=types.InlineKeyboardMarkup()
-            ak.row(types.InlineKeyboardButton("✅ تأیید",callback_data="admin:application:approve:"+str(user.id)),types.InlineKeyboardButton("❌ رد",callback_data="admin:application:reject:"+str(user.id)))
+            ak.row(styled_button("✅ تأیید",callback_data="admin:application:approve:"+str(user.id)),styled_button("❌ رد",callback_data="admin:application:reject:"+str(user.id)))
             bot.send_message(owner_id,f"📨 <b>درخواست جدید فرمانروایی</b>\nقلمرو: {html.escape(realm['name'])}\nفرمانروا: {html.escape(ruler_name)}\nشناسه تلگرام: <code>{user.id}</code>\nنام کاربری: @{html.escape(user.username or 'ندارد')}",reply_markup=ak,parse_mode="HTML")
         except Exception: pass
         return True
@@ -353,8 +371,8 @@ def register(bot, owner_id):
         query=(m.text or "").strip().casefold()
         matches=[x for x in REALMS if query in x["name"].casefold()][:8]
         kb=types.InlineKeyboardMarkup(row_width=1)
-        for x in matches: kb.add(types.InlineKeyboardButton(x["name"],callback_data="sel:d:"+x["id"]))
-        kb.add(types.InlineKeyboardButton("🔙 بازگشت به قاره‌ها",callback_data="sel:back"))
+        for x in matches: kb.add(styled_button(x["name"],callback_data="sel:d:"+x["id"]))
+        kb.add(styled_button("🔙 بازگشت به قاره‌ها",callback_data="sel:back"))
         bot.send_message(m.chat.id,"🔎 <b>نتایج جستجو</b>\n"+("\n".join(x["name"] for x in matches) if matches else "قلمرویی پیدا نشد."),reply_markup=kb,parse_mode="HTML")
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("admin:application:view:"))
@@ -367,8 +385,8 @@ def register(bot, owner_id):
         if not row:
             bot.answer_callback_query(q.id,"درخواست پیدا نشد.",show_alert=True); return
         kb=types.InlineKeyboardMarkup()
-        kb.row(types.InlineKeyboardButton("✅ تأیید",callback_data="admin:application:approve:"+str(row["telegram_id"])),types.InlineKeyboardButton("❌ رد",callback_data="admin:application:reject:"+str(row["telegram_id"])))
-        kb.add(types.InlineKeyboardButton("🔙 بازگشت",callback_data="admin:applications"))
+        kb.row(styled_button("✅ تأیید",callback_data="admin:application:approve:"+str(row["telegram_id"])),styled_button("❌ رد",callback_data="admin:application:reject:"+str(row["telegram_id"])))
+        kb.add(styled_button("🔙 بازگشت",callback_data="admin:applications"))
         bot.answer_callback_query(q.id)
         text="📨 <b>بررسی درخواست</b>\nقلمرو: "+html.escape(row["realm_name"])+"\nفرمانروا: "+html.escape(row["display_name"])+"\nشناسه تلگرام: <code>"+str(row["telegram_id"])+"</code>\nنام کاربری: @"+html.escape(row["username"] or "ندارد")
         bot.edit_message_text(text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
@@ -415,9 +433,9 @@ def register(bot, owner_id):
                 txt=f"🏰 <b>{html.escape(p['realm'])}</b>\n👑 {html.escape(p['display_name'])}\n👥 جمعیت برآوردی: {p['population']:,} نفر\n\n💰 منابع:\n"+"\n".join(resource_line(x) for x in r)+"\n\n⚔️ <b>سپاه</b>:\n"+"\n".join(unit_line(x) for x in u)
             elif key=="economy":
                 kb=types.InlineKeyboardMarkup(row_width=2)
-                kb.add(types.InlineKeyboardButton("⛏️ معادن",callback_data="economy:mines"))
-                kb.add(types.InlineKeyboardButton("🏭 کارگاه‌ها",callback_data="economy:workshops"))
-                kb.add(types.InlineKeyboardButton("🔙 بازگشت به منوی اصلی",callback_data="home"))
+                kb.add(styled_button("⛏️ معادن",callback_data="economy:mines"))
+                kb.add(styled_button("🏭 کارگاه‌ها",callback_data="economy:workshops"))
+                kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
                 bot.edit_message_text(
                     "🏭 <b>توسعه اقتصادی قلمرو</b>\n"
                     "ابتدا معادن یا کارگاه‌ها را انتخاب کنید.",
@@ -427,14 +445,14 @@ def register(bot, owner_id):
             elif key=="diplomacy":
                 others=c.execute("SELECT id,realm FROM kok_players WHERE id<>%s ORDER BY realm LIMIT 30",(pid,)).fetchall()
                 kb=types.InlineKeyboardMarkup(row_width=1)
-                for x in others: kb.add(types.InlineKeyboardButton("🤝 "+x["realm"],callback_data=f"ally:{x['id']}"))
-                kb.add(types.InlineKeyboardButton("🔙 بازگشت",callback_data="home"))
+                for x in others: kb.add(styled_button("🤝 "+x["realm"],callback_data=f"ally:{x['id']}"))
+                kb.add(styled_button("🔙 بازگشت",callback_data="home"))
                 bot.edit_message_text("🤝 <b>درخواست پیمان با قلمروها</b>",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="market":
                 offers=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id WHERE o.status='open' ORDER BY o.id DESC LIMIT 20").fetchall()
                 txt="💱 <b>بازار آزاد</b>\n"+("\n".join(f"#{x['id']} {x['realm']} — {x['resource']} ×{x['quantity']} — {x['price']}" for x in offers) if offers else "هنوز پیشنهادی ثبت نشده است.")
             else: txt="بخش موردنظر در دسترس نیست."
-        kb=types.InlineKeyboardMarkup(); kb.add(types.InlineKeyboardButton("🔙 بازگشت به منوی اصلی",callback_data="home"))
+        kb=types.InlineKeyboardMarkup(); kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
         bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
     @bot.callback_query_handler(func=lambda q: q.data in ("economy:mines","economy:workshops"))
     def economy_category(q):
@@ -459,10 +477,10 @@ def register(bot, owner_id):
         for i in range(0, len(items), 2):
             pair = items[i:i+2]
             kb.row(*[
-                types.InlineKeyboardButton(labels[key],callback_data="build:view:"+key)
+                styled_button(labels[key],callback_data="build:view:"+key)
                 for key in pair
             ])
-        kb.add(types.InlineKeyboardButton("🔙 بازگشت به توسعه اقتصادی",callback_data="g:economy"))
+        kb.add(styled_button("🔙 بازگشت به توسعه اقتصادی",callback_data="g:economy"))
         title="⛏️ <b>معادن قلمرو</b>" if category=="mines" else "🏭 <b>کارگاه‌های قلمرو</b>"
         bot.answer_callback_query(q.id)
         bot.edit_message_text(title+"\nواحد موردنظر را انتخاب کنید تا هزینه، تولید و درآمد آن را ببینید.",
@@ -509,8 +527,8 @@ def register(bot, owner_id):
               f"{production_lines}\n\n"
               f"🧾 <b>منابع موردنیاز برای ایجاد / ارتقا</b>\n{cost_lines}")
         kb=types.InlineKeyboardMarkup(row_width=1)
-        kb.add(types.InlineKeyboardButton("⬆️ ارتقا / ساخت این ساختمان",callback_data="up:"+name))
-        kb.add(types.InlineKeyboardButton("🔙 بازگشت به "+("معادن" if name in ("gold_mine","coal_mine") else "کارگاه‌ها"),callback_data="economy:mines" if name in ("gold_mine","coal_mine") else "economy:workshops"))
+        kb.add(styled_button("⬆️ ارتقا / ساخت این ساختمان",callback_data="up:"+name))
+        kb.add(styled_button("🔙 بازگشت به "+("معادن" if name in ("gold_mine","coal_mine") else "کارگاه‌ها"),callback_data="economy:mines" if name in ("gold_mine","coal_mine") else "economy:workshops"))
         bot.answer_callback_query(q.id)
         bot.edit_message_text(text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
 
@@ -543,7 +561,7 @@ def register(bot, owner_id):
                 lvl=c.execute("INSERT INTO kok_buildings(player_id,key,level) VALUES(%s,%s,1) ON CONFLICT(player_id,key) DO UPDATE SET level=kok_buildings.level+1 RETURNING level",(p["id"],name)).fetchone()["level"]
             bot.answer_callback_query(q.id,f"ارتقا به سطح {lvl} انجام شد.")
             kb=types.InlineKeyboardMarkup()
-            kb.add(types.InlineKeyboardButton("🔙 بازگشت به "+("معادن" if name in ("gold_mine","coal_mine") else "کارگاه‌ها"),callback_data="economy:mines" if name in ("gold_mine","coal_mine") else "economy:workshops"))
+            kb.add(styled_button("🔙 بازگشت به "+("معادن" if name in ("gold_mine","coal_mine") else "کارگاه‌ها"),callback_data="economy:mines" if name in ("gold_mine","coal_mine") else "economy:workshops"))
             cash_per_level=BUILDING_DAILY_INCOME.get(name,0)//4
             success_text=(f"✅ <b>{html.escape(building_label(name))}</b> با موفقیت به سطح <b>{lvl}</b> رسید.\n"
                           f"💰 درآمد خزانه در هر ۶ ساعت: <b>+{cash_per_level*lvl:,}</b>")
@@ -568,7 +586,7 @@ def register(bot, owner_id):
             if not p: bot.answer_callback_query(q.id,"ابتدا قلمرو بسازید.",show_alert=True); return
             c.execute("INSERT INTO kok_relations(from_player,to_player,kind) VALUES(%s,%s,'alliance') ON CONFLICT DO NOTHING",(p["id"],target))
         bot.answer_callback_query(q.id,"درخواست پیمان ارسال شد.")
-        kb=types.InlineKeyboardMarkup(); kb.add(types.InlineKeyboardButton("🔙 بازگشت",callback_data="home"))
+        kb=types.InlineKeyboardMarkup(); kb.add(styled_button("🔙 بازگشت",callback_data="home"))
         bot.edit_message_text("📜 درخواست پیمان ثبت شد و در انتظار پاسخ است.",q.message.chat.id,q.message.message_id,reply_markup=kb)
 
     
