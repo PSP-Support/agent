@@ -44,5 +44,27 @@ class SixHourEconomyTests(unittest.TestCase):
         self.assertIn("18:00 UTC", message)
 
 
+    def test_public_effect_is_included_in_settlement_report(self):
+        report = {
+            'display_name': 'تیمور', 'realm': 'امپراتوری تیموری',
+            'cycle_start': '2026-12-05T12:00:00+00:00',
+            'money_before': 100, 'money_added': 20, 'money_after': 120,
+            'building_income': 10, 'tax_income': 10,
+            'resources_added': {}, 'units_added': {}, 'buildings': [],
+            'public_effect': {
+                'morale_before': 55, 'morale_after': 48,
+                'population_before': 1000000, 'population_after': 997500,
+                'population_loss': 2500, 'tax_income': 478,
+                'shortages': {'food': {'required': 120, 'available': 0, 'missing': 120}},
+                'war_count': 1, 'battle_count': 0,
+            },
+        }
+        message = _render_report(report)
+        self.assertIn('رضایت عمومی', message)
+        self.assertIn('کمبودهای معیشتی', message)
+        self.assertIn('جنگ‌های فعال', message)
+        self.assertIn('کاهش جمعیت', message)
+
+
 if __name__ == "__main__":
     unittest.main()
