@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS kok_offers(id BIGSERIAL PRIMARY KEY, seller_id BIGINT
 CREATE TABLE IF NOT EXISTS kok_relations(id BIGSERIAL PRIMARY KEY, from_player BIGINT REFERENCES kok_players(id), to_player BIGINT REFERENCES kok_players(id), kind TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ DEFAULT now(), UNIQUE(from_player,to_player,kind));
 CREATE TABLE IF NOT EXISTS kok_battles(id BIGSERIAL PRIMARY KEY, attacker BIGINT REFERENCES kok_players(id), defender BIGINT REFERENCES kok_players(id), result JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS kok_settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS kok_channels(id BIGSERIAL PRIMARY KEY, channel_id TEXT NOT NULL UNIQUE, title TEXT NOT NULL, invite_url TEXT NOT NULL DEFAULT '', enabled BOOLEAN NOT NULL DEFAULT TRUE, force_join BOOLEAN NOT NULL DEFAULT FALSE, auto_publish BOOLEAN NOT NULL DEFAULT TRUE, created_at TIMESTAMPTZ NOT NULL DEFAULT now());
 CREATE TABLE IF NOT EXISTS kok_otp(owner_id BIGINT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL, attempts INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS kok_audit(id BIGSERIAL PRIMARY KEY, actor BIGINT, action TEXT NOT NULL, detail JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ DEFAULT now());
 CREATE INDEX IF NOT EXISTS kok_offers_status_idx ON kok_offers(status,created_at DESC);
