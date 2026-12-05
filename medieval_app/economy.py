@@ -134,6 +134,7 @@ def settle_cycle(conn, cycle_start):
             "building_income": cash_income,
             "tax_income": tax_income,
             "money_after": money_before + total_cash_income,
+            "resources_added": resources_added,
             "public_effect": public_effect,
             "units_added": units_added,
             "buildings": building_rows,
