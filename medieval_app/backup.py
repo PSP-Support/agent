@@ -1,0 +1,247 @@
+"""Secure, portable PostgreSQL backups for the King of Kings game."""
+from __future__ import annotations
+
+import gzip
+import hashlib
+import json
+import os
+import re
+from datetime import datetime, timezone
+from pathlib import Path
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+FORMAT = "shah-shahanshah-backup"
+VERSION = 1
+MAGIC = b"SHBK1"
+TABLE_PATTERN = re.compile(r"^(?:game_[A-Za-z0-9_]+|kok_[A-Za-z0-9_]+|bot_backup_state)$")
+IDENT_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
+class BackupError(ValueError):
+    pass
+
+
+def _ident(value: str) -> str:
+    if not IDENT_PATTERN.fullmatch(value):
+        raise BackupError("نام جدول یا ستون نامعتبر است.")
+    return '"' + value + '"'
+
+
+def _tables(conn) -> list[str]:
+    rows = conn.execute(
+        """SELECT table_name FROM information_schema.tables
+           WHERE table_schema=current_schema() AND table_type='BASE TABLE'
+             AND (table_name LIKE 'game\\_%' ESCAPE '\\'
+               OR table_name LIKE 'kok\\_%' ESCAPE '\\'
+               OR table_name='bot_backup_state')
+           ORDER BY table_name"""
+    ).fetchall()
+    return [row["table_name"] for row in rows]
+
+
+def _derive_key(passphrase: str, salt: bytes) -> bytes:
+    return hashlib.scrypt(passphrase.encode("utf-8"), salt=salt, n=16384, r=8, p=1, dklen=32)
+
+
+def _encrypt(data: bytes, passphrase: str) -> bytes:
+    import secrets
+    salt, nonce = secrets.token_bytes(16), secrets.token_bytes(12)
+    encrypted = AESGCM(_derive_key(passphrase, salt)).encrypt(nonce, data, None)
+    return MAGIC + salt + nonce + encrypted[-16:] + encrypted[:-16]
+
+
+def _decrypt(data: bytes, passphrase: str) -> bytes:
+    if len(data) < 49 or not data.startswith(MAGIC):
+        raise BackupError("ساختار فایل رمزگذاری‌شده معتبر نیست.")
+    if not passphrase:
+        raise BackupError("برای بازکردن این بکاپ، BACKUP_PASSPHRASE را تنظیم کنید.")
+    salt, nonce, tag, ciphertext = data[5:21], data[21:33], data[33:49], data[49:]
+    try:
+        return AESGCM(_derive_key(passphrase, salt)).decrypt(nonce, ciphertext + tag, None)
+    except Exception as exc:
+        raise BackupError("رمز بکاپ اشتباه است یا فایل آسیب دیده است.") from exc
+
+
+def create_backup(conn, passphrase: str | None = None, compress: bool = True) -> tuple[bytes, dict]:
+    names = _tables(conn)
+    tables = {}
+    for name in names:
+        columns = [row["column_name"] for row in conn.execute(
+            """SELECT column_name FROM information_schema.columns
+               WHERE table_schema=current_schema() AND table_name=%s
+               ORDER BY ordinal_position""", (name,)
+        ).fetchall()]
+        rows = conn.execute(f"SELECT * FROM {_ident(name)}").fetchall()
+        tables[name] = {
+            "columns": columns,
+            "count": len(rows),
+            "data": json.dumps(rows, ensure_ascii=False, default=str, separators=(",", ":")),
+        }
+    created = datetime.now(timezone.utc).isoformat()
+    envelope = {"format": FORMAT, "version": VERSION, "createdAt": created, "tables": tables}
+    raw = json.dumps(envelope, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    digest = hashlib.sha256(raw).hexdigest()
+    payload = gzip.compress(raw, compresslevel=9, mtime=0) if compress else raw
+    encrypted = bool(passphrase)
+    if encrypted:
+        payload = _encrypt(payload, passphrase)
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    suffix = ".json.gz" if compress else ".json"
+    if encrypted:
+        suffix += ".enc"
+    meta = {
+        "createdAt": created, "tableCount": len(tables),
+        "totalRows": sum(item["count"] for item in tables.values()),
+        "players": tables.get("kok_players", {}).get("count", 0),
+        "size": len(payload), "sha256": digest, "encrypted": encrypted,
+        "filename": f"shah-backup-{stamp}{suffix}",
+    }
+    return payload, meta
+
+
+def decode_backup(payload: bytes, passphrase: str | None = None) -> dict:
+    if payload.startswith(MAGIC):
+        payload = _decrypt(payload, passphrase or "")
+    if payload.startswith(b"\\x1f\\x8b"):
+        try:
+            payload = gzip.decompress(payload)
+        except Exception as exc:
+            raise BackupError("فایل فشرده خراب است.") from exc
+    try:
+        envelope = json.loads(payload.decode("utf-8"))
+    except Exception as exc:
+        raise BackupError("فایل بکاپ JSON معتبر نیست.") from exc
+    if envelope.get("format") != FORMAT or envelope.get("version") != VERSION:
+        raise BackupError("این فایل، بکاپ معتبر شاه شاهان یا نسخه سازگار نیست.")
+    tables = envelope.get("tables")
+    if not isinstance(tables, dict) or not tables:
+        raise BackupError("اطلاعات جدول‌های بکاپ خالی یا نامعتبر است.")
+    for name, item in tables.items():
+        if not TABLE_PATTERN.fullmatch(name) or not isinstance(item, dict):
+            raise BackupError("نام جدول در فایل بکاپ معتبر نیست.")
+        if not isinstance(item.get("columns"), list) or not isinstance(item.get("data"), str):
+            raise BackupError("ساختار اطلاعات جدول در فایل بکاپ نامعتبر است.")
+        rows = json.loads(item["data"])
+        if not isinstance(rows, list) or len(rows) != int(item.get("count", -1)):
+            raise BackupError("تعداد ردیف‌های فایل بکاپ با اطلاعات آن مطابقت ندارد.")
+    return envelope
+
+
+def _dependency_order(conn, names: list[str]) -> list[str]:
+    allowed = set(names)
+    edges = {name: set() for name in names}
+    indegree = {name: 0 for name in names}
+    rows = conn.execute(
+        """SELECT tc.table_name, ccu.table_name AS parent_table
+           FROM information_schema.table_constraints tc
+           JOIN information_schema.constraint_column_usage ccu
+             ON tc.constraint_name=ccu.constraint_name
+            AND tc.constraint_schema=ccu.constraint_schema
+           WHERE tc.constraint_type='FOREIGN KEY'
+             AND tc.constraint_schema=current_schema()"""
+    ).fetchall()
+    for row in rows:
+        child, parent = row["table_name"], row["parent_table"]
+        if child in allowed and parent in allowed and child not in edges[parent]:
+            edges[parent].add(child)
+            indegree[child] += 1
+    ready = sorted(name for name, degree in indegree.items() if degree == 0)
+    ordered = []
+    while ready:
+        name = ready.pop(0)
+        ordered.append(name)
+        for child in sorted(edges[name]):
+            indegree[child] -= 1
+            if indegree[child] == 0:
+                ready.append(child)
+                ready.sort()
+    ordered.extend(sorted(allowed - set(ordered)))
+    return ordered
+
+
+def restore_backup(conn, envelope: dict) -> dict:
+    backup_tables = envelope["tables"]
+    current = _tables(conn)
+    missing = sorted(set(current) - set(backup_tables))
+    if missing:
+        raise BackupError("این بکاپ همه جدول‌های فعلی را ندارد؛ برای جلوگیری از حذف داده، بازیابی لغو شد: " + ", ".join(missing[:8]))
+    order = _dependency_order(conn, current)
+    for name in current:
+        expected = [row["column_name"] for row in conn.execute(
+            """SELECT column_name FROM information_schema.columns
+               WHERE table_schema=current_schema() AND table_name=%s ORDER BY ordinal_position""",
+            (name,)
+        ).fetchall()]
+        if backup_tables[name]["columns"] != expected:
+            raise BackupError(f"ساختار جدول {name} با نسخه فعلی بازی سازگار نیست.")
+    restored = {}
+    with conn.transaction():
+        conn.execute("SET CONSTRAINTS ALL DEFERRED")
+        for name in reversed(order):
+            conn.execute(f"DELETE FROM {_ident(name)}")
+        for name in order:
+            item = backup_tables[name]
+            columns = item["columns"]
+            rows = json.loads(item["data"])
+            if not rows or not columns:
+                restored[name] = 0
+                continue
+            col_sql = ",".join(_ident(col) for col in columns)
+            placeholders = ",".join(["%s"] * len(columns))
+            statement = f"INSERT INTO {_ident(name)} ({col_sql}) VALUES ({placeholders})"
+            for row in rows:
+                if set(row) != set(columns):
+                    raise BackupError(f"ساختار ردیف‌های جدول {name} ناقص است.")
+                conn.execute(statement, tuple(row[col] for col in columns))
+            restored[name] = len(rows)
+        sequences = conn.execute(
+            """SELECT table_name,column_name FROM information_schema.columns
+               WHERE table_schema=current_schema()
+                 AND (is_identity='YES' OR column_default LIKE 'nextval(%')"""
+        ).fetchall()
+        for row in sequences:
+            table, column = row["table_name"], row["column_name"]
+            if table not in restored:
+                continue
+            conn.execute(
+                "SELECT setval(pg_get_serial_sequence(%s,%s), GREATEST(COALESCE((SELECT MAX(" +
+                _ident(column) + ") FROM " + _ident(table) + "),0),1), " +
+                "EXISTS(SELECT 1 FROM " + _ident(table) + "))",
+                (table, column),
+            )
+    return {"tables": len(restored), "rows": sum(restored.values()), "players": restored.get("kok_players", 0)}
+
+
+def backup_directory() -> Path:
+    return Path(os.getenv("BACKUP_DIR", "/data/backups")).expanduser()
+
+
+def save_backup(directory: Path, filename: str, payload: bytes, keep: int = 8) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    target = directory / filename
+    target.write_bytes(payload)
+    candidates = sorted(
+        (p for p in directory.glob("shah-backup-*") if p.is_file()),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    for old in candidates[max(1, keep):]:
+        try:
+            old.unlink()
+        except OSError:
+            pass
+    return target
+
+
+def list_backups(directory: Path) -> list[dict]:
+    if not directory.is_dir():
+        return []
+    files = sorted(
+        (p for p in directory.glob("shah-backup-*") if p.is_file()),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    return [{"name": p.name, "size": p.stat().st_size,
+             "modified": datetime.fromtimestamp(p.stat().st_mtime, timezone.utc)}
+            for p in files[:30]]
