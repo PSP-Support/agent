@@ -48,8 +48,10 @@ def styled_button(*args, **kwargs):
             kwargs["style"] = "danger"
         elif any(term in action for term in success_terms):
             kwargs["style"] = "success"
-        elif callback.startswith(("g:economy", "economy:", "build:view:")):
+        elif callback.startswith(("g:economy", "g:market", "economy:", "build:view:")):
             kwargs["style"] = "success"
+        elif callback.startswith(("g:army", "battle:")):
+            kwargs["style"] = "danger"
         else:
             kwargs["style"] = "primary"
     return types.InlineKeyboardButton(*args, **kwargs)
