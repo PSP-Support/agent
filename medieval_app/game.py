@@ -468,7 +468,6 @@ def register(bot, owner_id):
                 offers=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id WHERE o.status='open' ORDER BY o.id DESC LIMIT 20").fetchall()
                 txt="<b>💱 بازار و تجارت</b>\n\n"+("\n".join(f"#{x['id']} {x['realm']} — {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} — {x['price']} سکه" for x in offers) if offers else "هنوز پیشنهاد تجاری ثبت نشده است.")
                 kb=types.InlineKeyboardMarkup()
-        kb.add(styled_button("🔙 بازگشت به دسته‌ها",callback_data="equipment:home:"+origin))
                 kb.add(styled_button("🛡️ تجهیزات و ملزومات سپاه",callback_data="equipment:home"))
                 bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             else: txt="بخش موردنظر در دسترس نیست."
@@ -498,7 +497,7 @@ def register(bot, owner_id):
         kb=types.InlineKeyboardMarkup(row_width=2)
         for i in range(0,len(items),2):
             kb.row(*[styled_button(f"{EQUIPMENT_EMOJI[key]} {EQUIPMENT_LABELS[key]} · {inventory.get(key,0)}",callback_data="equipment:view:"+key+":"+origin) for key in items[i:i+2]])
-        kb.add(styled_button("🔙 بازگشت به دسته‌ها",callback_data="equipment:home"))
+        kb.add(styled_button("🔙 بازگشت به دسته‌ها",callback_data="equipment:home:"+origin))
         bot.answer_callback_query(q.id)
         bot.edit_message_text(f"<b>{EQUIPMENT_CATEGORY_LABELS[category]}</b>\nموجودی انبار کنار نام هر وسیله آمده است.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
 
