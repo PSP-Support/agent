@@ -1,0 +1,200 @@
+"""Six-hourly building production and treasury settlement for the live medieval app."""
+from datetime import datetime, timedelta, timezone
+import html
+import json
+import logging
+
+from psycopg.types.json import Jsonb
+from .db import BUILDINGS, connect, resource_label, unit_label, building_label
+
+UNIT_KEYS = {
+    "swordsmen", "gunmen", "cavalry_swordsmen", "cavalry_gunmen",
+    "special_guard", "medium_cannons", "large_cannons",
+    "small_ships", "medium_ships", "large_ships", "caravans",
+}
+RESOURCE_EMOJI = {
+    "money": "💰", "gold": "🪙", "iron": "⛓️", "stones": "🪨",
+    "wood": "🪵", "food": "🌾", "meat": "🥩", "clothes": "🧵",
+}
+UNIT_EMOJI = {
+    "swordsmen": "⚔️", "gunmen": "🔫", "cavalry_swordsmen": "🐎",
+    "cavalry_gunmen": "🏇", "special_guard": "🛡️", "medium_cannons": "💣",
+    "large_cannons": "💥", "small_ships": "⛵", "medium_ships": "🚢",
+    "large_ships": "⛴️", "caravans": "🐪",
+}
+
+
+def current_cycle(now=None):
+    """Return the UTC six-hour window start: 00:00, 06:00, 12:00, or 18:00."""
+    now = now or datetime.now(timezone.utc)
+    utc_now = now.astimezone(timezone.utc)
+    return utc_now.replace(hour=(utc_now.hour // 6) * 6, minute=0, second=0, microsecond=0)
+
+
+def settle_cycle(conn, cycle_start):
+    """Credit each player's active buildings exactly once for this six-hour window."""
+    players = conn.execute(
+        "SELECT id,telegram_id,display_name,realm FROM kok_players ORDER BY id"
+    ).fetchall()
+    settled = 0
+    for player in players:
+        inserted = conn.execute(
+            """INSERT INTO kok_settlement_runs(player_id,cycle_start,report)
+               VALUES(%s,%s,'{}'::jsonb)
+               ON CONFLICT(player_id,cycle_start) DO NOTHING
+               RETURNING id""",
+            (player["id"], cycle_start),
+        ).fetchone()
+        if not inserted:
+            continue
+
+        money_row = conn.execute(
+            "SELECT amount FROM kok_resources WHERE player_id=%s AND key='money'",
+            (player["id"],),
+        ).fetchone()
+        money_before = int(money_row["amount"]) if money_row else 0
+        buildings = conn.execute(
+            "SELECT key,level FROM kok_buildings WHERE player_id=%s AND level>0 ORDER BY key",
+            (player["id"],),
+        ).fetchall()
+        resources_added, units_added, building_rows = {}, {}, []
+        for building in buildings:
+            name = building["key"]
+            level = int(building["level"])
+            definition = BUILDINGS.get(name)
+            if not definition:
+                continue
+            _costs, product, output_per_level = definition
+            amount = int(output_per_level) * level
+            target = units_added if product in UNIT_KEYS else resources_added
+            target[product] = target.get(product, 0) + amount
+            building_rows.append({
+                "key": name, "level": level, "product": product, "amount": amount,
+            })
+
+        for key, amount in resources_added.items():
+            conn.execute(
+                """INSERT INTO kok_resources(player_id,key,amount) VALUES(%s,%s,%s)
+                   ON CONFLICT(player_id,key) DO UPDATE
+                   SET amount=kok_resources.amount+EXCLUDED.amount""",
+                (player["id"], key, amount),
+            )
+        for key, amount in units_added.items():
+            conn.execute(
+                """INSERT INTO kok_units(player_id,key,amount) VALUES(%s,%s,%s)
+                   ON CONFLICT(player_id,key) DO UPDATE
+                   SET amount=kok_units.amount+EXCLUDED.amount""",
+                (player["id"], key, amount),
+            )
+        report = {
+            "telegram_id": player["telegram_id"],
+            "display_name": player["display_name"],
+            "realm": player["realm"],
+            "cycle_start": cycle_start.isoformat(),
+            "money_before": money_before,
+            "money_added": resources_added.get("money", 0),
+            "money_after": money_before + resources_added.get("money", 0),
+            "resources_added": resources_added,
+            "units_added": units_added,
+            "buildings": building_rows,
+        }
+        conn.execute(
+            "UPDATE kok_settlement_runs SET report=%s WHERE id=%s",
+            (Jsonb(report), inserted["id"]),
+        )
+        settled += 1
+    return settled
+
+
+def _render_report(report):
+    start = datetime.fromisoformat(report["cycle_start"])
+    end = start + timedelta(hours=6)
+    lines = [
+        "🏰 <b>گزارش رسمی درآمد و تولید قلمرو</b>",
+        f"👑 فرمانروا: <b>{html.escape(report['display_name'])}</b>",
+        f"🏰 قلمرو: <b>{html.escape(report['realm'])}</b>",
+        f"🗓 بازه تسویه: <b>{start:%Y-%m-%d %H:%M} تا {end:%H:%M} UTC</b>",
+        "",
+        "💰 <b>وضعیت خزانه</b>",
+        f"• موجودی پیش از واریز: <b>{report['money_before']:,}</b>",
+        f"• مبلغ واریزی این دوره: <b>+{report['money_added']:,}</b>",
+        f"• موجودی نهایی خزانه: <b>{report['money_after']:,}</b>",
+        "",
+        "📦 <b>منابع تولیدشده در این دوره</b>",
+    ]
+    resources = report.get("resources_added", {})
+    if resources:
+        for key, amount in sorted(resources.items()):
+            lines.append(f"• {RESOURCE_EMOJI.get(key, '📦')} {html.escape(resource_label(key))}: <b>+{amount:,}</b>")
+    else:
+        lines.append("• در این دوره منبعی تولید نشد.")
+    lines.extend(["", "⚔️ <b>نیروهای آموزش‌دیده / تجهیزات تولیدشده</b>"])
+    units = report.get("units_added", {})
+    if units:
+        for key, amount in sorted(units.items()):
+            lines.append(f"• {UNIT_EMOJI.get(key, '⚔️')} {html.escape(unit_label(key))}: <b>+{amount:,}</b>")
+    else:
+        lines.append("• در این دوره نیروی تازه‌ای تولید نشد.")
+    lines.extend(["", "🏗 <b>جزئیات ساختمان‌های فعال</b>"])
+    buildings = report.get("buildings", [])
+    if buildings:
+        for item in buildings:
+            product_label = unit_label(item["product"]) if item["product"] in UNIT_KEYS else resource_label(item["product"])
+            lines.append(
+                f"• {html.escape(building_label(item['key']))} — سطح {item['level']} "
+                f"→ {html.escape(product_label)}: <b>+{item['amount']:,}</b>"
+            )
+    else:
+        lines.append("• هنوز ساختمان فعالی برای تولید ثبت نشده است.")
+    lines.extend([
+        "",
+        "ℹ️ هزینه نگهداری نقدی از خزانه کسر نشد؛ فقط تولید ساختمان‌ها اعمال شد.",
+        f"⏭ تسویه بعدی: <b>{end:%Y-%m-%d %H:%M} UTC</b>",
+    ])
+    return "\n".join(lines)
+
+
+def deliver_pending(bot, limit=100):
+    """Send unsent settlement reports; failed sends remain queued for retry."""
+    with connect() as conn:
+        rows = conn.execute(
+            """SELECT id,report FROM kok_settlement_runs
+               WHERE delivered_at IS NULL ORDER BY cycle_start,id LIMIT %s""",
+            (limit,),
+        ).fetchall()
+    delivered = 0
+    for row in rows:
+        try:
+            report = row["report"]
+            if isinstance(report, str):
+                report = json.loads(report)
+            bot.send_message(
+                int(report["telegram_id"]),
+                _render_report(report),
+                parse_mode="HTML",
+                disable_web_page_preview=True,
+            )
+            with connect() as conn:
+                conn.execute(
+                    "UPDATE kok_settlement_runs SET delivered_at=now() WHERE id=%s AND delivered_at IS NULL",
+                    (row["id"],),
+                )
+            delivered += 1
+        except Exception:
+            logging.exception("Could not deliver six-hour settlement report id=%s", row["id"])
+    return delivered
+
+
+def scheduler_loop(bot, stop_event, interval_seconds=30):
+    """Check settlement windows continuously; the ledger prevents duplicate credits."""
+    while not stop_event.is_set():
+        try:
+            cycle = current_cycle()
+            with connect() as conn:
+                count = settle_cycle(conn, cycle)
+            if count:
+                logging.info("Applied six-hour settlement for %s to %s players", cycle.isoformat(), count)
+            deliver_pending(bot)
+        except Exception:
+            logging.exception("Six-hour economy scheduler iteration failed")
+        stop_event.wait(interval_seconds)
