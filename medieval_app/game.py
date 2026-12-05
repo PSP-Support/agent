@@ -14,6 +14,9 @@ SEARCH_WAITING = set()
 _BACKUP_SCHEDULER_STARTED = False
 LIST_CONTEXT = {}
 MESSAGE_WAITING = {}
+TRADE_WAITING = {}
+
+TRADE_GOODS = tuple(key for key in RESOURCES if key not in {"money", "gold_coin"})
 
 
 def publish_international(bot, message):
@@ -655,9 +658,22 @@ def register(bot, owner_id):
                 kb.add(styled_button("🔙 بازگشت",callback_data="home"))
                 bot.edit_message_text("🤝 <b>دیپلماسی قلمروها</b>\nاعلام جنگ، رضایت عمومی هر دو قلمرو را در دوره‌های مالی کاهش می‌دهد.\n\n📨 برای ارسال پیام محرمانه، دکمه پیام کنار قلمرو مقصد را بزنید. پیام بین‌المللی در کانال مشترک بازی منتشر می‌شود.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="market":
-                offers=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id WHERE o.status='open' ORDER BY o.id DESC LIMIT 20").fetchall()
-                txt="<b>💱 بازار و تجارت</b>\n\n"+("\n".join(f"#{x['id']} {x['realm']} — {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} — {x['price']} سکه نقره" for x in offers) if offers else "هنوز پیشنهاد تجاری ثبت نشده است.")
-                kb=types.InlineKeyboardMarkup()
+                trade_rows=c.execute("""SELECT t.id,t.proposer_id,t.target_id,t.give_resource,t.give_quantity,t.want_resource,t.want_quantity,t.status,
+                    a.realm proposer_realm,b.realm target_realm
+                    FROM kok_trade_offers t JOIN kok_players a ON a.id=t.proposer_id JOIN kok_players b ON b.id=t.target_id
+                    WHERE t.status='pending' AND (t.proposer_id=%s OR t.target_id=%s)
+                    ORDER BY t.created_at DESC LIMIT 10""",(pid,pid)).fetchall()
+                old_offers=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id WHERE o.status='open' ORDER BY o.id DESC LIMIT 10").fetchall()
+                txt="<b>💱 بازار و مبادلات قلمروها</b>\nکالا در برابر کالا؛ پس از پذیرش طرف مقابل، هر دو انتقال به‌صورت هم‌زمان انجام می‌شود.\n\n"
+                txt += "<b>📨 پیشنهادهای مبادله در انتظار</b>\n"
+                txt += "\n".join(f"#{x['id']} · {html.escape(x['proposer_realm'])}: {resource_label(x['give_resource'])} ×{x['give_quantity']:,} ↔ {resource_label(x['want_resource'])} ×{x['want_quantity']:,} · {'دریافتی' if x['target_id']==pid else 'ارسالی'}" for x in trade_rows) if trade_rows else "پیشنهاد مبادله فعالی ندارید."
+                kb=types.InlineKeyboardMarkup(row_width=1)
+                kb.add(styled_button("🤝 ثبت پیشنهاد مبادله کالا",callback_data="trade:new"))
+                for x in trade_rows[:6]:
+                    if x["target_id"]==pid:
+                        kb.row(styled_button("✅ پذیرش #"+str(x["id"]),callback_data="trade:accept:"+str(x["id"])),styled_button("❌ رد #"+str(x["id"]),callback_data="trade:reject:"+str(x["id"])))
+                    else:
+                        kb.add(styled_button("↩️ لغو پیشنهاد #"+str(x["id"]),callback_data="trade:withdraw:"+str(x["id"])))
                 kb.add(styled_button("🛡️ تجهیزات و ملزومات سپاه",callback_data="equipment:home"))
                 kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
                 bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
@@ -907,6 +923,221 @@ def register(bot, owner_id):
                     pass
             else:
                 bot.answer_callback_query(q.id,message[:180],show_alert=True)
+    def trade_resource_keyboard(prefix, user_id, page_title):
+        with connect() as conn:
+            player=conn.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(user_id,)).fetchone()
+            stock={x["key"]:int(x["amount"]) for x in conn.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s",(player["id"],)).fetchall()} if player else {}
+        kb=types.InlineKeyboardMarkup(row_width=2)
+        for i in range(0,len(TRADE_GOODS),2):
+            pair=TRADE_GOODS[i:i+2]
+            kb.row(*[styled_button(f"{RESOURCE_EMOJIS.get(k,'📦')} {resource_label(k)} · {stock.get(k,0):,}",callback_data=f"{prefix}:{k}") for k in pair])
+        kb.add(styled_button("🔙 لغو و بازگشت به بازار",callback_data="trade:cancel"))
+        return kb,stock
+
+    @bot.callback_query_handler(func=lambda q: q.data == "trade:new")
+    def trade_new(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id); return
+        with connect() as conn:
+            me=conn.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            targets=conn.execute("SELECT id,realm FROM kok_players WHERE id<>%s ORDER BY realm LIMIT 40",(me["id"],)).fetchall() if me else []
+        if not me:
+            bot.answer_callback_query(q.id,"ابتدا قلمرو خود را ثبت کنید.",show_alert=True); return
+        if not targets:
+            bot.answer_callback_query(q.id,"هنوز قلمرو دیگری برای مبادله ثبت نشده است.",show_alert=True); return
+        kb=types.InlineKeyboardMarkup(row_width=2)
+        for target in targets:
+            kb.add(styled_button("🏰 "+target["realm"],callback_data="trade:target:"+str(target["id"])))
+        kb.add(styled_button("🔙 بازگشت به بازار",callback_data="g:market"))
+        bot.answer_callback_query(q.id)
+        bot.edit_message_text("<b>🤝 انتخاب قلمرو طرف مبادله</b>\nقلمرویی را انتخاب کنید که می‌خواهید پیشنهاد کالا برایش بفرستید.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("trade:target:"))
+    def trade_target(q):
+        try: target_id=int(q.data.rsplit(":",1)[1])
+        except ValueError:
+            bot.answer_callback_query(q.id,"قلمرو نامعتبر است.",show_alert=True); return
+        with connect() as conn:
+            me=conn.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            target=conn.execute("SELECT id,realm FROM kok_players WHERE id=%s",(target_id,)).fetchone()
+        if not me or not target or me["id"]==target_id:
+            bot.answer_callback_query(q.id,"قلمرو مقصد معتبر نیست.",show_alert=True); return
+        TRADE_WAITING[q.from_user.id]={"step":"give_qty","target_id":target_id}
+        kb,stock=trade_resource_keyboard("trade:give",q.from_user.id,"کالای ارسالی")
+        bot.answer_callback_query(q.id)
+        bot.edit_message_text(f"🏰 <b>مقصد: {html.escape(target['realm'])}</b>\n\n<b>📦 کالایی را که می‌دهید انتخاب کنید</b>\nموجودی فعلی هر کالا کنار نام آن آمده است.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("trade:give:"))
+    def trade_give_resource(q):
+        key=q.data.rsplit(":",1)[1]
+        state=TRADE_WAITING.get(q.from_user.id)
+        if not state or state.get("step")!="give_qty" or key not in TRADE_GOODS:
+            bot.answer_callback_query(q.id,"این مرحله منقضی شده است؛ دوباره پیشنهاد بسازید.",show_alert=True); return
+        state["give_resource"]=key
+        state["step"]="give_amount"
+        bot.answer_callback_query(q.id)
+        bot.send_message(q.message.chat.id,f"📦 چه تعداد <b>{html.escape(resource_label(key))}</b> برای مبادله می‌دهید؟\nفقط عدد را ارسال کنید.",parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("trade:want:"))
+    def trade_want_resource(q):
+        key=q.data.rsplit(":",1)[1]
+        state=TRADE_WAITING.get(q.from_user.id)
+        if not state or state.get("step")!="want_resource" or key not in TRADE_GOODS:
+            bot.answer_callback_query(q.id,"این مرحله منقضی شده است؛ دوباره پیشنهاد بسازید.",show_alert=True); return
+        state["want_resource"]=key
+        state["step"]="want_amount"
+        bot.answer_callback_query(q.id)
+        bot.send_message(q.message.chat.id,f"📦 در برابر آن چه تعداد <b>{html.escape(resource_label(key))}</b> می‌خواهید؟\nفقط عدد را ارسال کنید.",parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data == "trade:send")
+    def trade_send_offer(q):
+        state=TRADE_WAITING.get(q.from_user.id)
+        if not state or state.get("step")!="confirm":
+            bot.answer_callback_query(q.id,"پیشنهاد آماده نیست؛ دوباره اقدام کنید.",show_alert=True); return
+        try:
+            with connect() as conn:
+                sender=conn.execute("SELECT id,realm,display_name FROM kok_players WHERE telegram_id=%s FOR UPDATE",(q.from_user.id,)).fetchone()
+                target=conn.execute("SELECT id,telegram_id,realm FROM kok_players WHERE id=%s",(state["target_id"],)).fetchone()
+                if not sender or not target or sender["id"]==target["id"]:
+                    raise ValueError("قلمرو مقصد دیگر معتبر نیست.")
+                stock=conn.execute("SELECT amount FROM kok_resources WHERE player_id=%s AND key=%s FOR UPDATE",(sender["id"],state["give_resource"])).fetchone()
+                if not stock or int(stock["amount"])<state["give_quantity"]:
+                    raise ValueError("موجودی کالای ارسالی برای ثبت پیشنهاد کافی نیست.")
+                offer=conn.execute("""INSERT INTO kok_trade_offers(proposer_id,target_id,give_resource,give_quantity,want_resource,want_quantity)
+                    VALUES(%s,%s,%s,%s,%s,%s) RETURNING id""",(sender["id"],target["id"],state["give_resource"],state["give_quantity"],state["want_resource"],state["want_quantity"])).fetchone()
+            TRADE_WAITING.pop(q.from_user.id,None)
+            text=(f"📨 <b>پیشنهاد مبادله جدید</b>\n🏰 از: <b>{html.escape(sender['realm'])}</b>\n"
+                  f"📤 ارائه می‌دهد: <b>{state['give_quantity']:,}</b> {html.escape(resource_label(state['give_resource']))}\n"
+                  f"📥 درخواست دارد: <b>{state['want_quantity']:,}</b> {html.escape(resource_label(state['want_resource']))}\n\n"
+                  "با پذیرش، هر دو کالا به‌صورت هم‌زمان منتقل می‌شوند.")
+            kb=types.InlineKeyboardMarkup(row_width=2)
+            kb.row(styled_button("✅ پذیرش مبادله",callback_data="trade:accept:"+str(offer["id"])),styled_button("❌ رد پیشنهاد",callback_data="trade:reject:"+str(offer["id"])))
+            kb.add(styled_button("🔙 بازگشت به بازار",callback_data="g:market"))
+            try:
+                bot.send_message(int(target["telegram_id"]),text,reply_markup=kb,parse_mode="HTML")
+                bot.send_message(q.message.chat.id,"✅ پیشنهاد مبادله برای فرمانروای مقصد ارسال شد.")
+            except Exception:
+                logging.exception("Could not notify trade offer recipient")
+                bot.send_message(q.message.chat.id,"✅ پیشنهاد ثبت شد؛ اما اطلاع‌رسانی خصوصی به مقصد ناموفق بود. پیشنهاد در بخش بازار او نیز نمایش داده می‌شود.")
+            bot.answer_callback_query(q.id,"پیشنهاد ثبت شد.")
+            bot.edit_message_text("✅ <b>پیشنهاد مبادله ثبت شد</b>\nپس از پذیرش طرف مقابل، انتقال هر دو کالا انجام می‌شود.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+        except Exception as exc:
+            bot.answer_callback_query(q.id,str(exc)[:180],show_alert=True)
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("trade:accept:"))
+    def trade_accept(q):
+        try: offer_id=int(q.data.rsplit(":",1)[1])
+        except ValueError:
+            bot.answer_callback_query(q.id,"شناسه پیشنهاد نامعتبر است.",show_alert=True); return
+        try:
+            with connect() as conn:
+                offer=conn.execute("SELECT * FROM kok_trade_offers WHERE id=%s FOR UPDATE",(offer_id,)).fetchone()
+                if not offer or offer["status"]!="pending":
+                    raise ValueError("این پیشنهاد دیگر فعال نیست.")
+                players=conn.execute("SELECT id,telegram_id,realm FROM kok_players WHERE id=ANY(%s) ORDER BY id FOR UPDATE",([offer["proposer_id"],offer["target_id"]],)).fetchall()
+                by_id={int(x["id"]):x for x in players}
+                if q.from_user.id!=int(by_id[int(offer["target_id"])]["telegram_id"]):
+                    raise ValueError("فقط فرمانروای مقصد می‌تواند پیشنهاد را بپذیرد.")
+                keys=[offer["give_resource"],offer["want_resource"]]
+                stocks=conn.execute("SELECT player_id,key,amount FROM kok_resources WHERE player_id=ANY(%s) AND key=ANY(%s) ORDER BY player_id,key FOR UPDATE",([offer["proposer_id"],offer["target_id"]],keys)).fetchall()
+                stock_map={(int(x["player_id"]),x["key"]):int(x["amount"]) for x in stocks}
+                give_have=stock_map.get((int(offer["proposer_id"]),offer["give_resource"]),0)
+                want_have=stock_map.get((int(offer["target_id"]),offer["want_resource"]),0)
+                if give_have<int(offer["give_quantity"]) or want_have<int(offer["want_quantity"]):
+                    conn.execute("UPDATE kok_trade_offers SET status='expired',decided_at=now() WHERE id=%s",(offer_id,))
+                    raise ValueError("موجودی یکی از دو قلمرو برای انجام مبادله کافی نیست؛ پیشنهاد منقضی شد.")
+                conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key=%s",(offer["give_quantity"],offer["proposer_id"],offer["give_resource"]))
+                conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key=%s",(offer["want_quantity"],offer["target_id"],offer["want_resource"]))
+                conn.execute("UPDATE kok_resources SET amount=amount+%s WHERE player_id=%s AND key=%s",(offer["want_quantity"],offer["proposer_id"],offer["want_resource"]))
+                conn.execute("UPDATE kok_resources SET amount=amount+%s WHERE player_id=%s AND key=%s",(offer["give_quantity"],offer["target_id"],offer["give_resource"]))
+                conn.execute("UPDATE kok_trade_offers SET status='accepted',decided_at=now() WHERE id=%s",(offer_id,))
+                sender=by_id[int(offer["proposer_id"])]
+                target=by_id[int(offer["target_id"])]
+            publish_international(bot,f"💱 <b>مبادله اقتصادی انجام شد</b>\n🏰 {html.escape(sender['realm'])} و {html.escape(target['realm'])}\n📦 {offer['give_quantity']:,} {html.escape(resource_label(offer['give_resource']))} در برابر {offer['want_quantity']:,} {html.escape(resource_label(offer['want_resource']))} مبادله شد.")
+            bot.send_message(int(sender["telegram_id"]),f"✅ پیشنهاد مبادله شما با قلمرو <b>{html.escape(target['realm'])}</b> پذیرفته شد و کالاها منتقل شدند.",parse_mode="HTML")
+            bot.send_message(int(target["telegram_id"]),f"✅ مبادله با قلمرو <b>{html.escape(sender['realm'])}</b> انجام شد و کالاها به انبار شما افزوده شدند.",parse_mode="HTML")
+            bot.answer_callback_query(q.id,"مبادله با موفقیت انجام شد.")
+            try: bot.edit_message_reply_markup(q.message.chat.id,q.message.message_id,reply_markup=None)
+            except Exception: pass
+        except Exception as exc:
+            bot.answer_callback_query(q.id,str(exc)[:180],show_alert=True)
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("trade:reject:"))
+    def trade_reject(q):
+        try: offer_id=int(q.data.rsplit(":",1)[1])
+        except ValueError:
+            bot.answer_callback_query(q.id,"شناسه پیشنهاد نامعتبر است.",show_alert=True); return
+        with connect() as conn:
+            row=conn.execute("""UPDATE kok_trade_offers t SET status='rejected',decided_at=now()
+                FROM kok_players p WHERE t.id=%s AND t.status='pending' AND t.target_id=p.id AND p.telegram_id=%s
+                RETURNING t.proposer_id,t.give_resource,t.give_quantity,t.want_resource,t.want_quantity""",(offer_id,q.from_user.id)).fetchone()
+            if not row:
+                bot.answer_callback_query(q.id,"پیشنهاد پیدا نشد یا اجازه رد آن را ندارید.",show_alert=True); return
+            sender=conn.execute("SELECT telegram_id,realm FROM kok_players WHERE id=%s",(row["proposer_id"],)).fetchone()
+            target=conn.execute("SELECT realm FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+        try: bot.send_message(int(sender["telegram_id"]),f"❌ پیشنهاد مبادله شما از سوی قلمرو <b>{html.escape(target['realm'])}</b> رد شد.",parse_mode="HTML")
+        except Exception: pass
+        bot.answer_callback_query(q.id,"پیشنهاد رد شد.")
+        try: bot.edit_message_reply_markup(q.message.chat.id,q.message.message_id,reply_markup=None)
+        except Exception: pass
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("trade:withdraw:"))
+    def trade_withdraw(q):
+        try: offer_id=int(q.data.rsplit(":",1)[1])
+        except ValueError:
+            bot.answer_callback_query(q.id,"شناسه پیشنهاد نامعتبر است.",show_alert=True); return
+        with connect() as conn:
+            row=conn.execute("""UPDATE kok_trade_offers t SET status='cancelled',decided_at=now()
+                FROM kok_players p WHERE t.id=%s AND t.status='pending' AND t.proposer_id=p.id AND p.telegram_id=%s
+                RETURNING t.target_id""",(offer_id,q.from_user.id)).fetchone()
+            if not row:
+                bot.answer_callback_query(q.id,"فقط فرستنده می‌تواند پیشنهاد فعال را لغو کند.",show_alert=True); return
+        bot.answer_callback_query(q.id,"پیشنهاد لغو شد.")
+        try: bot.edit_message_reply_markup(q.message.chat.id,q.message.message_id,reply_markup=None)
+        except Exception: pass
+
+    @bot.callback_query_handler(func=lambda q: q.data == "trade:cancel")
+    def trade_cancel(q):
+        TRADE_WAITING.pop(q.from_user.id,None)
+        bot.answer_callback_query(q.id,"فرآیند مبادله لغو شد.")
+        main(q.message.chat.id,q.from_user.id,q.message.message_id)
+
+    @bot.message_handler(func=lambda m: bool(m.text) and m.from_user.id in TRADE_WAITING, content_types=["text"])
+    def trade_amount_input(m):
+        state=TRADE_WAITING.get(m.from_user.id)
+        if not state: return
+        raw=m.text.strip().replace(",","").replace("٬","")
+        try: amount=int(raw)
+        except ValueError:
+            bot.send_message(m.chat.id,"⚠️ فقط عدد صحیح مثبت ارسال کنید.")
+            return
+        if amount<1 or amount>1_000_000_000:
+            bot.send_message(m.chat.id,"⚠️ مقدار باید بین ۱ تا یک میلیارد باشد.")
+            return
+        if state["step"]=="give_amount":
+            with connect() as conn:
+                player=conn.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(m.from_user.id,)).fetchone()
+                stock=conn.execute("SELECT amount FROM kok_resources WHERE player_id=%s AND key=%s",(player["id"],state["give_resource"])).fetchone() if player else None
+            if not stock or int(stock["amount"])<amount:
+                bot.send_message(m.chat.id,"⚠️ این مقدار از موجودی فعلی شما بیشتر است؛ مقدار کمتری وارد کنید.")
+                return
+            state["give_quantity"]=amount
+            state["step"]="want_resource"
+            kb,stock=trade_resource_keyboard("trade:want",m.from_user.id,"کالای درخواستی")
+            bot.send_message(m.chat.id,"📥 <b>اکنون کالایی را که در برابر آن می‌خواهید انتخاب کنید.</b>",reply_markup=kb,parse_mode="HTML")
+        elif state["step"]=="want_amount":
+            state["want_quantity"]=amount
+            state["step"]="confirm"
+            with connect() as conn:
+                target=conn.execute("SELECT realm FROM kok_players WHERE id=%s",(state["target_id"],)).fetchone()
+            summary=(f"📜 <b>بررسی پیشنهاد مبادله</b>\n🏰 مقصد: <b>{html.escape(target['realm'] if target else 'نامشخص')}</b>\n"
+                     f"📤 می‌دهید: <b>{state['give_quantity']:,}</b> {html.escape(resource_label(state['give_resource']))}\n"
+                     f"📥 می‌خواهید: <b>{state['want_quantity']:,}</b> {html.escape(resource_label(state['want_resource']))}\n\n"
+                     "با ثبت پیشنهاد، کالا هنوز از انبار شما کم نمی‌شود؛ انتقال فقط پس از پذیرش مقصد انجام خواهد شد.")
+            kb=types.InlineKeyboardMarkup(row_width=2)
+            kb.row(styled_button("📨 ثبت پیشنهاد",callback_data="trade:send"),styled_button("❌ لغو",callback_data="trade:cancel"))
+            bot.send_message(m.chat.id,summary,reply_markup=kb,parse_mode="HTML")
+
     @bot.callback_query_handler(func=lambda q: q.data.startswith("msg:cancel"))
     def cancel_diplomacy_message(q):
         MESSAGE_WAITING.pop(q.from_user.id, None)
