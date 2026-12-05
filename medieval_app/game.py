@@ -434,7 +434,8 @@ def register(bot, owner_id):
             if key in ("realm","stats"):
                 r=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
                 u=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
-                txt=f"<b>🏰 {html.escape(p['realm'])}</b>\n\n<blockquote>👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر\n🏛 رضایت عمومی: <b>{p['public_morale']}٪</b></blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>"+"\n".join(resource_line(x) for x in r)+"</blockquote>\n\n<b>⚔️ سپاه و تجهیزات</b>\n<blockquote>"+"\n".join(unit_line(x) for x in u)+"</blockquote>"
+                e=c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
+                txt=f"<b>🏰 {html.escape(p['realm'])}</b>\n\n<blockquote>👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر\n🏛 رضایت عمومی: <b>{p['public_morale']}٪</b></blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>"+"\n".join(resource_line(x) for x in r)+"</blockquote>\n\n<b>⚔️ سپاه و نیروها</b>\n<blockquote>"+"\n".join(unit_line(x) for x in u)+"</blockquote>\n\n<b>🛡️ تجهیزات سپاه</b>\n<blockquote>"+"\n".join(f"{EQUIPMENT_EMOJI.get(x['key'],'📦')} <b>{html.escape(EQUIPMENT_LABELS.get(x['key'],x['key']))}</b>: <b>{x['amount']:,}</b> <i>{EQUIPMENT_UNITS.get(x['key'],'عدد')}</i>" for x in e if x['amount'])+"</blockquote>"
             elif key=="economy":
                 kb=types.InlineKeyboardMarkup(row_width=2)
                 kb.add(styled_button("⛏️ معادن",callback_data="economy:mines"))
