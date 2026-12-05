@@ -33,4 +33,38 @@ class AssetMeasurementTests(unittest.TestCase):
         self.assertEqual(unit_count_unit("caravans"), "کاروان")
 
 
+from medieval_app.db import EQUIPMENT_RECIPES, EQUIPMENT_LABELS, EQUIPMENT_UNITS, EQUIPMENT_CATEGORY_LABELS
+from medieval_app.public_order import calculate_public_effect, CONSUMPTION_PER_MILLION
+
+class ArmyEquipmentTests(unittest.TestCase):
+    def test_all_equipment_recipes_have_valid_resources_and_categories(self):
+        self.assertEqual(len(EQUIPMENT_RECIPES), 14)
+        for key, (category, costs, output) in EQUIPMENT_RECIPES.items():
+            self.assertIn(category, EQUIPMENT_CATEGORY_LABELS)
+            self.assertTrue(costs)
+            self.assertGreater(output, 0)
+            self.assertTrue(set(costs).issubset(RESOURCES))
+            self.assertIn(key, EQUIPMENT_LABELS)
+            self.assertIn(key, EQUIPMENT_UNITS)
+
+class PublicOrderTests(unittest.TestCase):
+    def test_stable_supplies_slightly_recover_morale_and_generate_tax(self):
+        stock = {key: 10000 for key in RESOURCES}
+        result = calculate_public_effect(10_000_000, 75, stock, 0)
+        self.assertEqual(result['morale_after'], 76)
+        self.assertEqual(result['population_after'], 10_000_000)
+        self.assertGreater(result['tax_income'], 0)
+        self.assertNotIn('money', result['consumed'])
+
+    def test_shortages_and_war_reduce_morale_and_population_below_fifty(self):
+        result = calculate_public_effect(10_000_000, 75, {}, 2)
+        self.assertLess(result['morale_after'], 50)
+        self.assertGreater(result['population_loss'], 0)
+        self.assertLess(result['population_after'], result['population_before'])
+        self.assertGreaterEqual(result['war_morale_loss'], 0)
+
+    def test_treasury_is_not_consumed_as_a_livelihood_resource(self):
+        self.assertNotIn('money', CONSUMPTION_PER_MILLION)
+
+
 if __name__ == "__main__": unittest.main()
