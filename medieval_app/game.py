@@ -653,6 +653,8 @@ def register(bot, owner_id):
             "stone_factory", "wood_factory", "iron_factory", "gold_mine",
             "farm", "animal_farm", "clothes_factory", "bank",
             "coal_mine", "blacksmith", "goldsmith", "silversmith",
+            "iron_mine", "silver_mine", "copper_mine", "salt_mine",
+            "gem_mine", "lead_mine", "stone_quarry", "marble_quarry",
         }
         try:
             if name not in economic_buildings:
@@ -675,7 +677,8 @@ def register(bot, owner_id):
                 lvl=c.execute("INSERT INTO kok_buildings(player_id,key,level) VALUES(%s,%s,1) ON CONFLICT(player_id,key) DO UPDATE SET level=kok_buildings.level+1 RETURNING level",(p["id"],name)).fetchone()["level"]
             bot.answer_callback_query(q.id,f"ارتقا به سطح {lvl} انجام شد.")
             kb=types.InlineKeyboardMarkup()
-            kb.add(styled_button("🔙 بازگشت به "+("معادن" if name in ("gold_mine","coal_mine") else "کارگاه‌ها"),callback_data="economy:mines" if name in ("gold_mine","coal_mine") else "economy:workshops"))
+            is_mine=name in {"gold_mine","coal_mine","iron_mine","silver_mine","copper_mine","salt_mine","gem_mine","lead_mine","stone_quarry","marble_quarry"}
+            kb.add(styled_button("🔙 بازگشت به "+("معادن" if is_mine else "کارگاه‌ها"),callback_data="economy:mines" if is_mine else "economy:workshops"))
             cash_per_level=BUILDING_DAILY_INCOME.get(name,0)//4
             success_text=(f"✅ <b>{html.escape(building_label(name))}</b> با موفقیت به سطح <b>{lvl}</b> رسید.\n"
                           f"💰 درآمد خزانه در هر ۶ ساعت: <b>+{cash_per_level*lvl:,}</b> <i>سکه</i>")
