@@ -480,7 +480,7 @@ LOGIN = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta 
  .login-brand-title{font-size:22px}
  .login-brand-sub{font-size:10.5px}
 }
-</style><div class="login-shell"><section class="login-form-side"><h2>ورود امن مدیر</h2><p>برای ورود به مرکز فرماندهی، کد یک‌بارمصرف شش‌رقمی را از ربات تلگرام دریافت کنید. این کد فقط برای مدیر اصلی معتبر است.</p>{% if error %}<div class="login-error">{{error}}</div>{% endif %}<form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" autocomplete="one-time-code" required><button>ورود به فرماندهی ←</button></form><p class="login-foot">اتصال امن · شاه شاهان</p></section><section class="login-brand-side"><div class="login-crest">♛</div><div class="login-brand-title">شاه شاهان</div><div class="login-brand-sub">KING OF KINGS · IMPERIAL CONTROL</div><div class="login-brand-line"></div><div class="login-brand-sub">مرکز فرماندهی امپراتوری</div></section></div></html>"""
+</style><div class="login-shell"><section class="login-form-side"><h2>ورود امن مدیر</h2><p>برای ورود امن، کد تأیید رسمی را از گفت‌وگوی Verification Codes تلگرام دریافت کنید. کد فقط برای شماره ثبت‌شده مدیر اصلی ارسال می‌شود.</p>{% if error %}<div class="login-error">{{error}}</div>{% endif %}{% if not code_sent %}<form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="send"><button>ارسال کد رسمی تلگرام ←</button></form>{% else %}<div class="notice">کد به شماره {{phone_hint}} در گفت‌وگوی Verification Codes ارسال شد.</div><form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="verify"><input name="code" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="کد تأیید تلگرام" autocomplete="one-time-code" required><button>تأیید و ورود به فرماندهی ←</button></form><form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><input type="hidden" name="action" value="send"><button class="neutral">ارسال مجدد کد</button></form>{% endif %}<p class="login-foot">احراز هویت با Telegram Gateway · شاه شاهان</p></section><section class="login-brand-side"><div class="login-crest">♛</div><div class="login-brand-title">شاه شاهان</div><div class="login-brand-sub">KING OF KINGS · IMPERIAL CONTROL</div><div class="login-brand-line"></div><div class="login-brand-sub">مرکز فرماندهی امپراتوری</div></section></div></html>"""
 
 
 def create_app(bot=None):
@@ -590,27 +590,102 @@ def create_app(bot=None):
     def health():
         return {"status": "ok", "service": "medieval-admin"}
 
+    def gateway_request(method, payload):
+        gateway_token = (os.getenv("TELEGRAM_GATEWAY_TOKEN") or "").strip()
+        if not gateway_token:
+            raise RuntimeError("TELEGRAM_GATEWAY_TOKEN تنظیم نشده است.")
+        data = json.dumps(payload).encode("utf-8")
+        req = URLRequest(
+            "https://gatewayapi.telegram.org/" + method,
+            data=data,
+            headers={
+                "Authorization": "Bearer " + gateway_token,
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+            method="POST",
+        )
+        try:
+            with urlopen(req, timeout=15) as response:
+                result = json.loads(response.read(65536).decode("utf-8"))
+        except Exception as exc:
+            app.logger.warning("Telegram Gateway request failed: %s", type(exc).__name__)
+            raise RuntimeError("ارتباط با سرویس تأیید تلگرام برقرار نشد.") from exc
+        if not isinstance(result, dict) or not result.get("ok"):
+            error_code = str((result or {}).get("error", "GATEWAY_ERROR"))[:100]
+            app.logger.warning("Telegram Gateway rejected %s: %s", method, error_code)
+            raise RuntimeError("تلگرام درخواست تأیید را نپذیرفت. تنظیمات Gateway را بررسی کنید.")
+        return result.get("result") or {}
+
     @app.route("/login", methods=["GET", "POST"])
     def login():
         error = ""
+        phone = (os.getenv("ADMIN_PHONE_NUMBER") or "").strip()
         if request.method == "POST":
             verify_csrf()
-            code = request.form.get("code", "").strip()
-            with connect() as c:
-                row = c.execute("SELECT code_hash,expires_at,attempts FROM kok_otp WHERE owner_id=%s", (s.owner_id,)).fetchone()
-                valid = (row and row["attempts"] < 5 and row["expires_at"] > datetime.now(timezone.utc)
-                         and secrets.compare_digest(row["code_hash"], hashlib.sha256(code.encode()).hexdigest()))
-                if valid:
-                    c.execute("DELETE FROM kok_otp WHERE owner_id=%s", (s.owner_id,))
-                    session.clear()
-                    session["owner"] = True
-                    session.permanent = True
-                    csrf_token()
-                    return redirect("/")
-                if row:
-                    c.execute("UPDATE kok_otp SET attempts=attempts+1 WHERE owner_id=%s", (s.owner_id,))
-            error = "کد نامعتبر، منقضی یا بیش از حد مجاز استفاده شده است."
-        return render_template_string(LOGIN, error=error, csrf=csrf_token())
+            action = request.form.get("action", "verify").strip()
+            if not phone or not phone.startswith("+") or not phone[1:].isdigit():
+                error = "شماره مدیر باید در متغیر ADMIN_PHONE_NUMBER با قالب بین‌المللی مانند +491234567890 تنظیم شود."
+            elif action == "send":
+                try:
+                    sent_at = int(session.get("gateway_sent_at", 0) or 0)
+                    now = int(datetime.now(timezone.utc).timestamp())
+                    if now - sent_at < 30:
+                        raise RuntimeError("برای دریافت کد جدید، ۳۰ ثانیه صبر کنید.")
+                    result = gateway_request("sendVerificationMessage", {
+                        "phone_number": phone,
+                        "code_length": 6,
+                        "ttl": 300,
+                        "payload": "king-of-kings-admin",
+                    })
+                    request_id = str(result.get("request_id") or "")
+                    if not request_id:
+                        raise RuntimeError("تلگرام شناسه درخواست معتبر برنگرداند.")
+                    session["gateway_request_id"] = request_id
+                    session["gateway_sent_at"] = now
+                    session["gateway_phone"] = phone
+                    error = ""
+                except RuntimeError as exc:
+                    error = str(exc)
+            elif action == "verify":
+                request_id = str(session.get("gateway_request_id") or "")
+                code = request.form.get("code", "").strip()
+                if not request_id:
+                    error = "ابتدا کد تأیید تلگرام را دریافت کنید."
+                elif not code.isdigit() or not 4 <= len(code) <= 8:
+                    error = "کد تأیید واردشده معتبر نیست."
+                else:
+                    try:
+                        result = gateway_request("checkVerificationStatus", {
+                            "request_id": request_id,
+                            "code": code,
+                        })
+                        status = str((result.get("verification_status") or {}).get("status") or "")
+                        if status == "code_valid":
+                            session.clear()
+                            session["owner"] = True
+                            session.permanent = True
+                            csrf_token()
+                            return redirect("/")
+                        if status == "code_max_attempts_exceeded":
+                            session.pop("gateway_request_id", None)
+                            error = "تعداد تلاش‌ها بیش از حد مجاز است؛ دوباره کد بگیرید."
+                        elif status == "expired":
+                            session.pop("gateway_request_id", None)
+                            error = "کد تأیید منقضی شده است؛ دوباره کد بگیرید."
+                        else:
+                            error = "کد تأیید تلگرام اشتباه است."
+                    except RuntimeError as exc:
+                        error = str(exc)
+            else:
+                error = "درخواست نامعتبر است."
+        return render_template_string(
+            LOGIN,
+            error=error,
+            csrf=csrf_token(),
+            code_sent=bool(session.get("gateway_request_id")),
+            phone_hint=(phone[:4] + "••••" + phone[-3:]) if len(phone) > 8 else "",
+        )
 
     @app.get("/logout")
     def logout():
