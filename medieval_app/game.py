@@ -160,6 +160,23 @@ def register(bot, owner_id):
     def main(chat_id, user_id, message_id=None):
         if membership_gate(chat_id, user_id):
             return
+        # Never expose the realm-management menu before an application is approved.
+        with connect() as c:
+            player=c.execute("SELECT id,realm,display_name FROM kok_players WHERE telegram_id=%s",(user_id,)).fetchone()
+            pending=c.execute("SELECT id FROM kok_applications WHERE telegram_id=%s AND status='pending' ORDER BY id DESC LIMIT 1",(user_id,)).fetchone() if not player else None
+        if not player:
+            if pending:
+                text="📜 <b>درخواست فرمانروایی شما در انتظار بررسی مالک است.</b>\nپس از تأیید، دسترسی به منوهای بازی فعال می‌شود."
+                if message_id:
+                    try:
+                        bot.edit_message_text(text,chat_id,message_id,parse_mode="HTML")
+                        return
+                    except Exception:
+                        pass
+                bot.send_message(chat_id,text,parse_mode="HTML")
+            else:
+                realm_menu(chat_id,user_id,message_id)
+            return
         kb=types.InlineKeyboardMarkup(row_width=2)
         main_items = [
             ("🏰 قلمرو من","realm"),("📊 خزانه و دارایی","stats"),
@@ -179,12 +196,7 @@ def register(bot, owner_id):
             )
         else:
             kb.add(styled_button("🔄 تازه‌سازی منو",callback_data="home"))
-        with connect() as c:
-            player=c.execute("SELECT realm,display_name FROM kok_players WHERE telegram_id=%s",(user_id,)).fetchone()
-        if player:
-            txt=f"🏰 <b>فرمانروایی قرون‌وسطایی</b>\n👑 {html.escape(player['display_name'])} — {html.escape(player['realm'])}\nاز اینجا قلمرو خود را اداره کنید."
-        else:
-            txt="🏰 <b>فرمانروایی قرون‌وسطایی</b>\nاز اینجا قلمرو خود را اداره کنید."
+        txt=f"🏰 <b>فرمانروایی قرون‌وسطایی</b>\n👑 {html.escape(player['display_name'])} — {html.escape(player['realm'])}\nاز اینجا قلمرو خود را اداره کنید."
         if message_id:
             try: bot.edit_message_text(txt,chat_id,message_id,reply_markup=kb,parse_mode="HTML"); return
             except Exception: pass
