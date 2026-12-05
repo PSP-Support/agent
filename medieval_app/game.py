@@ -1,4 +1,4 @@
-from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS,BUILDING_DAILY_INCOME,resource_label,unit_label,building_label,resource_unit,unit_count_unit
+from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS,BUILDING_DAILY_INCOME,resource_label,unit_label,building_label,resource_unit,unit_count_unit,EQUIPMENT_RECIPES,EQUIPMENT_LABELS,EQUIPMENT_UNITS,EQUIPMENT_EMOJI,EQUIPMENT_CATEGORY_LABELS
 from telebot import types
 import html
 
@@ -142,7 +142,7 @@ def register(bot, owner_id):
     def player_status(m):
         try:
             with connect() as c:
-                p=c.execute("SELECT id,realm,display_name,population FROM kok_players WHERE telegram_id=%s",(m.from_user.id,)).fetchone()
+                p=c.execute("SELECT id,realm,display_name,population,public_morale FROM kok_players WHERE telegram_id=%s",(m.from_user.id,)).fetchone()
                 if not p:
                     pending=c.execute("SELECT id FROM kok_applications WHERE telegram_id=%s AND status='pending' ORDER BY id DESC LIMIT 1",(m.from_user.id,)).fetchone()
                     if pending:
@@ -152,10 +152,11 @@ def register(bot, owner_id):
                     return
                 resources=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
                 units=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
+                equipment=c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
             resource_lines="\n".join(resource_line(x) for x in resources) or "ثبت نشده"
-            unit_lines="\n".join(unit_line(x) for x in units) or "ثبت نشده"
+            equipment_lines="\n".join(f"{EQUIPMENT_EMOJI.get(x['key'],'📦')} <b>{html.escape(EQUIPMENT_LABELS.get(x['key'],x['key']))}</b>: <b>{x['amount']:,}</b> <i>{EQUIPMENT_UNITS.get(x['key'],'عدد')}</i>" for x in equipment if x["amount"]) or "هنوز تجهیزاتی تولید نشده است."
             bot.send_message(m.chat.id,
-                f"<b>📊 وضعیت فرمانروایی</b>\n\n<blockquote>🏰 قلمرو: <b>{html.escape(p['realm'])}</b>\n👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر</blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>{resource_lines}</blockquote>\n\n<b>⚔️ نیروها و تجهیزات</b>\n<blockquote>{unit_lines}</blockquote>",
+                f"<b>📊 وضعیت فرمانروایی</b>\n\n<blockquote>🏰 قلمرو: <b>{html.escape(p['realm'])}</b>\n👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر\n🏛 رضایت عمومی: <b>{p['public_morale']}٪</b></blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>{resource_lines}</blockquote>\n\n<b>⚔️ نیروها</b>\n<blockquote>{unit_lines}</blockquote>\n\n<b>🛡️ انبار تجهیزات سپاه</b>\n<blockquote>{equipment_lines}</blockquote>",
                 parse_mode="HTML")
         except Exception:
             import logging
