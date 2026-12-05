@@ -39,15 +39,24 @@ def unit_line(item):
 def register(bot, owner_id):
     def main(chat_id, user_id, message_id=None):
         kb=types.InlineKeyboardMarkup(row_width=2)
-        for label,data in [
+        main_items = [
             ("🏰 قلمرو من","realm"),("📊 خزانه و دارایی","stats"),
             ("🏭 توسعه اقتصادی","economy"),("⚔️ سپاه","army"),
             ("🤝 دیپلماسی","diplomacy"),("💱 بازار و تجارت","market")
-        ]:
-            kb.add(types.InlineKeyboardButton(label,callback_data="g:"+data))
+        ]
+        for i in range(0, len(main_items), 2):
+            pair = main_items[i:i+2]
+            kb.row(*[
+                types.InlineKeyboardButton(label,callback_data="g:"+data)
+                for label,data in pair
+            ])
         if user_id==owner_id:
-            kb.add(types.InlineKeyboardButton("♛ فرماندهی کل / مدیریت",callback_data="admin:home"))
-        kb.add(types.InlineKeyboardButton("🔄 تازه‌سازی منو",callback_data="home"))
+            kb.row(
+                types.InlineKeyboardButton("♛ فرماندهی کل / مدیریت",callback_data="admin:home"),
+                types.InlineKeyboardButton("🔄 تازه‌سازی منو",callback_data="home")
+            )
+        else:
+            kb.add(types.InlineKeyboardButton("🔄 تازه‌سازی منو",callback_data="home"))
         with connect() as c:
             player=c.execute("SELECT realm,display_name FROM kok_players WHERE telegram_id=%s",(user_id,)).fetchone()
         if player:
@@ -446,8 +455,13 @@ def register(bot, owner_id):
             bot.answer_callback_query(q.id,"دسته نامعتبر است.",show_alert=True)
             return
         kb=types.InlineKeyboardMarkup(row_width=2)
-        for key in groups[category]:
-            kb.add(types.InlineKeyboardButton(labels[key],callback_data="build:view:"+key))
+        items = groups[category]
+        for i in range(0, len(items), 2):
+            pair = items[i:i+2]
+            kb.row(*[
+                types.InlineKeyboardButton(labels[key],callback_data="build:view:"+key)
+                for key in pair
+            ])
         kb.add(types.InlineKeyboardButton("🔙 بازگشت به توسعه اقتصادی",callback_data="g:economy"))
         title="⛏️ <b>معادن قلمرو</b>" if category=="mines" else "🏭 <b>کارگاه‌های قلمرو</b>"
         bot.answer_callback_query(q.id)
