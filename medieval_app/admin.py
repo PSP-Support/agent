@@ -154,7 +154,7 @@ def create_app(bot=None):
             body = "<div class='card'><h3>درخواست‌های در انتظار بررسی</h3><div class='table-wrap'><table><tr><th>شماره</th><th>فرمانروا</th><th>قلمرو درخواستی</th><th>شناسه تلگرام</th><th>زمان</th><th>تصمیم</th></tr>" + (rows or "<tr><td colspan='6' class='empty'>درخواستی در صف نیست.</td></tr>") + "</table></div></div>"
             title = "درخواست‌های فرمانروایی"
         elif tab == "economy":
-            priority = ["money","gold_coin","food","wood","meat","iron","gold","silver","stones","coal","copper","salt","lead","marble","gems","clothes","jewelry","tools"]
+            priority = ["money","gold_coin","food","iron","wood","meat","gold","silver","coal","stones","copper","salt","lead","marble","gems","clothes","tools","jewelry"]
             em = {"money":"🥈","gold_coin":"🪙","food":"🌾","wood":"🪵","meat":"🥩","iron":"⛓️","gold":"🟡","silver":"⚪","stones":"🪨","coal":"⚫","copper":"🟠","salt":"🧂","lead":"⬛","marble":"🏛️","gems":"💎","clothes":"🧵","jewelry":"💍","tools":"🔨"}
             by_key = {x["key"]:int(x["total"]) for x in economy}
             cards = "".join(f"<div class='card'><div class='metric'><span>{em.get(k,'📦')} {html.escape(resource_label(k))}</span><span class='badge'>{resource_importance(k)}٪ اهمیت</span><span class='badge'>{html.escape(resource_unit(k))}</span></div><div class='num'>{by_key.get(k,0):,}</div></div>" for k in priority if k in by_key)
