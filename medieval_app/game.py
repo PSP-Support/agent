@@ -50,7 +50,7 @@ def styled_button(*args, **kwargs):
             kwargs["style"] = "success"
         elif callback.startswith(("g:economy", "g:market", "economy:", "build:view:")):
             kwargs["style"] = "success"
-        elif callback.startswith(("g:army", "battle:")):
+        elif callback.startswith(("g:army", "battle:", "war:")):
             kwargs["style"] = "danger"
         else:
             kwargs["style"] = "primary"
@@ -457,10 +457,11 @@ def register(bot, owner_id):
                 bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="diplomacy":
                 others=c.execute("SELECT id,realm FROM kok_players WHERE id<>%s ORDER BY realm LIMIT 30",(pid,)).fetchall()
-                kb=types.InlineKeyboardMarkup(row_width=1)
-                for x in others: kb.add(styled_button("🤝 "+x["realm"],callback_data=f"ally:{x['id']}"))
+                kb=types.InlineKeyboardMarkup(row_width=2)
+                for x in others:
+                    kb.row(styled_button("🤝 پیمان · "+x["realm"],callback_data=f"ally:{x['id']}"),styled_button("⚔️ جنگ · "+x["realm"],callback_data=f"war:{x['id']}"))
                 kb.add(styled_button("🔙 بازگشت",callback_data="home"))
-                bot.edit_message_text("🤝 <b>درخواست پیمان با قلمروها</b>",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
+                bot.edit_message_text("🤝 <b>دیپلماسی قلمروها</b>\\nاعلام جنگ، رضایت عمومی هر دو قلمرو را در دوره‌های مالی کاهش می‌دهد.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="market":
                 offers=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id WHERE o.status='open' ORDER BY o.id DESC LIMIT 20").fetchall()
                 txt="<b>💱 بازار و تجارت</b>\n\n"+("\n".join(f"#{x['id']} {x['realm']} — {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} — {x['price']} سکه" for x in offers) if offers else "هنوز پیشنهاد تجاری ثبت نشده است.")
@@ -671,6 +672,31 @@ def register(bot, owner_id):
                     pass
             else:
                 bot.answer_callback_query(q.id,message[:180],show_alert=True)
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("war:"))
+    def declare_war(q):
+        target=int(q.data.split(":",1)[1])
+        with connect() as c:
+            player=c.execute("SELECT id,realm FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            if not player:
+                bot.answer_callback_query(q.id,"ابتدا قلمرو خود را ثبت کنید.",show_alert=True); return
+            if target==player["id"]:
+                bot.answer_callback_query(q.id,"نمی‌توانید به قلمرو خود اعلام جنگ کنید.",show_alert=True); return
+            exists=c.execute("SELECT id FROM kok_players WHERE id=%s",(target,)).fetchone()
+            if not exists:
+                bot.answer_callback_query(q.id,"قلمرو هدف پیدا نشد.",show_alert=True); return
+            c.execute("INSERT INTO kok_relations(from_player,to_player,kind,status) VALUES(%s,%s,'war','active') ON CONFLICT(from_player,to_player,kind) DO UPDATE SET status='active'",(player["id"],target))
+        bot.answer_callback_query(q.id,"حالت جنگ فعال شد؛ رضایت عمومی دو قلمرو در تسویه‌های بعدی کاهش می‌یابد.",show_alert=True)
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("peace:"))
+    def declare_peace(q):
+        target=int(q.data.split(":",1)[1])
+        with connect() as c:
+            player=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            if not player:
+                bot.answer_callback_query(q.id,"قلمرو ثبت نشده است.",show_alert=True); return
+            c.execute("UPDATE kok_relations SET status='ended' WHERE kind='war' AND status='active' AND ((from_player=%s AND to_player=%s) OR (from_player=%s AND to_player=%s))",(player["id"],target,target,player["id"]))
+        bot.answer_callback_query(q.id,"وضعیت جنگ پایان یافت؛ اثر جنگ در تسویه بعدی حذف می‌شود.")
+
     @bot.callback_query_handler(func=lambda q: q.data.startswith("ally:"))
     def ally(q):
         target=int(q.data.split(":")[1])
