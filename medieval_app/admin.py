@@ -1038,17 +1038,17 @@ def create_app(bot=None):
         source_realm = html.escape(str(by_id[source]["realm"]))
         target_realm = html.escape(str(by_id[target]["realm"]))
         if kind == "war":
-            send_to_international_channel(f"⚔️ <b>خبر فوری جنگ</b>\\n🏰 {source_realm} علیه {target_realm} اعلام جنگ کرد.")
+            send_to_international_channel(f"⚔️ <b>خبر فوری جنگ</b>\n🏰 {source_realm} علیه {target_realm} اعلام جنگ کرد.")
             if bot is not None:
                 try:
-                    bot.send_message(int(by_id[target]["telegram_id"]), f"⚔️ <b>اعلام جنگ</b>\\nقلمرو <b>{source_realm}</b> علیه قلمرو شما اعلام جنگ کرد.", parse_mode="HTML")
+                    bot.send_message(int(by_id[target]["telegram_id"]), f"⚔️ <b>اعلام جنگ</b>\nقلمرو <b>{source_realm}</b> علیه قلمرو شما اعلام جنگ کرد.", parse_mode="HTML")
                 except Exception:
                     app.logger.info("Could not privately notify defender about admin-declared war")
         else:
-            send_to_international_channel(f"🤝 <b>خبر دیپلماتیک</b>\\nپیمان میان {source_realm} و {target_realm} ثبت شد.")
+            send_to_international_channel(f"🤝 <b>خبر دیپلماتیک</b>\nپیمان میان {source_realm} و {target_realm} ثبت شد.")
             if bot is not None:
                 try:
-                    bot.send_message(int(by_id[target]["telegram_id"]), f"🤝 <b>درخواست پیمان</b>\\nاز سوی قلمرو <b>{source_realm}</b> برای شما ثبت شد.", parse_mode="HTML")
+                    bot.send_message(int(by_id[target]["telegram_id"]), f"🤝 <b>درخواست پیمان</b>\nاز سوی قلمرو <b>{source_realm}</b> برای شما ثبت شد.", parse_mode="HTML")
                 except Exception:
                     app.logger.info("Could not privately notify ruler about admin alliance")
         return redirect("/?tab=diplomacy&notice=رابطه دیپلماتیک ثبت شد.")
@@ -1066,7 +1066,7 @@ def create_app(bot=None):
             c.execute("UPDATE kok_relations SET status='ended' WHERE id=%s", (relation_id,))
             audit(c, "relation.end", {"relation_id":relation_id,"kind":row["kind"]})
         label = "جنگ" if row["kind"] == "war" else "رابطه دیپلماتیک"
-        send_to_international_channel(f"🕊️ <b>پایان {label}</b>\\nرابطه میان {html.escape(str(row['from_realm']))} و {html.escape(str(row['to_realm']))} پایان یافت.")
+        send_to_international_channel(f"🕊️ <b>پایان {label}</b>\nرابطه میان {html.escape(str(row['from_realm']))} و {html.escape(str(row['to_realm']))} پایان یافت.")
         return redirect("/?tab=diplomacy&notice=رابطه پایان یافت.")
 
     @app.post("/setting")
