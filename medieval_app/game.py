@@ -304,7 +304,7 @@ def register(bot, owner_id):
                     rows=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price,o.status FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id ORDER BY o.id DESC LIMIT 20").fetchall()
                     text="💱 <b>بازار و تجارت</b>\n"+("\n".join(f"#{x['id']} {html.escape(x['realm'])}: {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} | {x['price']} سکه نقره | {x['status']}" for x in rows) if rows else "پیشنهاد تجاری ثبت نشده است.")
                 elif page=="backup":
-                    text="💾 <b>پشتیبان‌گیری شاه شاهان</b>\\nاز اطلاعات بازی و پنل، نسخه کامل و فشرده تهیه می‌شود.\\n\\nنسخه‌ها شامل جدول‌های game_ و kok_ هستند.\\nرمزگذاری: "+("فعال 🔐" if os.getenv("BACKUP_PASSPHRASE") else "غیرفعال ⚠️")
+                    text="💾 <b>پشتیبان‌گیری شاه شاهان</b>\nاز اطلاعات بازی و پنل، نسخه کامل و فشرده تهیه می‌شود.\n\nنسخه‌ها شامل جدول‌های game_ و kok_ هستند.\nرمزگذاری: "+("فعال 🔐" if os.getenv("BACKUP_PASSPHRASE") else "غیرفعال ⚠️")
                     kb.add(styled_button("📥 تهیه و دریافت بکاپ",callback_data="admin:backup:create"))
                 elif page=="settings":
                     rows=c.execute("SELECT key,value FROM kok_settings ORDER BY key LIMIT 50").fetchall()
@@ -333,7 +333,7 @@ def register(bot, owner_id):
             keep=max(1,int(os.getenv("BACKUP_KEEP","8") or 8))
             save_backup(backup_directory(),meta["filename"],payload,keep)
             document=io.BytesIO(payload); document.name=meta["filename"]
-            bot.send_document(m.chat.id,document,caption=f"💾 بکاپ کامل شاه شاهان\\nبازیکنان: {meta['players']} · جدول‌ها: {meta['tableCount']} · ردیف‌ها: {meta['totalRows']}\\nرمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}")
+            bot.send_document(m.chat.id,document,caption=f"💾 بکاپ کامل شاه شاهان\nبازیکنان: {meta['players']} · جدول‌ها: {meta['tableCount']} · ردیف‌ها: {meta['totalRows']}\nرمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}")
         except Exception as exc:
             logging.exception("Manual /backup command failed")
             bot.reply_to(m,"❌ تهیه بکاپ ناموفق بود: "+str(exc)[:250])
@@ -358,7 +358,7 @@ def register(bot, owner_id):
                 keep=max(1,int(os.getenv("BACKUP_KEEP","8") or 8))
                 save_backup(backup_directory(),meta["filename"],payload,keep)
                 document=io.BytesIO(payload); document.name=meta["filename"]
-                bot.send_document(owner_id,document,caption=f"💾 <b>بکاپ کامل شاه شاهان</b>\\n👥 بازیکنان: {meta['players']}\\n📚 جدول‌ها: {meta['tableCount']}\\n🧾 ردیف‌ها: {meta['totalRows']}\\n📦 حجم: {meta['size']:,} بایت\\n🔐 رمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}\\n💽 ذخیره محلی: موفق",parse_mode="HTML")
+                bot.send_document(owner_id,document,caption=f"💾 <b>بکاپ کامل شاه شاهان</b>\n👥 بازیکنان: {meta['players']}\n📚 جدول‌ها: {meta['tableCount']}\n🧾 ردیف‌ها: {meta['totalRows']}\n📦 حجم: {meta['size']:,} بایت\n🔐 رمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}\n💽 ذخیره محلی: موفق",parse_mode="HTML")
                 admin_menu(q.message.chat.id,q.message.message_id,"backup")
             except Exception as exc:
                 logging.exception("Manual Telegram backup failed")
@@ -952,7 +952,7 @@ def register(bot, owner_id):
                     save_backup(backup_directory(), meta["filename"], payload, keep)
                     try:
                         document = io.BytesIO(payload); document.name = meta["filename"]
-                        bot.send_document(owner_id, document, caption=f"⏰ <b>پشتیبان خودکار شاه شاهان</b>\\n👥 بازیکنان: {meta['players']} · جدول‌ها: {meta['tableCount']} · ردیف‌ها: {meta['totalRows']}\\n🔐 رمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}")
+                        bot.send_document(owner_id, document, caption=f"⏰ <b>پشتیبان خودکار شاه شاهان</b>\n👥 بازیکنان: {meta['players']} · جدول‌ها: {meta['tableCount']} · ردیف‌ها: {meta['totalRows']}\n🔐 رمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}")
                     except Exception:
                         logging.exception("Automatic backup Telegram delivery failed; local copy remains saved")
                 except Exception:
