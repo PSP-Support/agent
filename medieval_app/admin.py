@@ -222,6 +222,49 @@ td,th{font-size:12.5px;line-height:1.65}
  .diplomacy-list-card .section-title h3{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){.diplomacy-field select{transition:none!important}}
+
+/* Unified panel typography, spacing and resource cards */
+:root{--font-body:Tahoma,"Segoe UI",Arial,sans-serif;--font-heading:"Shafigh Mazar",Tahoma,Arial,sans-serif}
+html,body{font-family:var(--font-body)!important;font-size:14px;line-height:1.85}
+body,button,input,select,textarea,option,table,th,td,p,span,label,small,strong,b,li,a,.muted,.badge,.top-chip,.nav-caption,.side nav a{font-family:var(--font-body)!important}
+h1,h2,h3,h4,h5,h6,.brand-title,.section-title,.chart-card h3{font-family:var(--font-heading)!important;font-weight:400;line-height:1.65;letter-spacing:0}
+p{margin-top:8px;margin-bottom:8px;line-height:1.9}
+.card h2{font-size:18px}.card h3,.section-title h3,.chart-card h3{font-size:16px;margin:0 0 12px}
+.top h1{font-size:clamp(18px,1.5vw,21px);line-height:1.6}
+.side nav a{line-height:1.8}
+input,select,textarea,button{line-height:1.6}
+td,th{line-height:1.8;vertical-align:middle}
+.grid,.chart-grid{align-items:stretch}
+.resource-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:16px;margin:22px 0}
+.resource-card{display:flex;flex-direction:column;justify-content:space-between;gap:12px;min-width:0;min-height:155px;margin:0;padding:19px 20px;background:linear-gradient(145deg,#101e31,#0b1524);border:1px solid #203b5a;border-radius:20px;box-shadow:0 8px 25px #0002}
+.resource-head{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.resource-name{display:flex;align-items:center;gap:9px;min-width:0;color:#e3efff;font-size:14px;font-weight:700}
+.resource-name>span:last-child{overflow-wrap:anywhere}
+.resource-emoji{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:11px;background:#142b45;border:1px solid #28547b;font-size:19px}
+.resource-unit{flex:none;padding:5px 10px;border:1px solid #28517a;border-radius:9px;background:#102842;color:#a8d7ff;font-size:11px;white-space:nowrap}
+.resource-meta{display:flex;align-items:center;gap:8px}
+.resource-importance{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:8px;background:#10243a;border:1px solid #254b70;color:#8fb4d8;font-size:10.5px}
+.resource-importance b{color:#65bdff;font-size:11px}
+.resource-value{align-self:flex-end;margin-top:auto;color:#63bdff;font-size:clamp(23px,2vw,29px);font-weight:700;line-height:1.35;letter-spacing:.01em;font-variant-numeric:tabular-nums;text-shadow:0 0 18px #168bff28;overflow-wrap:anywhere}
+.economy-note{padding:20px 22px}
+@media(max-width:720px){
+ html,body{font-size:13px;line-height:1.8}
+ .top h1{font-size:17px}
+ .card h2{font-size:16px}.card h3,.section-title h3,.chart-card h3{font-size:14.5px}
+ .resource-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0}
+ .resource-card{min-height:136px;padding:12px;gap:9px;border-radius:16px}
+ .resource-name{gap:6px;font-size:11.5px}
+ .resource-emoji{width:29px;height:29px;border-radius:9px;font-size:16px}
+ .resource-unit{padding:4px 7px;font-size:9.5px}
+ .resource-importance{padding:4px 7px;font-size:9px}
+ .resource-importance b{font-size:9.5px}
+ .resource-value{font-size:clamp(18px,5.2vw,23px)}
+ .economy-note{padding:14px}
+ .card{line-height:1.8}
+ p{line-height:1.85}
+}
+@media(max-width:360px){.resource-grid{grid-template-columns:1fr}.resource-card{min-height:120px}}
+@media(min-width:721px) and (max-width:1100px){.resource-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}}
 </style><div class="layout" id="adminLayout"><aside class="side"><button type="button" class="sidebar-close" id="sidebarClose" aria-label="بستن منو" title="بستن منو">✕ <span>بستن منو</span></button><div class="side-brand"><div class="brand-mark">♛</div><div class="brand-copy"><div class="brand-title">شاه شاهان</div><div class="brand-sub">مرکز فرماندهی امپراتوری</div></div></div><div class="nav-caption">مدیریت سامانه</div><nav>
 <a href="/"><span class="nav-ico">🏠</span><span class="nav-label">نمای کلی</span></a><a href="/?tab=applications"><span class="nav-ico">📜</span><span class="nav-label">درخواست‌های فرمانروایی</span></a><a href="/?tab=players"><span class="nav-ico">👥</span><span class="nav-label">بازیکنان و قلمروها</span></a><a href="/?tab=economy"><span class="nav-ico">💰</span><span class="nav-label">اقتصاد و دارایی‌ها</span></a><a href="/?tab=market"><span class="nav-ico">💱</span><span class="nav-label">بازار و قراردادها</span></a><a href="/?tab=diplomacy"><span class="nav-ico">🤝</span><span class="nav-label">دیپلماسی</span></a><a href="/?tab=broadcast"><span class="nav-ico">📣</span><span class="nav-label">پیام همگانی</span></a><a href="/?tab=updates"><span class="nav-ico">🔔</span><span class="nav-label">اطلاعیه به‌روزرسانی</span></a><a href="/?tab=channels"><span class="nav-ico">📡</span><span class="nav-label">کانال‌ها</span></a><a href="/?tab=settings"><span class="nav-ico">⚙️</span><span class="nav-label">تنظیمات بازی</span></a><a href="/?tab=reports"><span class="nav-ico">📊</span><span class="nav-label">گزارش‌ها و رویدادها</span></a></nav><div class="side-footer"><a class="logout" href="/logout"><span>⏻</span><span class="logout-label">خروج امن</span></a></div></aside><div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div><main class="main"><div class="top"><div class="top-start"><button type="button" class="menu-toggle" id="sidebarToggle" aria-label="باز و بسته کردن منو">☰</button><div><h1>{{ title }}</h1><p class="muted">سامانه مدیریتی بازی شاه شاهان · دوره قرون‌وسطی</p></div></div><div class="top-actions"><span class="top-chip"><span class="live-dot"></span> سامانه مدیریت</span><span class="badge good">♛ دسترسی مالک سامانه</span></div></div>{% if notice %}<div class="notice">{{notice}}</div>{% endif %}{{ body|safe }}</main></div><script>(function(){const l=document.getElementById('adminLayout'),toggle=document.getElementById('sidebarToggle'),close=document.getElementById('sidebarClose'),backdrop=document.getElementById('sidebarBackdrop');if(!l||!toggle||!close)return;const mobile=()=>window.matchMedia('(max-width:720px)').matches;const shut=()=>{l.classList.remove('mobile-open');if(!mobile())l.classList.add('sidebar-hidden')};toggle.addEventListener('click',()=>{if(mobile()){l.classList.toggle('mobile-open')}else{l.classList.toggle('sidebar-hidden');l.classList.remove('sidebar-collapsed')}});close.addEventListener('click',shut);if(backdrop)backdrop.addEventListener('click',shut);document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});const mq=window.matchMedia('(max-width:720px)');const sync=()=>{l.classList.remove('mobile-open','sidebar-hidden','sidebar-collapsed')};if(mq.addEventListener)mq.addEventListener('change',sync);document.querySelectorAll('.side nav a').forEach(a=>{const t=new URL(a.href,location.href),c=new URL(location.href);if(t.pathname===c.pathname&&(t.searchParams.get('tab')||'overview')===(c.searchParams.get('tab')||'overview'))a.classList.add('active');a.addEventListener('click',()=>{if(mobile())l.classList.remove('mobile-open')})})})();</script></html></html>"""
 LOGIN = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ورود مدیر | شاه شاهان</title><style>
@@ -399,8 +442,8 @@ def create_app(bot=None):
             priority = ["money","gold_coin","food","iron","wood","meat","gold","silver","coal","stones","copper","salt","lead","marble","gems","clothes","tools","jewelry"]
             em = {"money":"🥈","gold_coin":"🪙","food":"🌾","wood":"🪵","meat":"🥩","iron":"⛓️","gold":"🟡","silver":"⚪","stones":"🪨","coal":"⚫","copper":"🟠","salt":"🧂","lead":"⬛","marble":"🏛️","gems":"💎","clothes":"🧵","jewelry":"💍","tools":"🔨"}
             by_key = {x["key"]:int(x["total"]) for x in economy}
-            cards = "".join(f"<div class='card'><div class='metric'><span>{em.get(k,'📦')} {html.escape(resource_label(k))}</span><span class='badge'>{resource_importance(k)}٪ اهمیت</span><span class='badge'>{html.escape(resource_unit(k))}</span></div><div class='num'>{by_key.get(k,0):,}</div></div>" for k in priority if k in by_key)
-            body = "<div class='grid'>" + cards + "</div><div class='card'><h3>ارزش پولی</h3><p>نرخ پایه بازی: <b>۱ سکه طلا = ۱۰ سکه نقره</b>. سکه نقره ارز رایج هزینه‌ها و سکه طلا ارز ارزشمندتر با درآمد کمتر است.</p></div>"
+            cards = "".join(f"<article class='card resource-card'><div class='resource-head'><span class='resource-name'><span class='resource-emoji'>{em.get(k,'📦')}</span><span>{html.escape(resource_label(k))}</span></span><span class='resource-unit'>{html.escape(resource_unit(k))}</span></div><div class='resource-meta'><span class='resource-importance'>اهمیت <b>{resource_importance(k)}٪</b></span></div><div class='resource-value'>{by_key.get(k,0):,}</div></article>" for k in priority if k in by_key)
+            body = "<div class='resource-grid'>" + cards + "</div><div class='card economy-note'><h3>ارزش پولی</h3><p>نرخ پایه بازی: <b>۱ سکه طلا = ۱۰ سکه نقره</b>. سکه نقره ارز رایج هزینه‌ها و سکه طلا ارز ارزشمندتر با درآمد کمتر است.</p></div>"
             title = "اقتصاد و دارایی‌های کل"
         elif tab == "market":
             rows = "".join(f"<tr><td>#{x['id']}</td><td>{html.escape(x['seller_realm'])}</td><td>{html.escape(resource_label(x['resource']))}</td><td>{x['quantity']:,} {html.escape(resource_unit(x['resource']))}</td><td>{x['price']:,} سکه نقره</td><td>{html.escape(x['status'])}</td><td>{('<form method=post action=/offer/'+str(x['id'])+'/close><input type=hidden name=csrf value='+token+'><button class=danger>بستن پیشنهاد</button></form>') if x['status']=='open' else '—'}</td></tr>" for x in offers)
