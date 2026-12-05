@@ -331,9 +331,14 @@ def register(bot, owner_id):
             with connect() as c:
                 payload,meta=create_backup(c,passphrase=passphrase,compress=True)
             keep=max(1,int(os.getenv("BACKUP_KEEP","8") or 8))
-            save_backup(backup_directory(),meta["filename"],payload,keep)
+            try:
+                save_backup(backup_directory(),meta["filename"],payload,keep)
+                local_status="ذخیره محلی: موفق"
+            except OSError:
+                logging.exception("Could not save manual Telegram backup locally")
+                local_status="ذخیره محلی: ناموفق؛ فایل تلگرام ارسال می‌شود"
             document=io.BytesIO(payload); document.name=meta["filename"]
-            bot.send_document(m.chat.id,document,caption=f"💾 بکاپ کامل شاه شاهان\nبازیکنان: {meta['players']} · جدول‌ها: {meta['tableCount']} · ردیف‌ها: {meta['totalRows']}\nرمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}")
+            bot.send_document(m.chat.id,document,caption=f"💾 بکاپ کامل شاه شاهان\nبازیکنان: {meta['players']} · جدول‌ها: {meta['tableCount']} · ردیف‌ها: {meta['totalRows']}\nرمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}\n{local_status}")
         except Exception as exc:
             logging.exception("Manual /backup command failed")
             bot.reply_to(m,"❌ تهیه بکاپ ناموفق بود: "+str(exc)[:250])
@@ -356,9 +361,14 @@ def register(bot, owner_id):
                 with connect() as c:
                     payload,meta=create_backup(c,passphrase=passphrase,compress=True)
                 keep=max(1,int(os.getenv("BACKUP_KEEP","8") or 8))
-                save_backup(backup_directory(),meta["filename"],payload,keep)
+                try:
+                    save_backup(backup_directory(),meta["filename"],payload,keep)
+                    local_status="موفق"
+                except OSError:
+                    logging.exception("Could not save manual Telegram backup locally")
+                    local_status="ناموفق"
                 document=io.BytesIO(payload); document.name=meta["filename"]
-                bot.send_document(owner_id,document,caption=f"💾 <b>بکاپ کامل شاه شاهان</b>\n👥 بازیکنان: {meta['players']}\n📚 جدول‌ها: {meta['tableCount']}\n🧾 ردیف‌ها: {meta['totalRows']}\n📦 حجم: {meta['size']:,} بایت\n🔐 رمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}\n💽 ذخیره محلی: موفق",parse_mode="HTML")
+                bot.send_document(owner_id,document,caption=f"💾 <b>بکاپ کامل شاه شاهان</b>\n👥 بازیکنان: {meta['players']}\n📚 جدول‌ها: {meta['tableCount']}\n🧾 ردیف‌ها: {meta['totalRows']}\n📦 حجم: {meta['size']:,} بایت\n🔐 رمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}\n💽 ذخیره محلی: {local_status}",parse_mode="HTML")
                 admin_menu(q.message.chat.id,q.message.message_id,"backup")
             except Exception as exc:
                 logging.exception("Manual Telegram backup failed")
@@ -949,10 +959,15 @@ def register(bot, owner_id):
                     with connect() as backup_conn:
                         payload, meta = create_backup(backup_conn, passphrase=passphrase, compress=True)
                     keep = max(1, int(os.getenv("BACKUP_KEEP", "8") or 8))
-                    save_backup(backup_directory(), meta["filename"], payload, keep)
+                    local_status = "موفق"
+                    try:
+                        save_backup(backup_directory(), meta["filename"], payload, keep)
+                    except OSError:
+                        logging.exception("Automatic backup local save failed")
+                        local_status = "ناموفق"
                     try:
                         document = io.BytesIO(payload); document.name = meta["filename"]
-                        bot.send_document(owner_id, document, caption=f"⏰ <b>پشتیبان خودکار شاه شاهان</b>\n👥 بازیکنان: {meta['players']} · جدول‌ها: {meta['tableCount']} · ردیف‌ها: {meta['totalRows']}\n🔐 رمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}")
+                        bot.send_document(owner_id, document, caption=f"⏰ <b>پشتیبان خودکار شاه شاهان</b>\n👥 بازیکنان: {meta['players']} · جدول‌ها: {meta['tableCount']} · ردیف‌ها: {meta['totalRows']}\n🔐 رمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}\n💽 ذخیره محلی: {local_status}")
                     except Exception:
                         logging.exception("Automatic backup Telegram delivery failed; local copy remains saved")
                 except Exception:
