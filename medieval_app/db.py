@@ -4,13 +4,15 @@ from psycopg.rows import dict_row
 from .config import load
 
 DDL = """
-CREATE TABLE IF NOT EXISTS kok_players(id BIGSERIAL PRIMARY KEY, telegram_id BIGINT UNIQUE NOT NULL, username TEXT, display_name TEXT NOT NULL, realm TEXT NOT NULL, population BIGINT NOT NULL DEFAULT 1000000 CHECK(population>=0), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_seen TIMESTAMPTZ NOT NULL DEFAULT now());
+CREATE TABLE IF NOT EXISTS kok_players(id BIGSERIAL PRIMARY KEY, telegram_id BIGINT UNIQUE NOT NULL, username TEXT, display_name TEXT NOT NULL, realm TEXT NOT NULL, population BIGINT NOT NULL DEFAULT 1000000 CHECK(population>=0), public_morale INTEGER NOT NULL DEFAULT 75 CHECK(public_morale BETWEEN 0 AND 100), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), last_seen TIMESTAMPTZ NOT NULL DEFAULT now());
 ALTER TABLE kok_players ADD COLUMN IF NOT EXISTS population BIGINT NOT NULL DEFAULT 1000000;
+ALTER TABLE kok_players ADD COLUMN IF NOT EXISTS public_morale INTEGER NOT NULL DEFAULT 75 CHECK(public_morale BETWEEN 0 AND 100);
 CREATE TABLE IF NOT EXISTS kok_applications(id BIGSERIAL PRIMARY KEY, telegram_id BIGINT NOT NULL, username TEXT, display_name TEXT NOT NULL, realm_id TEXT NOT NULL, realm_name TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected')), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), reviewed_at TIMESTAMPTZ);
 CREATE INDEX IF NOT EXISTS kok_applications_status_idx ON kok_applications(status,created_at DESC);
 
 CREATE TABLE IF NOT EXISTS kok_resources(player_id BIGINT REFERENCES kok_players(id) ON DELETE CASCADE, key TEXT NOT NULL, amount BIGINT NOT NULL DEFAULT 0 CHECK(amount>=0), PRIMARY KEY(player_id,key));
 CREATE TABLE IF NOT EXISTS kok_units(player_id BIGINT REFERENCES kok_players(id) ON DELETE CASCADE, key TEXT NOT NULL, amount BIGINT NOT NULL DEFAULT 0 CHECK(amount>=0), PRIMARY KEY(player_id,key));
+CREATE TABLE IF NOT EXISTS kok_equipment(player_id BIGINT REFERENCES kok_players(id) ON DELETE CASCADE, key TEXT NOT NULL, amount BIGINT NOT NULL DEFAULT 0 CHECK(amount>=0), PRIMARY KEY(player_id,key));
 CREATE TABLE IF NOT EXISTS kok_buildings(player_id BIGINT REFERENCES kok_players(id) ON DELETE CASCADE, key TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level>=0), PRIMARY KEY(player_id,key));
 CREATE TABLE IF NOT EXISTS kok_offers(id BIGSERIAL PRIMARY KEY, seller_id BIGINT REFERENCES kok_players(id), buyer_id BIGINT REFERENCES kok_players(id), resource TEXT NOT NULL, quantity BIGINT NOT NULL CHECK(quantity>0), price BIGINT NOT NULL CHECK(price>=0), status TEXT NOT NULL DEFAULT 'open', created_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS kok_relations(id BIGSERIAL PRIMARY KEY, from_player BIGINT REFERENCES kok_players(id), to_player BIGINT REFERENCES kok_players(id), kind TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', created_at TIMESTAMPTZ DEFAULT now(), UNIQUE(from_player,to_player,kind));
@@ -31,6 +33,53 @@ RESOURCE_LABELS = {
     "meat": "گوشت و دام", "clothes": "پارچه و پوشاک", "coal": "زغال‌سنگ",
     "silver": "نقره", "jewelry": "زیورآلات", "tools": "ابزار آهنی",
 }
+EQUIPMENT_LABELS = {
+    "sword": "شمشیر", "spear": "نیزه", "shield": "سپر",
+    "bow": "کمان", "arrows": "تیر", "armor": "زره",
+    "helmet": "کلاه‌خود", "saddle": "زین و برگ",
+    "lance": "نیزه سواره", "crossbow": "کمان زنبورکی",
+    "siege_ram": "دژکوب", "catapult": "منجنیق",
+    "ship_sails": "بادبان کشتی", "ship_armor": "زره کشتی",
+}
+EQUIPMENT_UNITS = {
+    "sword": "قبضه", "spear": "قبضه", "shield": "عدد",
+    "bow": "عدد", "arrows": "عدد", "armor": "دست",
+    "helmet": "عدد", "saddle": "دست", "lance": "قبضه",
+    "crossbow": "عدد", "siege_ram": "دستگاه", "catapult": "دستگاه",
+    "ship_sails": "دست", "ship_armor": "بسته",
+}
+EQUIPMENT_EMOJI = {
+    "sword": "⚔️", "spear": "🔱", "shield": "🛡️",
+    "bow": "🏹", "arrows": "➶", "armor": "🦺",
+    "helmet": "⛑️", "saddle": "🐎", "lance": "🏇",
+    "crossbow": "🎯", "siege_ram": "🪵", "catapult": "🪨",
+    "ship_sails": "⛵", "ship_armor": "🚢",
+}
+EQUIPMENT_RECIPES = {
+    "sword": ("infantry", {"iron": 20, "wood": 5, "money": 8}, 10),
+    "spear": ("infantry", {"iron": 12, "wood": 8, "money": 5}, 20),
+    "shield": ("infantry", {"wood": 15, "iron": 5, "money": 5}, 10),
+    "bow": ("ranged", {"wood": 20, "tools": 2, "money": 6}, 10),
+    "arrows": ("ranged", {"wood": 10, "iron": 3, "money": 2}, 100),
+    "crossbow": ("ranged", {"wood": 15, "iron": 12, "tools": 5, "money": 12}, 5),
+    "armor": ("protection", {"iron": 35, "clothes": 10, "coal": 8, "money": 20}, 5),
+    "helmet": ("protection", {"iron": 15, "coal": 4, "money": 8}, 10),
+    "saddle": ("cavalry", {"wood": 12, "iron": 8, "clothes": 10, "money": 8}, 5),
+    "lance": ("cavalry", {"wood": 18, "iron": 10, "money": 7}, 10),
+    "siege_ram": ("siege", {"wood": 100, "iron": 30, "tools": 10, "money": 50}, 1),
+    "catapult": ("siege", {"wood": 80, "iron": 20, "tools": 15, "money": 60}, 1),
+    "ship_sails": ("naval", {"wood": 40, "clothes": 35, "tools": 8, "money": 30}, 1),
+    "ship_armor": ("naval", {"iron": 60, "wood": 30, "coal": 15, "money": 45}, 1),
+}
+EQUIPMENT_CATEGORY_LABELS = {
+    "infantry": "⚔️ تجهیزات پیاده‌نظام",
+    "ranged": "🏹 سلاح‌های دوربرد",
+    "protection": "🛡️ زره و حفاظت",
+    "cavalry": "🐎 تجهیزات سواره‌نظام",
+    "siege": "🏰 ادوات محاصره",
+    "naval": "⚓ تجهیزات دریایی",
+}
+
 UNIT_LABELS = {
     "swordsmen": "شمشیرزنان پیاده", "gunmen": "تفنگ‌داران",
     "cavalry_swordsmen": "سواره‌نظام شمشیرزن",
@@ -105,6 +154,12 @@ def initialize():
                 "SELECT id,%s,0 FROM kok_players ON CONFLICT(player_id,key) DO NOTHING",
                 (key,),
             )
+        for key in EQUIPMENT_RECIPES:
+            c.execute(
+                "INSERT INTO kok_equipment(player_id,key,amount) "
+                "SELECT id,%s,0 FROM kok_players ON CONFLICT(player_id,key) DO NOTHING",
+                (key,),
+            )
 
 def seed_player(conn, player_id, realm_id=None):
     from .realms import STARTING_PROFILES
@@ -112,6 +167,8 @@ def seed_player(conn, player_id, realm_id=None):
     conn.execute("UPDATE kok_players SET population=%s WHERE id=%s", (profile["population"], player_id))
     resources = profile.get("resource_amounts") or {key: int(value * profile["resource_multiplier"]) for key, value in RESOURCES.items()}
     units = profile.get("unit_amounts") or {key: int(value * profile["unit_multiplier"]) for key, value in UNITS.items()}
+    for key in EQUIPMENT_RECIPES:
+        conn.execute("INSERT INTO kok_equipment(player_id,key,amount) VALUES(%s,%s,0) ON CONFLICT DO NOTHING", (player_id,key))
     for table,values in (("kok_resources",resources),("kok_units",units),("kok_buildings",{k:0 for k in BUILDINGS})):
         col="amount" if table!="kok_buildings" else "level"
         for key,val in values.items(): conn.execute(f"INSERT INTO {table}(player_id,key,{col}) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING",(player_id,key,val))
