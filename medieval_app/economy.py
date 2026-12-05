@@ -15,6 +15,7 @@ UNIT_KEYS = {
 RESOURCE_EMOJI = {
     "money": "💰", "gold": "🪙", "iron": "⛓️", "stones": "🪨",
     "wood": "🪵", "food": "🌾", "meat": "🥩", "clothes": "🧵",
+    "coal": "⚫", "silver": "🥈", "jewelry": "💎", "tools": "🔨",
 }
 UNIT_EMOJI = {
     "swordsmen": "⚔️", "gunmen": "🔫", "cavalry_swordsmen": "🐎",
