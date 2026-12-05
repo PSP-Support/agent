@@ -63,6 +63,13 @@ class PublicOrderTests(unittest.TestCase):
         self.assertLess(result['population_after'], result['population_before'])
         self.assertGreaterEqual(result['war_morale_loss'], 0)
 
+    def test_low_morale_causes_population_and_tax_decline(self):
+        stock = {key: 10000 for key in RESOURCES}
+        healthy = calculate_public_effect(10_000_000, 80, stock, 0)
+        troubled = calculate_public_effect(10_000_000, 40, stock, 0)
+        self.assertLess(troubled["population_after"], healthy["population_after"])
+        self.assertLess(troubled["tax_income"], healthy["tax_income"])
+
     def test_treasury_is_not_consumed_as_a_livelihood_resource(self):
         self.assertNotIn('money', CONSUMPTION_PER_MILLION)
 
