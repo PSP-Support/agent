@@ -248,7 +248,7 @@ def register(bot, owner_id):
                     text="🤝 <b>روابط و درخواست‌های دیپلماتیک</b>\n"+("\n".join(f"#{x['id']} {html.escape(x['source'])} ← {html.escape(x['target'])} | {x['kind']} | {x['status']}" for x in rows) if rows else "درخواستی ثبت نشده است.")
                 elif page=="market":
                     rows=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price,o.status FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id ORDER BY o.id DESC LIMIT 20").fetchall()
-                    text="💱 <b>بازار و تجارت</b>\n"+("\n".join(f"#{x['id']} {html.escape(x['realm'])}: {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} | {x['price']} سکه | {x['status']}" for x in rows) if rows else "پیشنهاد تجاری ثبت نشده است.")
+                    text="💱 <b>بازار و تجارت</b>\n"+("\n".join(f"#{x['id']} {html.escape(x['realm'])}: {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} | {x['price']} سکه نقره | {x['status']}" for x in rows) if rows else "پیشنهاد تجاری ثبت نشده است.")
                 elif page=="settings":
                     rows=c.execute("SELECT key,value FROM kok_settings ORDER BY key LIMIT 50").fetchall()
                     text="⚙️ <b>تنظیمات ذخیره‌شده</b>\n"+("\n".join(f"• <code>{html.escape(x['key'])}</code> = {html.escape(x['value'])}" for x in rows) if rows else "هنوز تنظیم اختصاصی ثبت نشده است.")
@@ -512,7 +512,7 @@ def register(bot, owner_id):
                 bot.edit_message_text("🤝 <b>دیپلماسی قلمروها</b>\nاعلام جنگ، رضایت عمومی هر دو قلمرو را در دوره‌های مالی کاهش می‌دهد.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="market":
                 offers=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id WHERE o.status='open' ORDER BY o.id DESC LIMIT 20").fetchall()
-                txt="<b>💱 بازار و تجارت</b>\n\n"+("\n".join(f"#{x['id']} {x['realm']} — {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} — {x['price']} سکه" for x in offers) if offers else "هنوز پیشنهاد تجاری ثبت نشده است.")
+                txt="<b>💱 بازار و تجارت</b>\n\n"+("\n".join(f"#{x['id']} {x['realm']} — {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} — {x['price']} سکه نقره" for x in offers) if offers else "هنوز پیشنهاد تجاری ثبت نشده است.")
                 kb=types.InlineKeyboardMarkup()
                 kb.add(styled_button("🛡️ تجهیزات و ملزومات سپاه",callback_data="equipment:home"))
                 kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
