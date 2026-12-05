@@ -432,17 +432,17 @@ def register(bot, owner_id):
         product_emoji=UNIT_EMOJIS.get(product,"⚔️") if is_unit else RESOURCE_EMOJIS.get(product,"📦")
         cash_per_level=BUILDING_DAILY_INCOME.get(name,0)//4
         cash_current=cash_per_level*level
-        cost_lines="\\n".join(f"• {RESOURCE_EMOJIS.get(key,'📦')} {html.escape(resource_label(key))}: <b>{amount:,}</b>" for key,amount in costs.items())
+        cost_lines="\n".join(f"• {RESOURCE_EMOJIS.get(key,'📦')} {html.escape(resource_label(key))}: <b>{amount:,}</b>" for key,amount in costs.items())
         production_lines=""
         if product != "money":
-            production_lines=(f"\\n🏭 تولید در هر ۶ ساعت برای هر سطح: {product_emoji} <b>{html.escape(product_name)} +{output:,}</b>"
-                              f"\\n📈 تولید در سطح فعلی: <b>+{output*level:,}</b>")
-        text=(f"🏗 <b>{html.escape(building_label(name))}</b>\\n"
-              f"📶 سطح فعلی: <b>{level}</b>\\n"
-              f"💰 درآمد خزانه در هر ۶ ساعت برای هر سطح: <b>+{cash_per_level:,}</b>\\n"
+            production_lines=(f"\n🏭 تولید در هر ۶ ساعت برای هر سطح: {product_emoji} <b>{html.escape(product_name)} +{output:,}</b>"
+                              f"\n📈 تولید در سطح فعلی: <b>+{output*level:,}</b>")
+        text=(f"🏗 <b>{html.escape(building_label(name))}</b>\n"
+              f"📶 سطح فعلی: <b>{level}</b>\n"
+              f"💰 درآمد خزانه در هر ۶ ساعت برای هر سطح: <b>+{cash_per_level:,}</b>\n"
               f"💵 درآمد این ساختمان در سطح فعلی: <b>+{cash_current:,}</b>"
-              f"{production_lines}\\n\\n"
-              f"🧾 <b>هزینه ارتقای بعدی</b>\\n{cost_lines}")
+              f"{production_lines}\n\n"
+              f"🧾 <b>هزینه ارتقای بعدی</b>\n{cost_lines}")
         kb=types.InlineKeyboardMarkup(row_width=1)
         kb.add(types.InlineKeyboardButton("⬆️ ارتقا / ساخت این ساختمان",callback_data="up:"+name))
         kb.add(types.InlineKeyboardButton("🔙 بازگشت به فهرست ساخت‌وساز",callback_data="g:build"))
@@ -465,10 +465,10 @@ def register(bot, owner_id):
             kb=types.InlineKeyboardMarkup()
             kb.add(types.InlineKeyboardButton("🔙 بازگشت به فهرست ساخت‌وساز",callback_data="g:build"))
             cash_per_level=BUILDING_DAILY_INCOME.get(name,0)//4
-            success_text=(f"✅ <b>{html.escape(building_label(name))}</b> با موفقیت به سطح <b>{lvl}</b> رسید.\\n"
+            success_text=(f"✅ <b>{html.escape(building_label(name))}</b> با موفقیت به سطح <b>{lvl}</b> رسید.\n"
                           f"💰 درآمد خزانه در هر ۶ ساعت: <b>+{cash_per_level*lvl:,}</b>")
             if product != "money":
-                success_text += f"\\n🏭 تولید در هر ۶ ساعت: <b>+{output*lvl:,}</b>"
+                success_text += f"\n🏭 تولید در هر ۶ ساعت: <b>+{output*lvl:,}</b>"
             bot.edit_message_text(success_text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
         except Exception as e: bot.answer_callback_query(q.id,str(e)[:180],show_alert=True)
     @bot.callback_query_handler(func=lambda q: q.data.startswith("ally:"))
