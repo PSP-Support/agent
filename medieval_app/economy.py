@@ -105,9 +105,16 @@ def settle_cycle(conn, cycle_start):
             "SELECT count(*) AS total FROM kok_battles WHERE (attacker=%s OR defender=%s) AND created_at >= %s AND created_at < %s",
             (player["id"], player["id"], cycle_start, cycle_start + timedelta(hours=6)),
         ).fetchone()
+        war_row = conn.execute(
+            "SELECT count(*) AS total FROM kok_relations WHERE kind='war' AND status='active' AND (from_player=%s OR to_player=%s)",
+            (player["id"], player["id"]),
+        ).fetchone()
+        conflict_count = int(battle_row["total"]) + int(war_row["total"])
         public_effect = calculate_public_effect(
-            player["population"], player["public_morale"], stock, battle_row["total"]
+            player["population"], player["public_morale"], stock, conflict_count
         )
+        public_effect["battle_count"] = int(battle_row["total"])
+        public_effect["war_count"] = int(war_row["total"])
         for key, amount in public_effect["consumed"].items():
             conn.execute(
                 "UPDATE kok_resources SET amount=GREATEST(0,amount-%s) WHERE player_id=%s AND key=%s",
@@ -187,8 +194,10 @@ def _render_report(report):
         lines.append(f"• رضایت عمومی: <b>{effect.get('morale_before', 0)}٪ ← {effect.get('morale_after', 0)}٪</b>")
         lines.append(f"• جمعیت: <b>{effect.get('population_before', 0):,}</b> ← <b>{effect.get('population_after', 0):,}</b> نفر")
         lines.append(f"• درآمد مالیاتی: <b>+{effect.get('tax_income', 0):,}</b> <i>سکه</i>")
+        if effect.get("war_count"):
+            lines.append(f"• جنگ‌های فعال: <b>{effect['war_count']}</b> مورد")
         if effect.get("battle_count"):
-            lines.append(f"• درگیری‌های ثبت‌شده: <b>{effect['battle_count']}</b> مورد")
+            lines.append(f"• نبردهای این دوره: <b>{effect['battle_count']}</b> مورد")
         shortages = effect.get("shortages", {})
         if shortages:
             lines.append("<b>⚠️ کمبودهای معیشتی</b>")
