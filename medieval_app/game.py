@@ -459,7 +459,9 @@ def register(bot, owner_id):
                 others=c.execute("SELECT id,realm FROM kok_players WHERE id<>%s ORDER BY realm LIMIT 30",(pid,)).fetchall()
                 kb=types.InlineKeyboardMarkup(row_width=2)
                 for x in others:
-                    kb.row(styled_button("🤝 پیمان · "+x["realm"],callback_data=f"ally:{x['id']}"),styled_button("⚔️ جنگ · "+x["realm"],callback_data=f"war:{x['id']}"))
+                    active=c.execute("SELECT id FROM kok_relations WHERE kind='war' AND status='active' AND ((from_player=%s AND to_player=%s) OR (from_player=%s AND to_player=%s)) LIMIT 1",(pid,x["id"],x["id"],pid)).fetchone()
+                    war_button=styled_button("🕊 صلح · "+x["realm"],callback_data=f"peace:{x['id']}") if active else styled_button("⚔️ جنگ · "+x["realm"],callback_data=f"war:{x['id']}")
+                    kb.row(styled_button("🤝 پیمان · "+x["realm"],callback_data=f"ally:{x['id']}"),war_button)
                 kb.add(styled_button("🔙 بازگشت",callback_data="home"))
                 bot.edit_message_text("🤝 <b>دیپلماسی قلمروها</b>\\nاعلام جنگ، رضایت عمومی هر دو قلمرو را در دوره‌های مالی کاهش می‌دهد.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="market":
