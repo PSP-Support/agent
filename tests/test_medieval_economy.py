@@ -36,7 +36,7 @@ class SixHourEconomyTests(unittest.TestCase):
         }
         message = _render_report(report)
         self.assertIn("موجودی پیش از واریز", message)
-        self.assertIn("مبلغ واریزی این دوره", message)
+        self.assertIn("مبلغ واریزی نقره", message)
         self.assertIn("موجودی نهایی نقره", message)
         self.assertIn("سکه طلا", message)
         self.assertIn("غلات و آذوقه", message)
