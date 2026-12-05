@@ -12,6 +12,12 @@ RESOURCE_EMOJIS = {
     "wood": "🪵", "food": "🌾", "meat": "🥩", "clothes": "🧵",
     "coal": "⚫", "silver": "🥈", "jewelry": "💎", "tools": "🔨",
 }
+BUILDING_EMOJIS = {
+    "stone_factory":"🪨", "wood_factory":"🪵", "iron_factory":"⚒️",
+    "gold_mine":"🪙", "coal_mine":"⚫", "farm":"🌾", "animal_farm":"🐄",
+    "clothes_factory":"🧵", "bank":"🏦", "blacksmith":"🔨",
+    "goldsmith":"💎", "silversmith":"🥈",
+}
 UNIT_EMOJIS = {
     "swordsmen": "⚔️", "gunmen": "🔫", "cavalry_swordsmen": "🐎",
     "cavalry_gunmen": "🏇", "special_guard": "🛡️", "medium_cannons": "💣",
@@ -399,18 +405,13 @@ def register(bot, owner_id):
                 u=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
                 txt=f"🏰 <b>{html.escape(p['realm'])}</b>\n👑 {html.escape(p['display_name'])}\n👥 جمعیت برآوردی: {p['population']:,} نفر\n\n💰 منابع:\n"+"\n".join(resource_line(x) for x in r)+"\n\n⚔️ <b>سپاه</b>:\n"+"\n".join(unit_line(x) for x in u)
             elif key=="economy":
-                economic_buildings = (
-                    "stone_factory", "wood_factory", "iron_factory", "gold_mine",
-                    "farm", "animal_farm", "clothes_factory", "bank",
-                    "coal_mine", "blacksmith", "goldsmith", "silversmith",
-                )
                 kb=types.InlineKeyboardMarkup(row_width=2)
-                for b in economic_buildings:
-                    kb.add(types.InlineKeyboardButton(building_label(b),callback_data="build:view:"+b))
+                kb.add(types.InlineKeyboardButton("⛏️ معادن",callback_data="economy:mines"))
+                kb.add(types.InlineKeyboardButton("🏭 کارگاه‌ها",callback_data="economy:workshops"))
                 kb.add(types.InlineKeyboardButton("🔙 بازگشت به منوی اصلی",callback_data="home"))
                 bot.edit_message_text(
                     "🏭 <b>توسعه اقتصادی قلمرو</b>\n"
-                    "معادن و کارگاه‌ها را انتخاب کنید تا هزینه ایجاد، منابع لازم، میزان تولید و درآمد هر ۶ ساعت را ببینید.",
+                    "ابتدا معادن یا کارگاه‌ها را انتخاب کنید.",
                     q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"
                 ); return
             elif key=="army": txt="⚔️ <b>سپاه قلمرو</b>\nموجودی نیروها در بخش دارایی نمایش داده می‌شود. آموزش نیرو از اردوگاه‌های مربوط انجام می‌شود."
@@ -426,6 +427,33 @@ def register(bot, owner_id):
             else: txt="بخش موردنظر در دسترس نیست."
         kb=types.InlineKeyboardMarkup(); kb.add(types.InlineKeyboardButton("🔙 بازگشت به منوی اصلی",callback_data="home"))
         bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+    @bot.callback_query_handler(func=lambda q: q.data in ("economy:mines","economy:workshops"))
+    def economy_category(q):
+        category=q.data.split(":",1)[1]
+        groups = {
+            "mines": ("gold_mine","coal_mine"),
+            "workshops": ("stone_factory","wood_factory","iron_factory","farm","animal_farm","clothes_factory","bank","blacksmith","goldsmith","silversmith"),
+        }
+        labels = {
+            "gold_mine":"🪙 معدن طلا", "coal_mine":"⚫ معدن زغال‌سنگ",
+            "stone_factory":"🪨 کارگاه سنگ‌بری", "wood_factory":"🪵 کارگاه چوب‌بری",
+            "iron_factory":"⚒️ کوره آهن‌گری", "farm":"🌾 مزرعه غلات",
+            "animal_farm":"🐄 دامداری", "clothes_factory":"🧵 کارگاه پارچه‌بافی",
+            "bank":"🏦 خزانه‌داری", "blacksmith":"🔨 کارگاه آهنگری",
+            "goldsmith":"💎 کارگاه زرگری", "silversmith":"🥈 کارگاه نقره‌گری",
+        }
+        if category not in groups:
+            bot.answer_callback_query(q.id,"دسته نامعتبر است.",show_alert=True)
+            return
+        kb=types.InlineKeyboardMarkup(row_width=2)
+        for key in groups[category]:
+            kb.add(types.InlineKeyboardButton(labels[key],callback_data="build:view:"+key))
+        kb.add(types.InlineKeyboardButton("🔙 بازگشت به توسعه اقتصادی",callback_data="g:economy"))
+        title="⛏️ <b>معادن قلمرو</b>" if category=="mines" else "🏭 <b>کارگاه‌های قلمرو</b>"
+        bot.answer_callback_query(q.id)
+        bot.edit_message_text(title+"\\nواحد موردنظر را انتخاب کنید تا هزینه، تولید و درآمد آن را ببینید.",
+                              q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+
     @bot.callback_query_handler(func=lambda q: q.data.startswith("build:view:"))
     def building_details(q):
         name=q.data.split(":",2)[2]
