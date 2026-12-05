@@ -671,7 +671,7 @@ def create_app(bot=None):
             directory = backup_directory()
             backups = list_backups(directory)
             rows = "".join(
-                f"<tr><td>{html.escape(x['name'])}</td><td>{x['modified']:%Y-%m-%d %H:%M} UTC</td><td>{x['size']:,} بایت</td></tr>"
+                f"<tr><td>{html.escape(x['name'])}</td><td>{x['modified']:%Y-%m-%d %H:%M} UTC</td><td>{x['size']:,} بایت</td><td><a href='/backup/download/{__import__('urllib.parse',fromlist=['quote']).quote(x['name'])}'>دریافت فایل</a></td></tr>"
                 for x in backups
             )
             interval = max(1, int(float(os.getenv("BACKUP_INTERVAL_HOURS", "6") or 6)))
@@ -703,7 +703,7 @@ def create_app(bot=None):
                 <button class='danger' type='submit'>♻️ بازیابی بکاپ</button>
               </form>
             </div>
-            <div class='card'><div class='section-title'><h3>📚 نسخه‌های موجود</h3><span class='badge'>{len(backups)} فایل</span></div><div class='table-wrap'><table><tr><th>نام فایل</th><th>زمان ایجاد</th><th>حجم</th></tr>{rows or "<tr><td colspan='3'>هنوز نسخه‌ای در مسیر محلی ذخیره نشده است.</td></tr>"}</table></div></div>
+            <div class='card'><div class='section-title'><h3>📚 نسخه‌های موجود</h3><span class='badge'>{len(backups)} فایل</span></div><div class='table-wrap'><table><tr><th>نام فایل</th><th>زمان ایجاد</th><th>حجم</th><th>دریافت</th></tr>{rows or "<tr><td colspan='4'>هنوز نسخه‌ای در مسیر محلی ذخیره نشده است.</td></tr>"}</table></div></div>
             """
             title = "پشتیبان‌گیری و بازیابی"
         elif tab == "reports":
@@ -805,6 +805,16 @@ def create_app(bot=None):
                       (player_id,key,new))
             audit(c, "player.asset.adjust", {"player_id":player_id,"kind":kind,"key":key,"old":old,"new":new})
         return redirect(url_for("player_detail", player_id=player_id, notice="دارایی بازیکن به‌روزرسانی شد."))
+
+    @app.get("/backup/download/<path:filename>")
+    @owner
+    def backup_download(filename):
+        if filename != Path(filename).name or not filename.startswith("shah-backup-"):
+            abort(404)
+        target = backup_directory() / filename
+        if not target.is_file():
+            abort(404)
+        return send_file(target, as_attachment=True, download_name=filename, max_age=0)
 
     @app.post("/backup/create")
     @owner
