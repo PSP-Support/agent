@@ -170,6 +170,8 @@ def register(bot, owner_id):
 
     @bot.message_handler(commands=["status"])
     def player_status(m):
+        if membership_gate(m.chat.id,m.from_user.id):
+            return
         try:
             with connect() as c:
                 p=c.execute("SELECT id,realm,display_name,population,public_morale FROM kok_players WHERE telegram_id=%s",(m.from_user.id,)).fetchone()
@@ -323,6 +325,9 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("sel:"))
     def realm_select(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         parts=q.data.split(":")
         if parts[1]=="prev":
             SEARCH_WAITING.discard(q.from_user.id)
@@ -355,6 +360,9 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("ruler:"))
     def ruler_select(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         _,mode,rid=q.data.split(":",2); realm=REALM_BY_ID.get(rid)
         if not realm: bot.answer_callback_query(q.id,"قلمرو نامعتبر است.",show_alert=True); return
         if mode=="custom":
@@ -393,12 +401,17 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("apply:"))
     def apply_suggested(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         _,rid,ruler=q.data.split(":",2)
         ok=submit_application(q.message.chat.id,q.from_user,rid,ruler,q.message.message_id)
         bot.answer_callback_query(q.id,"درخواست ارسال شد." if ok else "برای شما قبلاً قلمرو ثبت شده است.",show_alert=not ok)
 
     @bot.message_handler(func=lambda m: m.from_user and m.from_user.id in RULER_WAITING, content_types=["text"])
     def custom_ruler(m):
+        if membership_gate(m.chat.id,m.from_user.id):
+            return
         rid=RULER_WAITING.pop(m.from_user.id,None)
         name=(m.text or "").strip()
         if not name or len(name)>40:
@@ -410,6 +423,8 @@ def register(bot, owner_id):
 
     @bot.message_handler(func=lambda m: m.from_user and m.from_user.id in SEARCH_WAITING, content_types=["text"])
     def realm_search(m):
+        if membership_gate(m.chat.id,m.from_user.id):
+            return
         SEARCH_WAITING.discard(m.from_user.id)
         query=(m.text or "").strip().casefold()
         matches=[x for x in REALMS if query in x["name"].casefold()][:8]
