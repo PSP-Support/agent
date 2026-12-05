@@ -55,12 +55,15 @@ def settle_cycle(conn, cycle_start):
             (player["id"],),
         ).fetchone()
         money_before = int(money_row["amount"]) if money_row else 0
+        gold_row = conn.execute("SELECT amount FROM kok_resources WHERE player_id=%s AND key='gold_coin'", (player["id"],)).fetchone()
+        gold_before = int(gold_row["amount"]) if gold_row else 0
         buildings = conn.execute(
             "SELECT key,level FROM kok_buildings WHERE player_id=%s AND level>0 ORDER BY key",
             (player["id"],),
         ).fetchall()
         resources_added, units_added, building_rows = {}, {}, []
         cash_income = 0
+        gold_building_income = 0
         for building in buildings:
             name = building["key"]
             level = int(building["level"])
@@ -71,6 +74,8 @@ def settle_cycle(conn, cycle_start):
             amount = int(output_per_level) * level
             building_cash = (int(BUILDING_DAILY_INCOME.get(name, 0)) * level) // 4
             cash_income += building_cash
+            building_gold = building_cash // 10
+            gold_building_income += building_gold
             if product != "money":
                 target = units_added if product in UNIT_KEYS else resources_added
                 target[product] = target.get(product, 0) + amount
@@ -79,6 +84,7 @@ def settle_cycle(conn, cycle_start):
             building_rows.append({
                 "key": name, "level": level, "product": product,
                 "amount": amount, "cash_income": building_cash,
+                "gold_income": building_gold,
             })
 
         for key, amount in resources_added.items():
@@ -125,11 +131,18 @@ def settle_cycle(conn, cycle_start):
             (public_effect["population_after"], public_effect["morale_after"], player["id"]),
         )
         tax_income = public_effect["tax_income"]
+        tax_gold_income = tax_income // 10
         total_cash_income = cash_income + tax_income
+        total_gold_income = gold_building_income + tax_gold_income
         conn.execute(
             "INSERT INTO kok_resources(player_id,key,amount) VALUES(%s,'money',%s) "
             "ON CONFLICT(player_id,key) DO UPDATE SET amount=kok_resources.amount+EXCLUDED.amount",
             (player["id"], total_cash_income),
+        )
+        conn.execute(
+            "INSERT INTO kok_resources(player_id,key,amount) VALUES(%s,'gold_coin',%s) "
+            "ON CONFLICT(player_id,key) DO UPDATE SET amount=kok_resources.amount+EXCLUDED.amount",
+            (player["id"], total_gold_income),
         )
         report = {
             "telegram_id": player["telegram_id"],
@@ -141,6 +154,11 @@ def settle_cycle(conn, cycle_start):
             "building_income": cash_income,
             "tax_income": tax_income,
             "money_after": money_before + total_cash_income,
+            "gold_coin_before": gold_before,
+            "gold_coin_added": total_gold_income,
+            "gold_coin_after": gold_before + total_gold_income,
+            "building_gold_income": gold_building_income,
+            "tax_gold_income": tax_gold_income,
             "resources_added": resources_added,
             "public_effect": public_effect,
             "units_added": units_added,
@@ -165,11 +183,14 @@ def _render_report(report):
         "",
         "<b>💰 وضعیت خزانه</b>",
         "<blockquote>",
-        f"• موجودی پیش از واریز: <b>{report['money_before']:,}</b> <i>سکه</i>",
-        f"• درآمد ساختمان‌ها: <b>+{report.get('building_income', report['money_added']):,}</b> <i>سکه</i>",
-        f"• مالیات دریافتی: <b>+{report.get('tax_income', 0):,}</b> <i>سکه</i>",
-        f"• مبلغ واریزی این دوره (مجموع): <b>+{report['money_added']:,}</b> <i>سکه</i>",
-        f"• موجودی نهایی خزانه: <b>{report['money_after']:,}</b> <i>سکه</i>",
+        f"• موجودی پیش از واریز: <b>{report['money_before']:,}</b> <i>سکه نقره</i>",
+        f"• درآمد ساختمان‌ها: <b>+{report.get('building_income', report['money_added']):,}</b> <i>سکه نقره</i>",
+        f"• مالیات دریافتی: <b>+{report.get('tax_income', 0):,}</b> <i>سکه نقره</i>",
+        f"• مبلغ واریزی نقره: <b>+{report['money_added']:,}</b> <i>سکه نقره</i>",
+        f"• موجودی نهایی نقره: <b>{report['money_after']:,}</b> <i>سکه نقره</i>",
+        f"• درآمد سکه طلا: <b>+{report.get('gold_coin_added',0):,}</b> <i>سکه طلا</i>",
+        f"• موجودی پیشین سکه طلا: <b>{report.get('gold_coin_before',0):,}</b>",
+        f"• موجودی نهایی سکه طلا: <b>{report.get('gold_coin_after',0):,}</b> <i>سکه طلا</i>",
         "</blockquote>",
         "",
         "<b>📦 منابع تولیدشده در این دوره</b>",
@@ -193,7 +214,7 @@ def _render_report(report):
     if effect:
         lines.append(f"• رضایت عمومی: <b>{effect.get('morale_before', 0)}٪ ← {effect.get('morale_after', 0)}٪</b>")
         lines.append(f"• جمعیت: <b>{effect.get('population_before', 0):,}</b> ← <b>{effect.get('population_after', 0):,}</b> نفر")
-        lines.append(f"• درآمد مالیاتی: <b>+{effect.get('tax_income', 0):,}</b> <i>سکه</i>")
+        lines.append(f"• درآمد مالیاتی: <b>+{effect.get('tax_income', 0):,}</b> <i>سکه نقره</i>")
         if effect.get("war_count"):
             lines.append(f"• جنگ‌های فعال: <b>{effect['war_count']}</b> مورد")
         if effect.get("battle_count"):
@@ -218,7 +239,7 @@ def _render_report(report):
         for item in buildings:
             product_label = unit_label(item["product"]) if item["product"] in UNIT_KEYS else resource_label(item["product"])
             product_unit = unit_count_unit(item["product"]) if item["product"] in UNIT_KEYS else resource_unit(item["product"])
-            details = [f"خزانه: <b>+{item.get('cash_income', 0):,}</b> <i>سکه</i>"]
+            details = [f"خزانه: <b>+{item.get('cash_income', 0):,}</b> <i>سکه نقره</i>", f"طلا: <b>+{item.get('gold_income', 0):,}</b> <i>سکه طلا</i>"]
             if item["amount"]:
                 details.append(f"<b>{html.escape(product_label)}</b>: <b>+{item['amount']:,}</b> <i>{html.escape(product_unit)}</i>")
             lines.append(f"• <b>{html.escape(building_label(item['key']))}</b> — <b>سطح {item['level']}</b> → " + " | ".join(details))
