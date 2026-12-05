@@ -5,7 +5,7 @@ import json
 import logging
 
 from psycopg.types.json import Jsonb
-from .db import BUILDINGS, BUILDING_DAILY_INCOME, connect, resource_label, unit_label, building_label, resource_unit, unit_count_unit, EQUIPMENT_LABELS, EQUIPMENT_UNITS, EQUIPMENT_EMOJI
+from .db import BUILDINGS, BUILDING_DAILY_INCOME, connect, resource_label, unit_label, building_label, resource_unit, unit_count_unit, resource_sort_key, unit_sort_key, EQUIPMENT_LABELS, EQUIPMENT_UNITS, EQUIPMENT_EMOJI
 from .public_order import calculate_public_effect
 
 UNIT_KEYS = {
@@ -198,14 +198,14 @@ def _render_report(report):
     ]
     resources = report.get("resources_added", {})
     if resources:
-        for key, amount in sorted(resources.items()):
+        for key, amount in sorted(resources.items(), key=lambda item: resource_sort_key(item[0])):
             lines.append(f"• {RESOURCE_EMOJI.get(key, '📦')} <b>{html.escape(resource_label(key))}</b>: <b>+{amount:,}</b> <i>{html.escape(resource_unit(key))}</i>")
     else:
         lines.append("• در این دوره منبعی تولید نشد.")
     lines.extend(["</blockquote>", "", "<b>⚔️ نیروهای آموزش‌دیده / تجهیزات تولیدشده</b>", "<blockquote>"])
     units = report.get("units_added", {})
     if units:
-        for key, amount in sorted(units.items()):
+        for key, amount in sorted(units.items(), key=lambda item: unit_sort_key(item[0])):
             lines.append(f"• {UNIT_EMOJI.get(key, '⚔️')} <b>{html.escape(unit_label(key))}</b>: <b>+{amount:,}</b> <i>{html.escape(unit_count_unit(key))}</i>")
     else:
         lines.append("• در این دوره نیروی تازه‌ای تولید نشد.")
