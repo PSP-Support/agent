@@ -1,4 +1,4 @@
-from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS,BUILDING_DAILY_INCOME,resource_label,unit_label,building_label
+from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS,BUILDING_DAILY_INCOME,resource_label,unit_label,building_label,resource_unit,unit_count_unit
 from telebot import types
 import html
 
@@ -28,12 +28,12 @@ UNIT_EMOJIS = {
 def resource_line(item):
     key = item["key"]
     emoji = RESOURCE_EMOJIS.get(key, "📦")
-    return f"• {emoji} <b>{html.escape(resource_label(key))}</b> — <b>{item['amount']:,}</b>"
+    return f"• {emoji} <b>{html.escape(resource_label(key))}</b> — <b>{item['amount']:,}</b> <i>{html.escape(resource_unit(key))}</i>"
 
 def unit_line(item):
     key = item["key"]
     emoji = UNIT_EMOJIS.get(key, "⚔️")
-    return f"• {emoji} <b>{html.escape(unit_label(key))}</b> — <b>{item['amount']:,}</b>"
+    return f"• {emoji} <b>{html.escape(unit_label(key))}</b> — <b>{item['amount']:,}</b> <i>{html.escape(unit_count_unit(key))}</i>"
 
 
 def styled_button(*args, **kwargs):
@@ -155,7 +155,7 @@ def register(bot, owner_id):
             resource_lines="\n".join(resource_line(x) for x in resources) or "ثبت نشده"
             unit_lines="\n".join(unit_line(x) for x in units) or "ثبت نشده"
             bot.send_message(m.chat.id,
-                f"📊 <b>وضعیت فرمانروایی</b>\n🏰 قلمرو: {html.escape(p['realm'])}\n👑 فرمانروا: {html.escape(p['display_name'])}\n👥 جمعیت برآوردی: {p['population']:,} نفر\n\n💰 <b>منابع</b>\n{resource_lines}\n\n⚔️ <b>نیروها</b>\n{unit_lines}",
+                f"<b>📊 وضعیت فرمانروایی</b>\n\n<blockquote>🏰 قلمرو: <b>{html.escape(p['realm'])}</b>\n👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر</blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>{resource_lines}</blockquote>\n\n<b>⚔️ نیروها و تجهیزات</b>\n<blockquote>{unit_lines}</blockquote>",
                 parse_mode="HTML")
         except Exception:
             import logging
@@ -432,7 +432,7 @@ def register(bot, owner_id):
             if key in ("realm","stats"):
                 r=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
                 u=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
-                txt=f"🏰 <b>{html.escape(p['realm'])}</b>\n👑 {html.escape(p['display_name'])}\n👥 جمعیت برآوردی: {p['population']:,} نفر\n\n💰 منابع:\n"+"\n".join(resource_line(x) for x in r)+"\n\n⚔️ <b>سپاه</b>:\n"+"\n".join(unit_line(x) for x in u)
+                txt=f"<b>🏰 {html.escape(p['realm'])}</b>\n\n<blockquote>👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر</blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>"+"\n".join(resource_line(x) for x in r)+"</blockquote>\n\n<b>⚔️ سپاه و تجهیزات</b>\n<blockquote>"+"\n".join(unit_line(x) for x in u)+"</blockquote>"
             elif key=="economy":
                 kb=types.InlineKeyboardMarkup(row_width=2)
                 kb.add(styled_button("⛏️ معادن",callback_data="economy:mines"))
@@ -513,21 +513,21 @@ def register(bot, owner_id):
         cash_per_level=BUILDING_DAILY_INCOME.get(name,0)//4
         cash_current=cash_per_level*level
         cost_lines="\n".join(
-            f"• {RESOURCE_EMOJIS.get(key,'📦')} {html.escape(resource_label(key))}: "
+            f"• {RESOURCE_EMOJIS.get(key,'📦')} <b>{html.escape(resource_label(key))}</b>: <b>{stock.get(key,0):,}</b> از <b>{amount:,}</b> <i>{html.escape(resource_unit(key))}</i>"
             f"<b>{stock.get(key,0):,}</b> از <b>{amount:,}</b>"
             + (f" — <b>کسری: {amount-stock.get(key,0):,}</b>" if stock.get(key,0)<amount else " — ✅ کافی")
             for key,amount in costs.items()
         )
         production_lines=""
         if product != "money":
-            production_lines=(f"\n🏭 تولید در هر ۶ ساعت برای هر سطح: {product_emoji} <b>{html.escape(product_name)} +{output:,}</b>"
+            production_lines=(f"\n🏭 تولید در هر ۶ ساعت برای هر سطح: {product_emoji} <b>{html.escape(product_name)} +{output:,}</b> <i>{html.escape(unit_count_unit(product) if is_unit else resource_unit(product))}</i>"
                               f"\n📈 تولید در سطح فعلی: <b>+{output*level:,}</b>")
         text=(f"🏗 <b>{html.escape(building_label(name))}</b>\n"
               f"📶 سطح فعلی: <b>{level}</b>\n"
-              f"💰 درآمد خزانه در هر ۶ ساعت برای هر سطح: <b>+{cash_per_level:,}</b>\n"
-              f"💵 درآمد این ساختمان در سطح فعلی: <b>+{cash_current:,}</b>"
+              f"💰 درآمد خزانه در هر ۶ ساعت برای هر سطح: <b>+{cash_per_level:,}</b> <i>سکه</i>\n"
+              f"💵 درآمد این ساختمان در سطح فعلی: <b>+{cash_current:,}</b> <i>سکه</i>"
               f"{production_lines}\n\n"
-              f"🧾 <b>منابع موردنیاز برای ایجاد / ارتقا</b>\n{cost_lines}")
+              f"\n\n<b>🧾 منابع موردنیاز برای ایجاد / ارتقا</b>\n<blockquote>{cost_lines}</blockquote>")
         kb=types.InlineKeyboardMarkup(row_width=1)
         kb.add(styled_button("⬆️ ارتقا / ساخت این ساختمان",callback_data="up:"+name))
         kb.add(styled_button("🔙 بازگشت به "+("معادن" if name in ("gold_mine","coal_mine") else "کارگاه‌ها"),callback_data="economy:mines" if name in ("gold_mine","coal_mine") else "economy:workshops"))
@@ -554,7 +554,7 @@ def register(bot, owner_id):
                 shortages=[(resource,cost-stock.get(resource,0)) for resource,cost in costs.items() if stock.get(resource,0)<cost]
                 if shortages:
                     details="\n".join(
-                        f"• {RESOURCE_EMOJIS.get(resource,'📦')} {resource_label(resource)}: کسری {missing:,}"
+                        f"• {RESOURCE_EMOJIS.get(resource,'📦')} <b>{resource_label(resource)}</b>: کسری <b>{missing:,}</b> <i>{resource_unit(resource)}</i>"
                         for resource,missing in shortages
                     )
                     raise ValueError("منابع برای ایجاد / ارتقا کافی نیست:\n"+details)
@@ -566,9 +566,9 @@ def register(bot, owner_id):
             kb.add(styled_button("🔙 بازگشت به "+("معادن" if name in ("gold_mine","coal_mine") else "کارگاه‌ها"),callback_data="economy:mines" if name in ("gold_mine","coal_mine") else "economy:workshops"))
             cash_per_level=BUILDING_DAILY_INCOME.get(name,0)//4
             success_text=(f"✅ <b>{html.escape(building_label(name))}</b> با موفقیت به سطح <b>{lvl}</b> رسید.\n"
-                          f"💰 درآمد خزانه در هر ۶ ساعت: <b>+{cash_per_level*lvl:,}</b>")
+                          f"💰 درآمد خزانه در هر ۶ ساعت: <b>+{cash_per_level*lvl:,}</b> <i>سکه</i>")
             if product != "money":
-                success_text += f"\n🏭 تولید در هر ۶ ساعت: <b>+{output*lvl:,}</b>"
+            production_lines=(f"\n🏭 تولید در هر ۶ ساعت برای هر سطح: {product_emoji} <b>{html.escape(product_name)} +{output:,}</b> <i>{html.escape(unit_count_unit(product) if is_unit else resource_unit(product))}</i>"
             bot.edit_message_text(success_text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
         except Exception as e:
             message=str(e)
