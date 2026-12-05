@@ -19,7 +19,7 @@ class AssetMeasurementTests(unittest.TestCase):
     def test_resources_have_explicit_measurement_units(self):
         expected = {
             "money": "سکه", "gold": "گرم", "silver": "گرم",
-            "iron": "تن", "stones": "تن", "wood": "تن",
+            "iron": "تن", "stones": "تن", "wood": "متر مکعب",
             "food": "تن", "meat": "تن", "coal": "تن",
             "clothes": "دست", "jewelry": "قطعه", "tools": "قطعه",
         }
