@@ -168,7 +168,7 @@ def _render_report(report):
         f"• موجودی پیش از واریز: <b>{report['money_before']:,}</b> <i>سکه</i>",
         f"• درآمد ساختمان‌ها: <b>+{report.get('building_income', report['money_added']):,}</b> <i>سکه</i>",
         f"• مالیات دریافتی: <b>+{report.get('tax_income', 0):,}</b> <i>سکه</i>",
-        f"• مجموع واریزی این دوره: <b>+{report['money_added']:,}</b> <i>سکه</i>",
+        f"• مبلغ واریزی این دوره (مجموع): <b>+{report['money_added']:,}</b> <i>سکه</i>",
         f"• موجودی نهایی خزانه: <b>{report['money_after']:,}</b> <i>سکه</i>",
         "</blockquote>",
         "",
