@@ -1,7 +1,10 @@
 import logging
+import io
+import os
 from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS,BUILDING_DAILY_INCOME,resource_label,unit_label,building_label,resource_unit,unit_count_unit,resource_sort_key,resource_importance,unit_sort_key,equipment_sort_key,EQUIPMENT_RECIPES,EQUIPMENT_LABELS,EQUIPMENT_UNITS,EQUIPMENT_EMOJI,EQUIPMENT_CATEGORY_LABELS
 from telebot import types
 import html
+from .backup import create_backup, backup_directory, save_backup
 
 from .realms import REALMS, REALM_BY_ID, CONTINENTS, CONTINENT_BY_ID, regions_for, realms_for, REGION_NAMES, RULER_SUGGESTIONS
 
@@ -255,7 +258,7 @@ def register(bot, owner_id):
     def admin_menu(chat_id, message_id=None, page="home"):
         if page=="home":
             kb=types.InlineKeyboardMarkup(row_width=2)
-            items=[("📊 داشبورد و آمار","overview"),("📨 درخواست‌های فرمانروایی","applications"),("👥 مدیریت بازیکنان","players"),("🏰 قلمروها","realms"),("⚔️ نبردها","battles"),("🤝 دیپلماسی","diplomacy"),("💱 بازار و تجارت","market"),("🌍 رویدادهای جهانی","events"),("⚙️ تنظیمات بازی","settings"),("📑 گزارش‌ها","reports"),("🔐 امنیت سامانه","security")]
+            items=[("📊 داشبورد و آمار","overview"),("📨 درخواست‌های فرمانروایی","applications"),("👥 مدیریت بازیکنان","players"),("🏰 قلمروها","realms"),("⚔️ نبردها","battles"),("🤝 دیپلماسی","diplomacy"),("💱 بازار و تجارت","market"),("🌍 رویدادهای جهانی","events"),("💾 پشتیبان‌گیری و بازیابی","backup"),("⚙️ تنظیمات بازی","settings"),("📑 گزارش‌ها","reports"),("🔐 امنیت سامانه","security")]
             for label,key in items: kb.add(styled_button(label,callback_data="admin:"+key))
             text="♛ <b>فرماندهی کل پادشاهی‌ها</b>\nپنل اختصاصی مالک بازی"
         else:
@@ -297,6 +300,9 @@ def register(bot, owner_id):
                 elif page=="market":
                     rows=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price,o.status FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id ORDER BY o.id DESC LIMIT 20").fetchall()
                     text="💱 <b>بازار و تجارت</b>\n"+("\n".join(f"#{x['id']} {html.escape(x['realm'])}: {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} | {x['price']} سکه نقره | {x['status']}" for x in rows) if rows else "پیشنهاد تجاری ثبت نشده است.")
+                elif page=="backup":
+                    text="💾 <b>پشتیبان‌گیری شاه شاهان</b>\\nاز اطلاعات بازی و پنل، نسخه کامل و فشرده تهیه می‌شود.\\n\\nنسخه‌ها شامل جدول‌های game_ و kok_ هستند.\\nرمزگذاری: "+("فعال 🔐" if os.getenv("BACKUP_PASSPHRASE") else "غیرفعال ⚠️")
+                    kb.add(styled_button("📥 تهیه و دریافت بکاپ",callback_data="admin:backup:create"))
                 elif page=="settings":
                     rows=c.execute("SELECT key,value FROM kok_settings ORDER BY key LIMIT 50").fetchall()
                     text="⚙️ <b>تنظیمات ذخیره‌شده</b>\n"+("\n".join(f"• <code>{html.escape(x['key'])}</code> = {html.escape(x['value'])}" for x in rows) if rows else "هنوز تنظیم اختصاصی ثبت نشده است.")
@@ -312,6 +318,23 @@ def register(bot, owner_id):
             except Exception: pass
         bot.send_message(chat_id,text,reply_markup=kb,parse_mode="HTML")
 
+    @bot.message_handler(commands=["backup"])
+    def backup_command(m):
+        if m.from_user.id!=owner_id:
+            return
+        try:
+            bot.reply_to(m,"⏳ در حال تهیه بکاپ کامل بازی…")
+            passphrase=os.getenv("BACKUP_PASSPHRASE") or None
+            with connect() as c:
+                payload,meta=create_backup(c,passphrase=passphrase,compress=True)
+            keep=max(1,int(os.getenv("BACKUP_KEEP","8") or 8))
+            save_backup(backup_directory(),meta["filename"],payload,keep)
+            document=io.BytesIO(payload); document.name=meta["filename"]
+            bot.send_document(m.chat.id,document,caption=f"💾 بکاپ کامل شاه شاهان\\nبازیکنان: {meta['players']} · جدول‌ها: {meta['tableCount']} · ردیف‌ها: {meta['totalRows']}\\nرمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}")
+        except Exception as exc:
+            logging.exception("Manual /backup command failed")
+            bot.reply_to(m,"❌ تهیه بکاپ ناموفق بود: "+str(exc)[:250])
+
     @bot.message_handler(commands=["admin"])
     def admin_command(m):
         if m.from_user.id!=owner_id: return
@@ -323,7 +346,22 @@ def register(bot, owner_id):
             bot.answer_callback_query(q.id,"دسترسی فقط برای مالک بازی مجاز است.",show_alert=True)
             return
         page=q.data.split(":",1)[1]
-        allowed={"home","overview","applications","players","realms","battles","diplomacy","market","events","settings","reports","security"}
+        if page=="backup:create":
+            bot.answer_callback_query(q.id,"در حال تهیه نسخه پشتیبان…")
+            try:
+                passphrase=os.getenv("BACKUP_PASSPHRASE") or None
+                with connect() as c:
+                    payload,meta=create_backup(c,passphrase=passphrase,compress=True)
+                keep=max(1,int(os.getenv("BACKUP_KEEP","8") or 8))
+                save_backup(backup_directory(),meta["filename"],payload,keep)
+                document=io.BytesIO(payload); document.name=meta["filename"]
+                bot.send_document(owner_id,document,caption=f"💾 <b>بکاپ کامل شاه شاهان</b>\\n👥 بازیکنان: {meta['players']}\\n📚 جدول‌ها: {meta['tableCount']}\\n🧾 ردیف‌ها: {meta['totalRows']}\\n📦 حجم: {meta['size']:,} بایت\\n🔐 رمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}\\n💽 ذخیره محلی: موفق",parse_mode="HTML")
+                admin_menu(q.message.chat.id,q.message.message_id,"backup")
+            except Exception as exc:
+                logging.exception("Manual Telegram backup failed")
+                bot.send_message(owner_id,"❌ تهیه بکاپ ناموفق بود: "+html.escape(str(exc)[:250]),parse_mode="HTML")
+            return
+        allowed={"home","overview","applications","players","realms","battles","diplomacy","market","events","backup","settings","reports","security"}
         valid_player_page = page.startswith("player:") and page.split(":",1)[1].isdigit()
         if page not in allowed and not valid_player_page:
             bot.answer_callback_query(q.id,"بخش نامعتبر است.",show_alert=True)
