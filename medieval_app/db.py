@@ -65,6 +65,25 @@ def unit_label(key):
 
 def building_label(key):
     return BUILDING_LABELS.get(key, key.replace("_", " ").capitalize())
+
+RESOURCE_UNITS = {
+    "money": "سکه", "gold": "گرم", "iron": "تن", "stones": "تن",
+    "wood": "تن", "food": "تن", "meat": "تن", "clothes": "دست",
+    "coal": "تن", "silver": "گرم", "jewelry": "قطعه", "tools": "قطعه",
+}
+UNIT_COUNT_UNITS = {
+    "swordsmen": "نفر", "gunmen": "نفر", "cavalry_swordsmen": "نفر",
+    "cavalry_gunmen": "نفر", "special_guard": "نفر",
+    "medium_cannons": "قبضه", "large_cannons": "قبضه",
+    "small_ships": "فروند", "medium_ships": "فروند", "large_ships": "فروند",
+    "caravans": "کاروان",
+}
+
+def resource_unit(key):
+    return RESOURCE_UNITS.get(key, "واحد")
+
+def unit_count_unit(key):
+    return UNIT_COUNT_UNITS.get(key, "واحد")
 BUILDINGS={"stone_factory":({"wood":500,"money":500},"stones",1500),"wood_factory":({"stones":500,"money":500},"wood",1500),"iron_factory":({"stones":500,"money":500},"iron",1500),"gold_mine":({"wood":500,"stones":500,"money":500},"gold",1500),"farm":({"wood":500,"stones":500},"food",1500),"animal_farm":({"wood":500,"iron":500,"stones":500},"meat",1500),"clothes_factory":({"gold":500,"money":500,"stones":500},"clothes",1500),"bank":({"stones":500,"iron":500,"gold":500},"money",1500),"swordsmen_camp":({"money":500,"stones":500,"wood":500},"swordsmen",500),"gunmen_camp":({"money":500,"gold":500,"iron":500},"gunmen",500),"cavalry_swordsmen_camp":({"iron":500,"gold":250,"stones":500,"money":250},"cavalry_swordsmen",500),"cavalry_gunmen_camp":({"gold":800,"stones":800,"money":500},"cavalry_gunmen",500),"special_guard_camp":({"money":1000,"stones":1000,"wood":1000},"special_guard",500),"medium_cannon_factory":({"iron":500,"money":250,"wood":250},"medium_cannons",1500),"large_cannon_factory":({"iron":500,"stones":500,"money":250,"gold":200},"large_cannons",1500),"small_shipyard":({"iron":200,"wood":200,"money":200},"small_ships",500),"medium_shipyard":({"iron":500,"wood":500,"money":500},"medium_ships",500),"large_shipyard":({"iron":1000,"wood":1000,"money":1000},"large_ships",500),
 "coal_mine":({"wood":700,"iron":300,"money":800},"coal",1800),
 "blacksmith":({"iron":900,"coal":500,"money":900},"tools",900),
