@@ -106,8 +106,8 @@ def settle_cycle(conn, cycle_start):
             (player["id"], player["id"], cycle_start, cycle_start + timedelta(hours=6)),
         ).fetchone()
         war_row = conn.execute(
-            "SELECT count(*) AS total FROM kok_relations WHERE kind='war' AND status='active' AND (from_player=%s OR to_player=%s)",
-            (player["id"], player["id"]),
+            "SELECT count(DISTINCT CASE WHEN from_player=%s THEN to_player ELSE from_player END) AS total FROM kok_relations WHERE kind='war' AND status='active' AND (from_player=%s OR to_player=%s)",
+            (player["id"], player["id"], player["id"]),
         ).fetchone()
         conflict_count = int(battle_row["total"]) + int(war_row["total"])
         public_effect = calculate_public_effect(
@@ -198,6 +198,11 @@ def _render_report(report):
             lines.append(f"• جنگ‌های فعال: <b>{effect['war_count']}</b> مورد")
         if effect.get("battle_count"):
             lines.append(f"• نبردهای این دوره: <b>{effect['battle_count']}</b> مورد")
+        consumed = effect.get("consumed", {})
+        if consumed:
+            lines.append("<b>📉 مصرف ضروری این دوره</b>")
+            for key, amount in consumed.items():
+                lines.append(f"• {html.escape(resource_label(key))}: <b>-{amount:,}</b> <i>{html.escape(resource_unit(key))}</i>")
         shortages = effect.get("shortages", {})
         if shortages:
             lines.append("<b>⚠️ کمبودهای معیشتی</b>")
