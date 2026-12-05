@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import json
 import os
 import re
@@ -104,7 +105,12 @@ def decode_backup(payload: bytes, passphrase: str | None = None) -> dict:
         payload = _decrypt(payload, passphrase or "")
     if payload.startswith(bytes.fromhex("1f8b")):
         try:
-            payload = gzip.decompress(payload)
+            with gzip.GzipFile(fileobj=io.BytesIO(payload)) as stream:
+                payload = stream.read(512 * 1024 * 1024 + 1)
+            if len(payload) > 512 * 1024 * 1024:
+                raise BackupError("حجم اطلاعات بازشده از حد مجاز بیشتر است.")
+        except BackupError:
+            raise
         except Exception as exc:
             raise BackupError("فایل فشرده خراب است.") from exc
     try:
