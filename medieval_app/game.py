@@ -469,7 +469,7 @@ def register(bot, owner_id):
                 txt="<b>💱 بازار و تجارت</b>\n\n"+("\n".join(f"#{x['id']} {x['realm']} — {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} — {x['price']} سکه" for x in offers) if offers else "هنوز پیشنهاد تجاری ثبت نشده است.")
                 kb=types.InlineKeyboardMarkup()
         kb.add(styled_button("🔙 بازگشت به دسته‌ها",callback_data="equipment:home:"+origin))
-                kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
+                kb.add(styled_button("🛡️ تجهیزات و ملزومات سپاه",callback_data="equipment:home"))
                 bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             else: txt="بخش موردنظر در دسترس نیست."
         kb=types.InlineKeyboardMarkup(); kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
@@ -526,7 +526,9 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("equipment:make:"))
     def equipment_produce(q):
-        key=q.data.split(":",2)[2]
+        parts=q.data.split(":")
+        key=parts[2]
+        origin=parts[3] if len(parts)>3 else "market"
         if key not in EQUIPMENT_RECIPES:
             bot.answer_callback_query(q.id,"تجهیز نامعتبر است.",show_alert=True); return
         category,costs,output=EQUIPMENT_RECIPES[key]
