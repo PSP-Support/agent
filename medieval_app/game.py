@@ -750,6 +750,7 @@ def register(bot, owner_id):
             success_text=(f"✅ <b>{html.escape(building_label(name))}</b> با موفقیت به سطح <b>{lvl}</b> رسید.\n"
                           f"🥈 درآمد نقره در هر ۶ ساعت: <b>+{cash_per_level*lvl:,}</b> <i>سکه نقره</i>\n"
                           f"🪙 درآمد طلا در هر ۶ ساعت: <b>+{(cash_per_level//10)*lvl:,}</b> <i>سکه طلا</i>")
+            if product != "money":
                 success_text += f"\n🏭 تولید در هر ۶ ساعت: <b>+{output*lvl:,}</b> <i>{unit_count_unit(product) if product in UNIT_EMOJIS else resource_unit(product)}</i>"
             bot.edit_message_text(success_text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
         except Exception as e:
