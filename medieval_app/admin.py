@@ -548,6 +548,23 @@ def create_app(bot=None):
                 failed += 1
         return sent, failed
 
+    def send_to_international_channel(message):
+        if bot is None:
+            return False
+        try:
+            with connect() as c:
+                row = c.execute("SELECT value FROM kok_settings WHERE key='international_channel_id'").fetchone()
+            channel_id = str(row["value"]).strip() if row else ""
+            if not channel_id:
+                return False
+            if not channel_id.lstrip("-").isdigit():
+                channel_id = "@" + channel_id.strip().lstrip("@")
+            bot.send_message(channel_id, message, parse_mode="HTML", disable_web_page_preview=True)
+            return True
+        except Exception:
+            app.logger.exception("International channel publication failed")
+            return False
+
     font_cache = {}
 
     @app.get("/assets/shafigh-mazar.ttf")
@@ -665,7 +682,8 @@ def create_app(bot=None):
             title = "مدیریت کانال‌ها"
         elif tab == "settings":
             rows = "".join(f"<tr><td>{html.escape(x['key'])}</td><td>{html.escape(x['value'])}</td></tr>" for x in settings)
-            body = f"""<div class='card'><h3>ثبت یا به‌روزرسانی تنظیم بازی</h3><form method='post' action='/setting' class='form-row'><input type='hidden' name='csrf' value='{token}'><input name='key' maxlength='80' placeholder='کلید تنظیم' required><input name='value' maxlength='500' placeholder='مقدار' required><button>ذخیره تنظیم</button></form></div><div class='card'><h3>تنظیمات ذخیره‌شده</h3><div class='table-wrap'><table><tr><th>کلید</th><th>مقدار</th></tr>{rows or '<tr><td colspan=2>تنظیمی ثبت نشده است.</td></tr>'}</table></div></div>"""
+            international_channel = next((x["value"] for x in settings if x["key"] == "international_channel_id"), "")
+            body = f"""<div class='card'><h3>🌍 کانال بین‌المللی بازی</h3><p class='muted'>تمام خبرهای عمومی بازی، اعلام جنگ و صلح و اطلاعیه‌های مبادلات اقتصادی در همین یک کانال منتشر می‌شوند. این تنظیم مستقل از کانال‌های عضویت اجباری است.</p><form method='post' action='/international-channel' class='form-row'><input type='hidden' name='csrf' value='{token}'><input name='channel_id' maxlength='120' value='{html.escape(international_channel, quote=True)}' placeholder='@channel یا شناسه عددی کانال' required><button class='primary'>ذخیره کانال بین‌المللی</button></form><p class='muted'>ربات باید در کانال عضو و مدیر دارای مجوز ارسال پیام باشد.</p></div><div class='card'><h3>ثبت یا به‌روزرسانی تنظیم بازی</h3><form method='post' action='/setting' class='form-row'><input type='hidden' name='csrf' value='{token}'><input name='key' maxlength='80' placeholder='کلید تنظیم' required><input name='value' maxlength='500' placeholder='مقدار' required><button>ذخیره تنظیم</button></form></div><div class='card'><h3>تنظیمات ذخیره‌شده</h3><div class='table-wrap'><table><tr><th>کلید</th><th>مقدار</th></tr>{rows or '<tr><td colspan=2>تنظیمی ثبت نشده است.</td></tr>'}</table></div></div>"""
             title = "تنظیمات بازی"
         elif tab == "backup":
             directory = backup_directory()
@@ -1009,13 +1027,30 @@ def create_app(bot=None):
         if source == target or kind not in {"war","alliance"}:
             abort(400)
         with connect() as c:
-            found = c.execute("SELECT count(*) AS total FROM kok_players WHERE id=ANY(%s)", ([source,target],)).fetchone()
-            if int(found["total"]) != 2:
+            found = c.execute("SELECT id,telegram_id,realm FROM kok_players WHERE id=ANY(%s)", ([source,target],)).fetchall()
+            if len(found) != 2:
                 abort(404)
             c.execute("""INSERT INTO kok_relations(from_player,to_player,kind,status)
                 VALUES(%s,%s,%s,'active') ON CONFLICT(from_player,to_player,kind)
                 DO UPDATE SET status='active'""", (source,target,kind))
             audit(c, "relation.create", {"from_player":source,"to_player":target,"kind":kind})
+        by_id = {int(x["id"]): x for x in found}
+        source_realm = html.escape(str(by_id[source]["realm"]))
+        target_realm = html.escape(str(by_id[target]["realm"]))
+        if kind == "war":
+            send_to_international_channel(f"⚔️ <b>خبر فوری جنگ</b>\\n🏰 {source_realm} علیه {target_realm} اعلام جنگ کرد.")
+            if bot is not None:
+                try:
+                    bot.send_message(int(by_id[target]["telegram_id"]), f"⚔️ <b>اعلام جنگ</b>\\nقلمرو <b>{source_realm}</b> علیه قلمرو شما اعلام جنگ کرد.", parse_mode="HTML")
+                except Exception:
+                    app.logger.info("Could not privately notify defender about admin-declared war")
+        else:
+            send_to_international_channel(f"🤝 <b>خبر دیپلماتیک</b>\\nپیمان میان {source_realm} و {target_realm} ثبت شد.")
+            if bot is not None:
+                try:
+                    bot.send_message(int(by_id[target]["telegram_id"]), f"🤝 <b>درخواست پیمان</b>\\nاز سوی قلمرو <b>{source_realm}</b> برای شما ثبت شد.", parse_mode="HTML")
+                except Exception:
+                    app.logger.info("Could not privately notify ruler about admin alliance")
         return redirect("/?tab=diplomacy&notice=رابطه دیپلماتیک ثبت شد.")
 
     @app.post("/relation/<int:relation_id>/end")
@@ -1023,10 +1058,15 @@ def create_app(bot=None):
     def relation_end(relation_id):
         verify_csrf()
         with connect() as c:
-            row = c.execute("UPDATE kok_relations SET status='ended' WHERE id=%s AND status='active' RETURNING id,kind", (relation_id,)).fetchone()
+            row = c.execute("""SELECT r.id,r.kind,a.realm from_realm,b.realm to_realm
+                FROM kok_relations r JOIN kok_players a ON a.id=r.from_player JOIN kok_players b ON b.id=r.to_player
+                WHERE r.id=%s AND r.status='active' FOR UPDATE OF r""", (relation_id,)).fetchone()
             if not row:
                 abort(404)
+            c.execute("UPDATE kok_relations SET status='ended' WHERE id=%s", (relation_id,))
             audit(c, "relation.end", {"relation_id":relation_id,"kind":row["kind"]})
+        label = "جنگ" if row["kind"] == "war" else "رابطه دیپلماتیک"
+        send_to_international_channel(f"🕊️ <b>پایان {label}</b>\\nرابطه میان {html.escape(str(row['from_realm']))} و {html.escape(str(row['to_realm']))} پایان یافت.")
         return redirect("/?tab=diplomacy&notice=رابطه پایان یافت.")
 
     @app.post("/setting")
@@ -1041,4 +1081,18 @@ def create_app(bot=None):
             c.execute("INSERT INTO kok_settings(key,value) VALUES(%s,%s) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value", (key, value))
             audit(c, "setting.update", {"key": key})
         return redirect("/?tab=settings&notice=" + __import__("urllib.parse", fromlist=["quote"]).quote("تنظیم ذخیره شد."))
+
+    @app.post("/international-channel")
+    @owner
+    def international_channel_update():
+        verify_csrf()
+        channel_id = request.form.get("channel_id", "").strip()
+        if channel_id and not channel_id.lstrip("-").isdigit():
+            channel_id = "@" + channel_id.strip().strip("@")
+        if not channel_id or len(channel_id) > 120 or (not channel_id.startswith("@") and not channel_id.lstrip("-").isdigit()):
+            abort(400, "شناسه کانال معتبر نیست.")
+        with connect() as c:
+            c.execute("INSERT INTO kok_settings(key,value) VALUES('international_channel_id',%s) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value", (channel_id,))
+            audit(c, "international_channel.update", {"channel_id": channel_id})
+        return redirect("/?tab=settings&notice=" + __import__("urllib.parse", fromlist=["quote"]).quote("کانال بین‌المللی ذخیره شد."))
     return app
