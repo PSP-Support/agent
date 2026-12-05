@@ -32,7 +32,7 @@ def _tables(conn) -> list[str]:
     rows = conn.execute(
         """SELECT table_name FROM information_schema.tables
            WHERE table_schema=current_schema() AND table_type='BASE TABLE'
-             AND (left(table_name,5) IN ('game_','kok_') OR table_name='bot_backup_state')
+             AND (left(table_name,5)='game_' OR left(table_name,4)='kok_' OR table_name='bot_backup_state')
            ORDER BY table_name"""
     ).fetchall()
     return [row["table_name"] for row in rows]
