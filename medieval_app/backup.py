@@ -102,7 +102,7 @@ def create_backup(conn, passphrase: str | None = None, compress: bool = True) ->
 def decode_backup(payload: bytes, passphrase: str | None = None) -> dict:
     if payload.startswith(MAGIC):
         payload = _decrypt(payload, passphrase or "")
-    if payload.startswith(b"\\x1f\\x8b"):
+    if payload.startswith(bytes.fromhex("1f8b")):
         try:
             payload = gzip.decompress(payload)
         except Exception as exc:
