@@ -94,13 +94,13 @@ def create_app():
                 (SELECT count(*) FROM kok_offers WHERE status='open') offers,
                 (SELECT count(*) FROM kok_battles) battles,
                 (SELECT count(*) FROM kok_relations WHERE status='pending') diplomacy""").fetchone()
-            players = c.execute("SELECT id,telegram_id,username,display_name,realm,population,created_at FROM kok_players ORDER BY id DESC LIMIT 100").fetchall()
+            players = c.execute("SELECT id,telegram_id,username,display_name,realm,population,public_morale,created_at FROM kok_players ORDER BY id DESC LIMIT 100").fetchall()
             settings = c.execute("SELECT key,value FROM kok_settings ORDER BY key LIMIT 100").fetchall()
             logs = c.execute("SELECT action,detail,created_at FROM kok_audit ORDER BY id DESC LIMIT 30").fetchall()
         token = html.escape(csrf_token())
         if tab == "players":
-            rows = "".join(f"<tr><td>{p['telegram_id']}</td><td>{html.escape(str(p['display_name']))}</td><td>{html.escape(str(p['realm']))}</td><td>{p['population']:,}</td><td>{html.escape(str(p['username'] or '—'))}</td><td><a href='/player/{p['id']}'>مدیریت بازیکن</a></td></tr>" for p in players)
-            body = "<div class='card'><h3>فهرست بازیکنان و قلمروها</h3><div class='table-wrap'><table><tr><th>شناسه تلگرام</th><th>فرمانروا</th><th>قلمرو</th><th>جمعیت برآوردی</th><th>نام کاربری</th><th>عملیات</th></tr>" + (rows or "<tr><td colspan='6'>هنوز بازیکنی ثبت نشده است.</td></tr>") + "</table></div></div>"
+            rows = "".join(f"<tr><td>{p['telegram_id']}</td><td>{html.escape(str(p['display_name']))}</td><td>{html.escape(str(p['realm']))}</td><td>{p['population']:,}</td><td><b>{p['public_morale']}٪</b></td><td>{html.escape(str(p['username'] or '—'))}</td><td><a href='/player/{p['id']}'>مدیریت بازیکن</a></td></tr>" for p in players)
+            body = "<div class='card'><h3>فهرست بازیکنان و قلمروها</h3><div class='table-wrap'><table><tr><th>شناسه تلگرام</th><th>فرمانروا</th><th>قلمرو</th><th>جمعیت برآوردی</th><th>رضایت عمومی</th><th>نام کاربری</th><th>عملیات</th></tr>" + (rows or "<tr><td colspan='7'>هنوز بازیکنی ثبت نشده است.</td></tr>") + "</table></div></div>"
             title = "مدیریت بازیکنان"
         elif tab == "settings":
             rows = "".join(f"<tr><td>{html.escape(x['key'])}</td><td>{html.escape(x['value'])}</td></tr>" for x in settings)
