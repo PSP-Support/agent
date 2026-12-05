@@ -468,7 +468,7 @@ def register(bot, owner_id):
               f"🧾 <b>منابع موردنیاز برای ایجاد / ارتقا</b>\n{cost_lines}")
         kb=types.InlineKeyboardMarkup(row_width=1)
         kb.add(types.InlineKeyboardButton("⬆️ ارتقا / ساخت این ساختمان",callback_data="up:"+name))
-        kb.add(types.InlineKeyboardButton("🔙 بازگشت به فهرست ساخت‌وساز",callback_data="g:economy"))
+        kb.add(types.InlineKeyboardButton("🔙 بازگشت به توسعه اقتصادی",callback_data="g:economy"))
         bot.answer_callback_query(q.id)
         bot.edit_message_text(text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
 
@@ -501,7 +501,7 @@ def register(bot, owner_id):
                 lvl=c.execute("INSERT INTO kok_buildings(player_id,key,level) VALUES(%s,%s,1) ON CONFLICT(player_id,key) DO UPDATE SET level=kok_buildings.level+1 RETURNING level",(p["id"],name)).fetchone()["level"]
             bot.answer_callback_query(q.id,f"ارتقا به سطح {lvl} انجام شد.")
             kb=types.InlineKeyboardMarkup()
-            kb.add(types.InlineKeyboardButton("🔙 بازگشت به فهرست ساخت‌وساز",callback_data="g:build"))
+            kb.add(types.InlineKeyboardButton("🔙 بازگشت به توسعه اقتصادی",callback_data="g:economy"))
             cash_per_level=BUILDING_DAILY_INCOME.get(name,0)//4
             success_text=(f"✅ <b>{html.escape(building_label(name))}</b> با موفقیت به سطح <b>{lvl}</b> رسید.\n"
                           f"💰 درآمد خزانه در هر ۶ ساعت: <b>+{cash_per_level*lvl:,}</b>")
