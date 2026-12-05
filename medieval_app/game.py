@@ -78,11 +78,20 @@ def register(bot, owner_id):
                 )
                 if not is_member:
                     missing.append(channel)
-            except Exception:
-                # Do not silently mislabel an API/permission failure as a membership failure.
+            except Exception as exc:
+                # Expose Telegram API failures to the owner instead of hiding them.
                 logging.exception("Membership check failed for channel %r and user %s",
                                   channel["channel_id"], user_id)
                 unverifiable.append(channel)
+                if owner_id:
+                    try:
+                        bot.send_message(owner_id,
+                            "⚠️ خطای بررسی عضویت کانال\n"
+                            f"شناسه کانال: {channel['channel_id']}\n"
+                            f"کاربر: {user_id}\n"
+                            f"خطای تلگرام: {type(exc).__name__}: {exc}")
+                    except Exception:
+                        logging.exception("Could not send membership diagnostic to owner")
         if not missing and not unverifiable:
             return False
         kb = types.InlineKeyboardMarkup(row_width=1)
@@ -151,6 +160,7 @@ def register(bot, owner_id):
     @bot.message_handler(commands=["start","menu"])
     def start(m):
         try:
+            # Keep membership checks inside this handler's error boundary.
             if membership_gate(m.chat.id, m.from_user.id):
                 return
             bot.send_message(
