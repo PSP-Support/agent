@@ -304,8 +304,11 @@ def register(bot, owner_id):
                     rows=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price,o.status FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id ORDER BY o.id DESC LIMIT 20").fetchall()
                     text="💱 <b>بازار و تجارت</b>\n"+("\n".join(f"#{x['id']} {html.escape(x['realm'])}: {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} | {x['price']} سکه نقره | {x['status']}" for x in rows) if rows else "پیشنهاد تجاری ثبت نشده است.")
                 elif page=="backup":
-                    text="💾 <b>پشتیبان‌گیری شاه شاهان</b>\nاز اطلاعات بازی و پنل، نسخه کامل و فشرده تهیه می‌شود.\n\nنسخه‌ها شامل جدول‌های game_ و kok_ هستند.\nرمزگذاری: "+("فعال 🔐" if os.getenv("BACKUP_PASSPHRASE") else "غیرفعال ⚠️")
-                    kb.add(styled_button("📥 تهیه و دریافت بکاپ",callback_data="admin:backup:create"))
+                    text="💾 <b>پشتیبان‌گیری شاه شاهان</b>\nاز اطلاعات بازی و پنل، نسخه کامل و فشرده تهیه می‌شود.\n\nبکاپ شامل تمام جدول‌های کاربری دیتابیس است: اطلاعات بازی، قلمروها، منابع، نیروها، دیپلماسی، بازار، تنظیمات، کانال‌ها و گزارش‌های مدیریتی.\nرمزگذاری: "+("فعال 🔐" if os.getenv("BACKUP_PASSPHRASE") else "غیرفعال ⚠️")
+                    kb.add(styled_button("📄 JSON استاندارد",callback_data="admin:backup:format:json"))
+                    kb.add(styled_button("📦 JSON فشرده",callback_data="admin:backup:format:json.gz"))
+                    kb.add(styled_button("🧾 SQL استاندارد",callback_data="admin:backup:format:sql"))
+                    kb.add(styled_button("🗜️ SQL فشرده",callback_data="admin:backup:format:sql.gz"))
                 elif page=="settings":
                     rows=c.execute("SELECT key,value FROM kok_settings ORDER BY key LIMIT 50").fetchall()
                     text="⚙️ <b>تنظیمات ذخیره‌شده</b>\n"+("\n".join(f"• <code>{html.escape(x['key'])}</code> = {html.escape(x['value'])}" for x in rows) if rows else "هنوز تنظیم اختصاصی ثبت نشده است.")
@@ -354,12 +357,18 @@ def register(bot, owner_id):
             bot.answer_callback_query(q.id,"دسترسی فقط برای مالک بازی مجاز است.",show_alert=True)
             return
         page=q.data.split(":",1)[1]
-        if page=="backup:create":
+        if page.startswith("backup:format:"):
+            selected=page.split(":",2)[2]
+            if selected not in {"json","json.gz","sql","sql.gz"}:
+                bot.answer_callback_query(q.id,"قالب نامعتبر است.",show_alert=True)
+                return
+            fmt="sql" if selected.startswith("sql") else "json"
+            compressed=selected.endswith(".gz")
             bot.answer_callback_query(q.id,"در حال تهیه نسخه پشتیبان…")
             try:
                 passphrase=os.getenv("BACKUP_PASSPHRASE") or None
                 with connect() as c:
-                    payload,meta=create_backup(c,passphrase=passphrase,compress=True)
+                    payload,meta=create_backup(c,passphrase=passphrase,compress=compressed,format=fmt)
                 keep=max(1,int(os.getenv("BACKUP_KEEP","8") or 8))
                 try:
                     save_backup(backup_directory(),meta["filename"],payload,keep)
@@ -368,7 +377,8 @@ def register(bot, owner_id):
                     logging.exception("Could not save manual Telegram backup locally")
                     local_status="ناموفق"
                 document=io.BytesIO(payload); document.name=meta["filename"]
-                bot.send_document(owner_id,document,caption=f"💾 <b>بکاپ کامل شاه شاهان</b>\n👥 بازیکنان: {meta['players']}\n📚 جدول‌ها: {meta['tableCount']}\n🧾 ردیف‌ها: {meta['totalRows']}\n📦 حجم: {meta['size']:,} بایت\n🔐 رمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}\n💽 ذخیره محلی: {local_status}",parse_mode="HTML")
+                caption="💾 <b>بکاپ کامل شاه شاهان</b>\n📂 قالب: "+selected+"\n👥 بازیکنان: "+str(meta["players"])+"\n📚 جدول‌ها: "+str(meta["tableCount"])+"\n🧾 ردیف‌ها: "+str(meta["totalRows"])+"\n📦 حجم: "+format(meta["size"],",")+" بایت\n🔐 رمزگذاری: "+("فعال" if meta["encrypted"] else "غیرفعال")+"\n💽 ذخیره محلی: "+local_status
+                bot.send_document(owner_id,document,caption=caption,parse_mode="HTML")
                 admin_menu(q.message.chat.id,q.message.message_id,"backup")
             except Exception as exc:
                 logging.exception("Manual Telegram backup failed")
