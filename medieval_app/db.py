@@ -22,13 +22,14 @@ CREATE INDEX IF NOT EXISTS kok_offers_status_idx ON kok_offers(status,created_at
 CREATE TABLE IF NOT EXISTS kok_settlement_runs(id BIGSERIAL PRIMARY KEY, player_id BIGINT NOT NULL REFERENCES kok_players(id) ON DELETE CASCADE, cycle_start TIMESTAMPTZ NOT NULL, report JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), delivered_at TIMESTAMPTZ, UNIQUE(player_id,cycle_start));
 CREATE INDEX IF NOT EXISTS kok_settlement_pending_idx ON kok_settlement_runs(delivered_at,cycle_start);
 """
-RESOURCES={"money":2000,"gold":2000,"iron":2000,"stones":2000,"wood":2000,"food":2000,"meat":2000,"clothes":2000}
+RESOURCES={"money":2000,"gold":2000,"iron":2000,"stones":2000,"wood":2000,"food":2000,"meat":2000,"clothes":2000,"coal":0,"silver":0,"jewelry":0,"tools":0}
 UNITS={"swordsmen":1500,"gunmen":1500,"cavalry_swordsmen":1500,"cavalry_gunmen":1500,"special_guard":1500,"medium_cannons":1500,"large_cannons":1500,"small_ships":1500,"medium_ships":1500,"large_ships":1500,"caravans":1500}
 
 RESOURCE_LABELS = {
     "money": "سکه و خزانه", "gold": "طلا", "iron": "آهن",
     "stones": "سنگ", "wood": "چوب", "food": "غلات و آذوقه",
-    "meat": "گوشت و دام", "clothes": "پارچه و پوشاک",
+    "meat": "گوشت و دام", "clothes": "پارچه و پوشاک", "coal": "زغال‌سنگ",
+    "silver": "نقره", "jewelry": "زیورآلات", "tools": "ابزار آهنی",
 }
 UNIT_LABELS = {
     "swordsmen": "شمشیرزنان پیاده", "gunmen": "تفنگ‌داران",
@@ -51,7 +52,9 @@ BUILDING_LABELS = {
     "medium_cannon_factory": "کارگاه توپ‌سازی متوسط",
     "large_cannon_factory": "کارگاه توپ‌سازی سنگین",
     "small_shipyard": "کشتی‌سازی سبک", "medium_shipyard": "کشتی‌سازی متوسط",
-    "large_shipyard": "کشتی‌سازی سنگین",
+    "large_shipyard": "کشتی‌سازی سنگین", "coal_mine": "معدن زغال‌سنگ",
+    "blacksmith": "کارگاه آهنگری", "goldsmith": "کارگاه زرگری",
+    "silversmith": "کارگاه نقره‌گری",
 }
 
 def resource_label(key):
@@ -62,7 +65,11 @@ def unit_label(key):
 
 def building_label(key):
     return BUILDING_LABELS.get(key, key.replace("_", " ").capitalize())
-BUILDINGS={"stone_factory":({"wood":500,"money":500},"stones",1500),"wood_factory":({"stones":500,"money":500},"wood",1500),"iron_factory":({"stones":500,"money":500},"iron",1500),"gold_mine":({"wood":500,"stones":500,"money":500},"gold",1500),"farm":({"wood":500,"stones":500},"food",1500),"animal_farm":({"wood":500,"iron":500,"stones":500},"meat",1500),"clothes_factory":({"gold":500,"money":500,"stones":500},"clothes",1500),"bank":({"stones":500,"iron":500,"gold":500},"money",1500),"swordsmen_camp":({"money":500,"stones":500,"wood":500},"swordsmen",500),"gunmen_camp":({"money":500,"gold":500,"iron":500},"gunmen",500),"cavalry_swordsmen_camp":({"iron":500,"gold":250,"stones":500,"money":250},"cavalry_swordsmen",500),"cavalry_gunmen_camp":({"gold":800,"stones":800,"money":500},"cavalry_gunmen",500),"special_guard_camp":({"money":1000,"stones":1000,"wood":1000},"special_guard",500),"medium_cannon_factory":({"iron":500,"money":250,"wood":250},"medium_cannons",1500),"large_cannon_factory":({"iron":500,"stones":500,"money":250,"gold":200},"large_cannons",1500),"small_shipyard":({"iron":200,"wood":200,"money":200},"small_ships",500),"medium_shipyard":({"iron":500,"wood":500,"money":500},"medium_ships",500),"large_shipyard":({"iron":1000,"wood":1000,"money":1000},"large_ships",500)}
+BUILDINGS={"stone_factory":({"wood":500,"money":500},"stones",1500),"wood_factory":({"stones":500,"money":500},"wood",1500),"iron_factory":({"stones":500,"money":500},"iron",1500),"gold_mine":({"wood":500,"stones":500,"money":500},"gold",1500),"farm":({"wood":500,"stones":500},"food",1500),"animal_farm":({"wood":500,"iron":500,"stones":500},"meat",1500),"clothes_factory":({"gold":500,"money":500,"stones":500},"clothes",1500),"bank":({"stones":500,"iron":500,"gold":500},"money",1500),"swordsmen_camp":({"money":500,"stones":500,"wood":500},"swordsmen",500),"gunmen_camp":({"money":500,"gold":500,"iron":500},"gunmen",500),"cavalry_swordsmen_camp":({"iron":500,"gold":250,"stones":500,"money":250},"cavalry_swordsmen",500),"cavalry_gunmen_camp":({"gold":800,"stones":800,"money":500},"cavalry_gunmen",500),"special_guard_camp":({"money":1000,"stones":1000,"wood":1000},"special_guard",500),"medium_cannon_factory":({"iron":500,"money":250,"wood":250},"medium_cannons",1500),"large_cannon_factory":({"iron":500,"stones":500,"money":250,"gold":200},"large_cannons",1500),"small_shipyard":({"iron":200,"wood":200,"money":200},"small_ships",500),"medium_shipyard":({"iron":500,"wood":500,"money":500},"medium_ships",500),"large_shipyard":({"iron":1000,"wood":1000,"money":1000},"large_ships",500),
+"coal_mine":({"wood":700,"iron":300,"money":800},"coal",1800),
+"blacksmith":({"iron":900,"coal":500,"money":900},"tools",900),
+"goldsmith":({"gold":700,"silver":300,"coal":250,"money":1200},"jewelry",450),
+"silversmith":({"silver":700,"coal":250,"money":900},"silver",500)}
 
 def connect():
     s=load(); kwargs={"row_factory":dict_row,"connect_timeout":10}
@@ -71,7 +78,14 @@ def connect():
     return psycopg.connect(s.database_url,**kwargs)
 
 def initialize():
-    with connect() as c: c.execute(DDL)
+    with connect() as c:
+        c.execute(DDL)
+        for key in ("coal", "silver", "jewelry", "tools"):
+            c.execute(
+                "INSERT INTO kok_resources(player_id,key,amount) "
+                "SELECT id,%s,0 FROM kok_players ON CONFLICT(player_id,key) DO NOTHING",
+                (key,),
+            )
 
 def seed_player(conn, player_id, realm_id=None):
     from .realms import STARTING_PROFILES
@@ -94,4 +108,5 @@ BUILDING_DAILY_INCOME = {
     "special_guard_camp": 3000, "medium_cannon_factory": 3500,
     "large_cannon_factory": 5000, "small_shipyard": 4000,
     "medium_shipyard": 7000, "large_shipyard": 10000,
+    "coal_mine": 1800, "blacksmith": 2600, "goldsmith": 4200, "silversmith": 3000,
 }
