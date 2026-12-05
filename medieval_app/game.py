@@ -13,6 +13,26 @@ from .realms import REALMS, REALM_BY_ID, CONTINENTS, CONTINENT_BY_ID, regions_fo
 SEARCH_WAITING = set()
 _BACKUP_SCHEDULER_STARTED = False
 LIST_CONTEXT = {}
+MESSAGE_WAITING = {}
+
+
+def publish_international(bot, message):
+    """Publish a public game event to the single configured international channel."""
+    try:
+        with connect() as conn:
+            row = conn.execute("SELECT value FROM kok_settings WHERE key='international_channel_id'").fetchone()
+        channel_id = str(row['value']).strip() if row else ''
+        if not channel_id:
+            logging.warning("International channel is not configured; public event was not delivered")
+            return False
+        if not channel_id.lstrip('-').isdigit():
+            channel_id = '@' + channel_id.strip().lstrip('@')
+        bot.send_message(channel_id, message, parse_mode="HTML", disable_web_page_preview=True)
+        return True
+    except Exception:
+        logging.exception("Could not publish game event to the international channel")
+        return False
+
 
 RESOURCE_EMOJIS = {
     "money": "🥈", "gold_coin": "🪙", "gold": "🟡", "iron": "⛓️", "stones": "🪨",
@@ -630,8 +650,10 @@ def register(bot, owner_id):
                     active=c.execute("SELECT id FROM kok_relations WHERE kind='war' AND status='active' AND ((from_player=%s AND to_player=%s) OR (from_player=%s AND to_player=%s)) LIMIT 1",(pid,x["id"],x["id"],pid)).fetchone()
                     war_button=styled_button("🕊 صلح · "+x["realm"],callback_data=f"peace:{x['id']}") if active else styled_button("⚔️ جنگ · "+x["realm"],callback_data=f"war:{x['id']}")
                     kb.row(styled_button("🤝 پیمان · "+x["realm"],callback_data=f"ally:{x['id']}"),war_button)
+                    kb.add(styled_button("📨 پیام خصوصی · "+x["realm"],callback_data=f"msg:private:{x['id']}"))
+                kb.add(styled_button("📢 پیام بین‌المللی",callback_data="msg:international"))
                 kb.add(styled_button("🔙 بازگشت",callback_data="home"))
-                bot.edit_message_text("🤝 <b>دیپلماسی قلمروها</b>\nاعلام جنگ، رضایت عمومی هر دو قلمرو را در دوره‌های مالی کاهش می‌دهد.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
+                bot.edit_message_text("🤝 <b>دیپلماسی قلمروها</b>\nاعلام جنگ، رضایت عمومی هر دو قلمرو را در دوره‌های مالی کاهش می‌دهد.\n\n📨 برای ارسال پیام محرمانه، دکمه پیام کنار قلمرو مقصد را بزنید. پیام بین‌المللی در کانال مشترک بازی منتشر می‌شود.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="market":
                 offers=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id WHERE o.status='open' ORDER BY o.id DESC LIMIT 20").fetchall()
                 txt="<b>💱 بازار و تجارت</b>\n\n"+("\n".join(f"#{x['id']} {x['realm']} — {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} — {x['price']} سکه نقره" for x in offers) if offers else "هنوز پیشنهاد تجاری ثبت نشده است.")
@@ -885,6 +907,94 @@ def register(bot, owner_id):
                     pass
             else:
                 bot.answer_callback_query(q.id,message[:180],show_alert=True)
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("msg:cancel"))
+    def cancel_diplomacy_message(q):
+        MESSAGE_WAITING.pop(q.from_user.id, None)
+        bot.answer_callback_query(q.id, "ارسال پیام لغو شد.")
+        main(q.message.chat.id, q.from_user.id, q.message.message_id)
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("msg:private:"))
+    def begin_private_diplomacy_message(q):
+        if membership_gate(q.message.chat.id, q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
+        try:
+            target_id = int(q.data.rsplit(":", 1)[1])
+            with connect() as conn:
+                sender = conn.execute("SELECT id,realm,display_name FROM kok_players WHERE telegram_id=%s", (q.from_user.id,)).fetchone()
+                target = conn.execute("SELECT id,telegram_id,realm,display_name FROM kok_players WHERE id=%s", (target_id,)).fetchone()
+            if not sender or not target or sender['id'] == target['id']:
+                bot.answer_callback_query(q.id, "قلمرو مقصد معتبر نیست.", show_alert=True)
+                return
+            MESSAGE_WAITING[q.from_user.id] = {"mode": "private", "target_id": target_id}
+            kb = types.InlineKeyboardMarkup()
+            kb.add(styled_button("🔙 لغو و بازگشت", callback_data="msg:cancel"))
+            bot.answer_callback_query(q.id)
+            bot.send_message(q.message.chat.id, f"📨 پیام خصوصی برای <b>{html.escape(target['realm'])}</b>\nمتن پیام خود را ارسال کنید. این پیام فقط به فرمانروای همین قلمرو فرستاده می‌شود.", reply_markup=kb, parse_mode="HTML")
+        except Exception:
+            logging.exception("Could not start private diplomacy message")
+            bot.answer_callback_query(q.id, "شروع پیام خصوصی ناموفق بود.", show_alert=True)
+
+    @bot.callback_query_handler(func=lambda q: q.data == "msg:international")
+    def begin_international_message(q):
+        if membership_gate(q.message.chat.id, q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
+        with connect() as conn:
+            sender = conn.execute("SELECT id,realm FROM kok_players WHERE telegram_id=%s", (q.from_user.id,)).fetchone()
+            channel = conn.execute("SELECT value FROM kok_settings WHERE key='international_channel_id'").fetchone()
+        if not sender:
+            bot.answer_callback_query(q.id, "ابتدا قلمرو خود را ثبت کنید.", show_alert=True)
+            return
+        if not channel or not str(channel['value']).strip():
+            bot.answer_callback_query(q.id, "کانال بین‌المللی هنوز در پنل مدیریت تنظیم نشده است.", show_alert=True)
+            return
+        MESSAGE_WAITING[q.from_user.id] = {"mode": "international"}
+        kb = types.InlineKeyboardMarkup()
+        kb.add(styled_button("🔙 لغو و بازگشت", callback_data="msg:cancel"))
+        bot.answer_callback_query(q.id)
+        bot.send_message(q.message.chat.id, "📢 <b>پیام بین‌المللی</b>\nمتن اطلاعیه یا پیام عمومی خود را بفرستید. این پیام با نام قلمرو شما در کانال مشترک منتشر می‌شود.", reply_markup=kb, parse_mode="HTML")
+
+    @bot.message_handler(func=lambda m: bool(m.text) and m.from_user.id in MESSAGE_WAITING, content_types=["text"])
+    def send_diplomacy_message(m):
+        state = MESSAGE_WAITING.pop(m.from_user.id, None)
+        if not state:
+            return
+        body = m.text.strip()
+        if not body or len(body) > 3000:
+            bot.send_message(m.chat.id, "⚠️ متن پیام باید بین ۱ تا ۳۰۰۰ نویسه باشد. دوباره از منوی دیپلماسی اقدام کنید.")
+            return
+        with connect() as conn:
+            sender = conn.execute("SELECT id,realm,display_name FROM kok_players WHERE telegram_id=%s", (m.from_user.id,)).fetchone()
+            target = None
+            if state['mode'] == 'private':
+                target = conn.execute("SELECT telegram_id,realm,display_name FROM kok_players WHERE id=%s", (state['target_id'],)).fetchone()
+        if not sender:
+            bot.send_message(m.chat.id, "قلمرو فرستنده پیدا نشد.")
+            return
+        safe_body = html.escape(body)
+        if state['mode'] == 'private':
+            if not target:
+                bot.send_message(m.chat.id, "قلمرو مقصد دیگر در دسترس نیست.")
+                return
+            outgoing = ("📨 <b>پیام خصوصی دیپلماتیک</b>\n"
+                        f"🏰 فرستنده: <b>{html.escape(sender['realm'])}</b>\n"
+                        f"👑 فرمانروا: {html.escape(sender['display_name'])}\n\n{safe_body}")
+            try:
+                bot.send_message(int(target['telegram_id']), outgoing, parse_mode="HTML", disable_web_page_preview=True)
+                bot.send_message(m.chat.id, f"✅ پیام خصوصی فقط برای فرمانروای <b>{html.escape(target['realm'])}</b> ارسال شد.", parse_mode="HTML")
+            except Exception:
+                logging.exception("Private diplomacy delivery failed to target player")
+                bot.send_message(m.chat.id, "❌ ارسال پیام انجام نشد. ممکن است فرمانروای مقصد هنوز ربات را شروع نکرده یا ربات را مسدود کرده باشد.")
+        else:
+            outgoing = ("📢 <b>پیام بین‌المللی</b>\n"
+                        f"🏰 قلمرو فرستنده: <b>{html.escape(sender['realm'])}</b>\n"
+                        f"👑 فرمانروا: {html.escape(sender['display_name'])}\n\n{safe_body}")
+            if publish_international(bot, outgoing):
+                bot.send_message(m.chat.id, "✅ پیام شما در کانال بین‌المللی بازی منتشر شد.")
+            else:
+                bot.send_message(m.chat.id, "❌ انتشار پیام انجام نشد. تنظیم کانال و دسترسی انتشار ربات را در پنل بررسی کنید.")
+
     @bot.callback_query_handler(func=lambda q: q.data.startswith("war:"))
     def declare_war(q):
         if membership_gate(q.message.chat.id,q.from_user.id):
@@ -897,11 +1007,16 @@ def register(bot, owner_id):
                 bot.answer_callback_query(q.id,"ابتدا قلمرو خود را ثبت کنید.",show_alert=True); return
             if target==player["id"]:
                 bot.answer_callback_query(q.id,"نمی‌توانید به قلمرو خود اعلام جنگ کنید.",show_alert=True); return
-            exists=c.execute("SELECT id FROM kok_players WHERE id=%s",(target,)).fetchone()
-            if not exists:
+            target_player=c.execute("SELECT id,realm,telegram_id FROM kok_players WHERE id=%s",(target,)).fetchone()
+            if not target_player:
                 bot.answer_callback_query(q.id,"قلمرو هدف پیدا نشد.",show_alert=True); return
             c.execute("INSERT INTO kok_relations(from_player,to_player,kind,status) VALUES(%s,%s,'war','active') ON CONFLICT(from_player,to_player,kind) DO UPDATE SET status='active'",(player["id"],target))
-        bot.answer_callback_query(q.id,"حالت جنگ فعال شد؛ رضایت عمومی دو قلمرو در تسویه‌های بعدی کاهش می‌یابد.",show_alert=True)
+        publish_international(bot, f"⚔️ <b>خبر فوری جنگ</b>\n🏰 {html.escape(player['realm'])} علیه {html.escape(target_player['realm'])} اعلام جنگ کرد.")
+        try:
+            bot.send_message(int(target_player['telegram_id']), f"⚔️ <b>اعلام جنگ</b>\nقلمرو <b>{html.escape(player['realm'])}</b> علیه قلمرو شما اعلام جنگ کرد.", parse_mode="HTML")
+        except Exception:
+            logging.info("Could not privately notify defender about war declaration")
+        bot.answer_callback_query(q.id,"حالت جنگ فعال شد؛ خبر در کانال بین‌المللی منتشر شد.",show_alert=True)
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("peace:"))
     def declare_peace(q):
@@ -910,11 +1025,22 @@ def register(bot, owner_id):
             return
         target=int(q.data.split(":",1)[1])
         with connect() as c:
-            player=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            player=c.execute("SELECT id,realm FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
             if not player:
                 bot.answer_callback_query(q.id,"قلمرو ثبت نشده است.",show_alert=True); return
-            c.execute("UPDATE kok_relations SET status='ended' WHERE kind='war' AND status='active' AND ((from_player=%s AND to_player=%s) OR (from_player=%s AND to_player=%s))",(player["id"],target,target,player["id"]))
-        bot.answer_callback_query(q.id,"وضعیت جنگ پایان یافت؛ اثر جنگ در تسویه بعدی حذف می‌شود.")
+            target_player=c.execute("SELECT id,realm,telegram_id FROM kok_players WHERE id=%s",(target,)).fetchone()
+            if not target_player:
+                bot.answer_callback_query(q.id,"قلمرو مقصد پیدا نشد.",show_alert=True); return
+            ended=c.execute("UPDATE kok_relations SET status='ended' WHERE kind='war' AND status='active' AND ((from_player=%s AND to_player=%s) OR (from_player=%s AND to_player=%s)) RETURNING id",(player["id"],target,target,player["id"])).fetchall()
+        if ended:
+            publish_international(bot, f"🕊️ <b>خبر صلح</b>\n🏰 جنگ میان {html.escape(player['realm'])} و {html.escape(target_player['realm'])} پایان یافت.")
+            try:
+                bot.send_message(int(target_player['telegram_id']), f"🕊️ جنگ میان قلمرو <b>{html.escape(player['realm'])}</b> و قلمرو شما پایان یافت.", parse_mode="HTML")
+            except Exception:
+                logging.info("Could not privately notify ruler about peace")
+            bot.answer_callback_query(q.id,"صلح ثبت و خبر آن در کانال بین‌المللی منتشر شد.")
+        else:
+            bot.answer_callback_query(q.id,"جنگ فعالی میان این دو قلمرو پیدا نشد.",show_alert=True)
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("ally:"))
     def ally(q):
@@ -923,10 +1049,16 @@ def register(bot, owner_id):
             return
         target=int(q.data.split(":")[1])
         with connect() as c:
-            p=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            p=c.execute("SELECT id,realm,display_name FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
             if not p: bot.answer_callback_query(q.id,"ابتدا قلمرو بسازید.",show_alert=True); return
+            target_player=c.execute("SELECT id,telegram_id,realm FROM kok_players WHERE id=%s",(target,)).fetchone()
+            if not target_player: bot.answer_callback_query(q.id,"قلمرو مقصد پیدا نشد.",show_alert=True); return
             c.execute("INSERT INTO kok_relations(from_player,to_player,kind) VALUES(%s,%s,'alliance') ON CONFLICT DO NOTHING",(p["id"],target))
-        bot.answer_callback_query(q.id,"درخواست پیمان ارسال شد.")
+        try:
+            bot.send_message(int(target_player['telegram_id']), f"🤝 <b>درخواست پیمان</b>\nقلمرو <b>{html.escape(p['realm'])}</b> درخواست پیمان با شما را ثبت کرد.", parse_mode="HTML")
+        except Exception:
+            logging.info("Could not privately notify alliance request recipient")
+        bot.answer_callback_query(q.id,"درخواست پیمان ثبت و به‌صورت خصوصی اطلاع‌رسانی شد.")
         kb=types.InlineKeyboardMarkup(); kb.add(styled_button("🔙 بازگشت",callback_data="home"))
         bot.edit_message_text("📜 درخواست پیمان ثبت شد و در انتظار پاسخ است.",q.message.chat.id,q.message.message_id,reply_markup=kb)
 
