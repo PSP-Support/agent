@@ -225,11 +225,6 @@ def register(bot, owner_id):
             # Keep membership checks inside this handler's error boundary.
             if membership_gate(m.chat.id, m.from_user.id):
                 return
-            bot.send_message(
-                m.chat.id,
-                "منوی سریع بازی فعال شد؛ برای ورود به بخش‌ها از دکمه‌های پایین استفاده کنید.",
-                reply_markup=bottom_keyboard(m.from_user.id),
-            )
             with connect() as c:
                 p=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(m.from_user.id,)).fetchone()
                 if not p:
@@ -239,6 +234,11 @@ def register(bot, owner_id):
                         return
                     realm_menu(m.chat.id,m.from_user.id)
                     return
+            bot.send_message(
+                m.chat.id,
+                "منوی سریع بازی فعال شد؛ برای ورود به بخش‌ها از دکمه‌های پایین استفاده کنید.",
+                reply_markup=bottom_keyboard(m.from_user.id),
+            )
             main(m.chat.id,m.from_user.id)
         except Exception:
             import logging, traceback
