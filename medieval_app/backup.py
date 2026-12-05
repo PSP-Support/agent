@@ -118,7 +118,9 @@ def _to_sql(envelope: dict) -> str:
     lines = ['-- Shah Shahanshah full data backup', '-- Includes all user tables in current PostgreSQL schema.', '-- Restore into a database initialized with matching application migrations.', 'BEGIN;', 'SET CONSTRAINTS ALL DEFERRED;']
     tables = envelope['tables']
     names = sorted(tables)
-    for name in reversed(names): lines.append('DELETE FROM "' + name + '";')
+    if names:
+        quoted = ",".join('"' + name + '"' for name in names)
+        lines.append("TRUNCATE TABLE " + quoted + " RESTART IDENTITY CASCADE;")
     for name in names:
         item = tables[name]
         columns = item['columns']
