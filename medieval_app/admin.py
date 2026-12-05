@@ -28,6 +28,7 @@ SHELL = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta 
 @font-face{font-family:"A KORDi";src:url("/assets/a-kordi.ttf?v=3") format("truetype");font-style:normal;font-weight:400;font-display:swap}
 :root{color-scheme:dark;--neon:#168bff;--neon2:#52c5ff;--surface:#0d1727;--surface2:#101e32;--edge:#1d3552;--ink:#eaf3ff;--muted2:#91a5bf}
 html,body{background:#070b14;color:var(--ink);font-family:Tahoma,"Segoe UI",sans-serif}
+html,body,button,input,select,textarea,option,table,th,td{font-family:Tahoma,"Segoe UI",sans-serif!important}
 h1,h2,h3,h4,.brand-title,.login-brand-title{font-family:"A KORDi",Tahoma,sans-serif!important}
 body{background:radial-gradient(ellipse at 82% -12%,#0b2b50 0,transparent 36%),#070b14}
 .side{width:274px;background:linear-gradient(180deg,#0b1424,#080e19);border-left:1px solid #1b2c45;box-shadow:-12px 0 44px #0005;padding:22px 16px}
