@@ -5,7 +5,8 @@ import json
 import logging
 
 from psycopg.types.json import Jsonb
-from .db import BUILDINGS, BUILDING_DAILY_INCOME, connect, resource_label, unit_label, building_label, resource_unit, unit_count_unit
+from .db import BUILDINGS, BUILDING_DAILY_INCOME, connect, resource_label, unit_label, building_label, resource_unit, unit_count_unit, EQUIPMENT_LABELS, EQUIPMENT_UNITS, EQUIPMENT_EMOJI
+from .public_order import calculate_public_effect
 
 UNIT_KEYS = {
     "swordsmen", "gunmen", "cavalry_swordsmen", "cavalry_gunmen",
@@ -35,7 +36,7 @@ def current_cycle(now=None):
 def settle_cycle(conn, cycle_start):
     """Credit each player's active buildings exactly once for this six-hour window."""
     players = conn.execute(
-        "SELECT id,telegram_id,display_name,realm FROM kok_players ORDER BY id"
+        "SELECT id,telegram_id,display_name,realm,population,public_morale FROM kok_players ORDER BY id"
     ).fetchall()
     settled = 0
     for player in players:
@@ -94,6 +95,35 @@ def settle_cycle(conn, cycle_start):
                    SET amount=kok_units.amount+EXCLUDED.amount""",
                 (player["id"], key, amount),
             )
+        # Apply population needs after this cycle's production is credited.
+        stock_rows = conn.execute(
+            "SELECT key,amount FROM kok_resources WHERE player_id=%s",
+            (player["id"],),
+        ).fetchall()
+        stock = {row["key"]: int(row["amount"]) for row in stock_rows}
+        battle_row = conn.execute(
+            "SELECT count(*) AS total FROM kok_battles WHERE (attacker=%s OR defender=%s) AND created_at >= %s AND created_at < %s",
+            (player["id"], player["id"], cycle_start, cycle_start + timedelta(hours=6)),
+        ).fetchone()
+        public_effect = calculate_public_effect(
+            player["population"], player["public_morale"], stock, battle_row["total"]
+        )
+        for key, amount in public_effect["consumed"].items():
+            conn.execute(
+                "UPDATE kok_resources SET amount=GREATEST(0,amount-%s) WHERE player_id=%s AND key=%s",
+                (amount, player["id"], key),
+            )
+        conn.execute(
+            "UPDATE kok_players SET population=%s,public_morale=%s WHERE id=%s",
+            (public_effect["population_after"], public_effect["morale_after"], player["id"]),
+        )
+        tax_income = public_effect["tax_income"]
+        total_cash_income = cash_income + tax_income
+        conn.execute(
+            "INSERT INTO kok_resources(player_id,key,amount) VALUES(%s,'money',%s) "
+            "ON CONFLICT(player_id,key) DO UPDATE SET amount=kok_resources.amount+EXCLUDED.amount",
+            (player["id"], total_cash_income),
+        )
         report = {
             "telegram_id": player["telegram_id"],
             "display_name": player["display_name"],
