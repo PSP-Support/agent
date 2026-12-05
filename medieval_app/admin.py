@@ -357,6 +357,8 @@ def create_app(bot=None):
             abort(400)
         enabled = request.form.get("enabled") == "on"
         force_join = request.form.get("force_join") == "on"
+        if force_join and not invite_url and not channel_id.startswith("@"):
+            abort(400, "برای کانال خصوصیِ عضویت اجباری باید لینک دعوت ثبت شود.")
         auto_publish = request.form.get("auto_publish") == "on"
         with connect() as c:
             c.execute("""INSERT INTO kok_channels(channel_id,title,invite_url,enabled,force_join,auto_publish)
