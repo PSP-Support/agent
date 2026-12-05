@@ -9,6 +9,7 @@ from .config import load
 from .db import initialize
 from .game import register
 from .admin import create_app
+from .economy import scheduler_loop
 
 
 def _poll_forever(bot, stop_event):
@@ -60,6 +61,14 @@ def main():
             name="telegram-polling",
         )
         polling_thread.start()
+
+        economy_thread = threading.Thread(
+            target=scheduler_loop,
+            args=(bot, stop_event),
+            daemon=True,
+            name="six-hour-economy",
+        )
+        economy_thread.start()
 
         logging.info("Starting web server on 0.0.0.0:%s", settings.port)
         serve(app, host="0.0.0.0", port=settings.port, threads=8)
