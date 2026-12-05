@@ -438,6 +438,26 @@ body {
   html, body { font-size: 13.5px !important; }
   .top h1 { font-size: 20px !important; }
 }
+
+/* Persian/Arabic OpenType shaping for display headings */
+html[lang="fa"] h1,
+html[lang="fa"] h2,
+html[lang="fa"] h3,
+html[lang="fa"] h4,
+html[lang="fa"] h5,
+html[lang="fa"] h6,
+html[lang="fa"] .brand-title,
+html[lang="fa"] .section-title,
+html[lang="fa"] .chart-card h3 {
+  font-kerning: normal !important;
+  font-variant-ligatures: contextual common-ligatures !important;
+  font-feature-settings: "kern" 1, "liga" 1, "clig" 1, "calt" 1, "rlig" 1, "ccmp" 1, "locl" 1, "mark" 1, "mkmk" 1 !important;
+  letter-spacing: 0 !important;
+  word-spacing: normal !important;
+  text-rendering: optimizeLegibility;
+  direction: rtl;
+  unicode-bidi: plaintext;
+}
 </style><div class="layout" id="adminLayout"><aside class="side"><button type="button" class="sidebar-close" id="sidebarClose" aria-label="بستن منو" title="بستن منو">✕ <span>بستن منو</span></button><div class="side-brand"><div class="brand-mark">♛</div><div class="brand-copy"><div class="brand-title">شاه شاهان</div><div class="brand-sub">مرکز فرماندهی امپراتوری</div></div></div><div class="nav-caption">مدیریت سامانه</div><nav>
 <a href="/"><span class="nav-ico">🏠</span><span class="nav-label">نمای کلی</span></a><a href="/?tab=applications"><span class="nav-ico">📜</span><span class="nav-label">درخواست‌های فرمانروایی</span></a><a href="/?tab=players"><span class="nav-ico">👥</span><span class="nav-label">بازیکنان و قلمروها</span></a><a href="/?tab=economy"><span class="nav-ico">💰</span><span class="nav-label">اقتصاد و دارایی‌ها</span></a><a href="/?tab=market"><span class="nav-ico">💱</span><span class="nav-label">بازار و قراردادها</span></a><a href="/?tab=diplomacy"><span class="nav-ico">🤝</span><span class="nav-label">دیپلماسی</span></a><a href="/?tab=broadcast"><span class="nav-ico">📣</span><span class="nav-label">پیام همگانی</span></a><a href="/?tab=updates"><span class="nav-ico">🔔</span><span class="nav-label">اطلاعیه به‌روزرسانی</span></a><a href="/?tab=channels"><span class="nav-ico">📡</span><span class="nav-label">کانال‌ها</span></a><a href="/?tab=settings"><span class="nav-ico">⚙️</span><span class="nav-label">تنظیمات بازی</span></a><a href="/?tab=reports"><span class="nav-ico">📊</span><span class="nav-label">گزارش‌ها و رویدادها</span></a></nav><div class="side-footer"><a class="logout" href="/logout"><span>⏻</span><span class="logout-label">خروج امن</span></a></div></aside><div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div><main class="main"><div class="top"><div class="top-start"><button type="button" class="menu-toggle" id="sidebarToggle" aria-label="باز و بسته کردن منو">☰</button><div><h1>{{ title }}</h1><p class="muted">سامانه مدیریتی بازی شاه شاهان · دوره قرون‌وسطی</p></div></div><div class="top-actions"><span class="top-chip"><span class="live-dot"></span> سامانه مدیریت</span><span class="badge good">♛ دسترسی مالک سامانه</span></div></div>{% if notice %}<div class="notice">{{notice}}</div>{% endif %}{{ body|safe }}</main></div><script>(function(){const l=document.getElementById('adminLayout'),toggle=document.getElementById('sidebarToggle'),close=document.getElementById('sidebarClose'),backdrop=document.getElementById('sidebarBackdrop');if(!l||!toggle||!close)return;const mobile=()=>window.matchMedia('(max-width:720px)').matches;const shut=()=>{l.classList.remove('mobile-open');if(!mobile())l.classList.add('sidebar-hidden')};toggle.addEventListener('click',()=>{if(mobile()){l.classList.toggle('mobile-open')}else{l.classList.toggle('sidebar-hidden');l.classList.remove('sidebar-collapsed')}});close.addEventListener('click',shut);if(backdrop)backdrop.addEventListener('click',shut);document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});const mq=window.matchMedia('(max-width:720px)');const sync=()=>{l.classList.remove('mobile-open','sidebar-hidden','sidebar-collapsed')};if(mq.addEventListener)mq.addEventListener('change',sync);document.querySelectorAll('.side nav a').forEach(a=>{const t=new URL(a.href,location.href),c=new URL(location.href);if(t.pathname===c.pathname&&(t.searchParams.get('tab')||'overview')===(c.searchParams.get('tab')||'overview'))a.classList.add('active');a.addEventListener('click',()=>{if(mobile())l.classList.remove('mobile-open')})})})();</script></html></html>"""
 LOGIN = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ورود مدیر | شاه شاهان</title><style>
