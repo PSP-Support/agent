@@ -14,9 +14,10 @@ UNIT_KEYS = {
     "small_ships", "medium_ships", "large_ships", "caravans",
 }
 RESOURCE_EMOJI = {
-    "money": "💰", "gold": "🪙", "iron": "⛓️", "stones": "🪨",
+    "money": "🥈", "gold_coin": "🪙", "gold": "🟡", "iron": "⛓️", "stones": "🪨",
     "wood": "🪵", "food": "🌾", "meat": "🥩", "clothes": "🧵",
-    "coal": "⚫", "silver": "🥈", "jewelry": "💎", "tools": "🔨",
+    "coal": "⚫", "silver": "⚪", "jewelry": "💎", "tools": "🔨",
+    "copper": "🟠", "salt": "🧂", "gems": "💠", "lead": "⬛", "marble": "🏛️",
 }
 UNIT_EMOJI = {
     "swordsmen": "⚔️", "gunmen": "🔫", "cavalry_swordsmen": "🐎",
