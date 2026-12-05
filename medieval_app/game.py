@@ -470,6 +470,82 @@ def register(bot, owner_id):
             else: txt="بخش موردنظر در دسترس نیست."
         kb=types.InlineKeyboardMarkup(); kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
         bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+    @bot.callback_query_handler(func=lambda q: q.data == "equipment:home")
+    def equipment_home(q):
+        bot.answer_callback_query(q.id)
+        kb=types.InlineKeyboardMarkup(row_width=2)
+        for key,label in EQUIPMENT_CATEGORY_LABELS.items():
+            kb.add(styled_button(label,callback_data="equipment:cat:"+key))
+        kb.add(styled_button("🔙 بازگشت به بازار",callback_data="g:market"))
+        bot.edit_message_text("<b>🛡️ زرادخانه و ملزومات سپاه</b>\nدسته تجهیزات را انتخاب کنید؛ مواد اولیه از انبار قلمرو کسر می‌شود.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("equipment:cat:"))
+    def equipment_category(q):
+        category=q.data.split(":",2)[2]
+        items=[key for key,(group,_costs,_amount) in EQUIPMENT_RECIPES.items() if group==category]
+        if not items:
+            bot.answer_callback_query(q.id,"این دسته تجهیزات ندارد.",show_alert=True); return
+        with connect() as c:
+            player=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            inventory={x["key"]:x["amount"] for x in c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s",(player["id"],)).fetchall()} if player else {}
+        kb=types.InlineKeyboardMarkup(row_width=2)
+        for i in range(0,len(items),2):
+            kb.row(*[styled_button(f"{EQUIPMENT_EMOJI[key]} {EQUIPMENT_LABELS[key]} · {inventory.get(key,0)}",callback_data="equipment:view:"+key) for key in items[i:i+2]])
+        kb.add(styled_button("🔙 بازگشت به دسته‌ها",callback_data="equipment:home"))
+        bot.answer_callback_query(q.id)
+        bot.edit_message_text(f"<b>{EQUIPMENT_CATEGORY_LABELS[category]}</b>\nموجودی انبار کنار نام هر وسیله آمده است.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("equipment:view:"))
+    def equipment_details(q):
+        key=q.data.split(":",2)[2]
+        if key not in EQUIPMENT_RECIPES:
+            bot.answer_callback_query(q.id,"تجهیز پیدا نشد.",show_alert=True); return
+        category,costs,output=EQUIPMENT_RECIPES[key]
+        with connect() as c:
+            player=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            if not player:
+                bot.answer_callback_query(q.id,"قلمرو شما ثبت نشده است.",show_alert=True); return
+            stock={x["key"]:int(x["amount"]) for x in c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s",(player["id"],)).fetchall()}
+            row=c.execute("SELECT amount FROM kok_equipment WHERE player_id=%s AND key=%s",(player["id"],key)).fetchone()
+        costs_text="\n".join(f"• {RESOURCE_EMOJIS.get(r,'📦')} <b>{resource_label(r)}</b>: <b>{stock.get(r,0):,}</b> / <b>{v:,}</b> <i>{resource_unit(r)}</i>"+(f" — کسری <b>{v-stock.get(r,0):,}</b>" if stock.get(r,0)<v else " — ✅ کافی") for r,v in costs.items())
+        text=f"<b>{EQUIPMENT_EMOJI[key]} {EQUIPMENT_LABELS[key]}</b>\n📦 موجودی انبار: <b>{row['amount'] if row else 0:,}</b> <i>{EQUIPMENT_UNITS[key]}</i>\n🏭 تولید در هر نوبت: <b>+{output:,}</b> <i>{EQUIPMENT_UNITS[key]}</i>\n\n<b>🧾 مواد اولیه هر نوبت</b>\n<blockquote>{costs_text}</blockquote>"
+        kb=types.InlineKeyboardMarkup()
+        kb.add(styled_button("🏭 تولید یک نوبت",callback_data="equipment:make:"+key))
+        kb.add(styled_button("🔙 بازگشت به دسته",callback_data="equipment:cat:"+category))
+        bot.answer_callback_query(q.id)
+        bot.edit_message_text(text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("equipment:make:"))
+    def equipment_produce(q):
+        key=q.data.split(":",2)[2]
+        if key not in EQUIPMENT_RECIPES:
+            bot.answer_callback_query(q.id,"تجهیز نامعتبر است.",show_alert=True); return
+        category,costs,output=EQUIPMENT_RECIPES[key]
+        try:
+            with connect() as c:
+                player=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s FOR UPDATE",(q.from_user.id,)).fetchone()
+                if not player: raise ValueError("قلمرو ثبت نشده است.")
+                stock={x["key"]:int(x["amount"]) for x in c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s FOR UPDATE",(player["id"],)).fetchall()}
+                shortages=[(r,v-stock.get(r,0)) for r,v in costs.items() if stock.get(r,0)<v]
+                if shortages:
+                    detail="\n".join(f"• {resource_label(r)}: کسری <b>{missing:,}</b> <i>{resource_unit(r)}</i>" for r,missing in shortages)
+                    raise ValueError("مواد اولیه کافی نیست:\n"+detail)
+                for resource,amount in costs.items():
+                    c.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key=%s",(amount,player["id"],resource))
+                c.execute("INSERT INTO kok_equipment(player_id,key,amount) VALUES(%s,%s,%s) ON CONFLICT(player_id,key) DO UPDATE SET amount=kok_equipment.amount+EXCLUDED.amount",(player["id"],key,output))
+                total=c.execute("SELECT amount FROM kok_equipment WHERE player_id=%s AND key=%s",(player["id"],key)).fetchone()["amount"]
+            bot.answer_callback_query(q.id,"تولید با موفقیت انجام شد.")
+            kb=types.InlineKeyboardMarkup()
+            kb.add(styled_button("🔙 بازگشت به تجهیزات",callback_data="equipment:cat:"+category))
+            bot.edit_message_text(f"✅ <b>{EQUIPMENT_LABELS[key]}</b> تولید شد.\nمقدار تولید: <b>+{output:,}</b> <i>{EQUIPMENT_UNITS[key]}</i>\nموجودی انبار: <b>{total:,}</b> <i>{EQUIPMENT_UNITS[key]}</i>",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+        except Exception as exc:
+            message=str(exc)
+            if message.startswith("مواد اولیه کافی نیست:"):
+                bot.answer_callback_query(q.id,"منابع کافی نیست؛ جزئیات کسری در پیام نمایش داده می‌شود.",show_alert=True)
+                bot.send_message(q.message.chat.id,"⚠️ <b>تولید انجام نشد</b>\n"+message.split("\n",1)[1],parse_mode="HTML")
+            else:
+                bot.answer_callback_query(q.id,message[:180],show_alert=True)
+
     @bot.callback_query_handler(func=lambda q: q.data in ("economy:mines","economy:workshops"))
     def economy_category(q):
         category=q.data.split(":",1)[1]
