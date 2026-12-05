@@ -923,14 +923,14 @@ def register(bot, owner_id):
                     pass
             else:
                 bot.answer_callback_query(q.id,message[:180],show_alert=True)
-    def trade_resource_keyboard(prefix, user_id, page_title):
+    def trade_resource_keyboard(prefix, user_id, page_title, exclude_key=None):
         with connect() as conn:
             player=conn.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(user_id,)).fetchone()
             stock={x["key"]:int(x["amount"]) for x in conn.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s",(player["id"],)).fetchall()} if player else {}
         kb=types.InlineKeyboardMarkup(row_width=2)
         for i in range(0,len(TRADE_GOODS),2):
             pair=TRADE_GOODS[i:i+2]
-            kb.row(*[styled_button(f"{RESOURCE_EMOJIS.get(k,'📦')} {resource_label(k)}",callback_data=f"{prefix}:{k}") for k in pair])
+            pair=tuple(key for key in pair if key != exclude_key)
         kb.add(styled_button("🔙 لغو و بازگشت به بازار",callback_data="trade:cancel"))
         return kb,stock
 
@@ -982,8 +982,8 @@ def register(bot, owner_id):
     def trade_want_resource(q):
         key=q.data.rsplit(":",1)[1]
         state=TRADE_WAITING.get(q.from_user.id)
-        if not state or state.get("step")!="want_resource" or key not in TRADE_GOODS:
-            bot.answer_callback_query(q.id,"این مرحله منقضی شده است؛ دوباره پیشنهاد بسازید.",show_alert=True); return
+        if not state or state.get("step")!="want_resource" or key not in TRADE_GOODS or key==state.get("give_resource"):
+            bot.answer_callback_query(q.id,"کالای درخواستی باید با کالای ارسالی متفاوت باشد.",show_alert=True); return
         state["want_resource"]=key
         state["step"]="want_amount"
         bot.answer_callback_query(q.id)
@@ -1002,7 +1002,8 @@ def register(bot, owner_id):
                     raise ValueError("قلمرو مقصد دیگر معتبر نیست.")
                 stock=conn.execute("SELECT amount FROM kok_resources WHERE player_id=%s AND key=%s FOR UPDATE",(sender["id"],state["give_resource"])).fetchone()
                 if not stock or int(stock["amount"])<state["give_quantity"]:
-                    raise ValueError("موجودی کالای ارسالی برای ثبت پیشنهاد کافی نیست.")
+                if state["give_resource"] == state["want_resource"]:
+                    raise ValueError("کالای ارسالی و درخواستی نمی‌توانند یکسان باشند.")
                 offer=conn.execute("""INSERT INTO kok_trade_offers(proposer_id,target_id,give_resource,give_quantity,want_resource,want_quantity)
                     VALUES(%s,%s,%s,%s,%s,%s) RETURNING id""",(sender["id"],target["id"],state["give_resource"],state["give_quantity"],state["want_resource"],state["want_quantity"])).fetchone()
             TRADE_WAITING.pop(q.from_user.id,None)
@@ -1128,7 +1129,7 @@ def register(bot, owner_id):
                 return
             state["give_quantity"]=amount
             state["step"]="want_resource"
-            kb,stock=trade_resource_keyboard("trade:want",m.from_user.id,"کالای درخواستی")
+            kb,stock=trade_resource_keyboard("trade:want",m.from_user.id,"کالای درخواستی",exclude_key=state["give_resource"])
             bot.send_message(m.chat.id,"📥 <b>اکنون کالایی را که در برابر آن می‌خواهید انتخاب کنید.</b>",reply_markup=kb,parse_mode="HTML")
         elif state["step"]=="want_amount":
             state["want_quantity"]=amount
