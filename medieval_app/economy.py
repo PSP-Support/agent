@@ -1,5 +1,6 @@
 """Six-hourly building production and treasury settlement for the live medieval app."""
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 import html
 import json
 import logging
@@ -7,6 +8,8 @@ import logging
 from psycopg.types.json import Jsonb
 from .db import BUILDINGS, BUILDING_DAILY_INCOME, connect, resource_label, unit_label, building_label, resource_unit, unit_count_unit, resource_sort_key, resource_importance, unit_sort_key, EQUIPMENT_LABELS, EQUIPMENT_UNITS, EQUIPMENT_EMOJI
 from .public_order import calculate_public_effect
+
+IRAN_TZ = ZoneInfo("Asia/Tehran")
 
 UNIT_KEYS = {
     "swordsmen", "gunmen", "cavalry_swordsmen", "cavalry_gunmen",
@@ -34,10 +37,11 @@ def gold_coin_income(silver_income):
 
 
 def current_cycle(now=None):
-    """Return the UTC six-hour window start: 00:00, 06:00, 12:00, or 18:00."""
+    """Return the current six-hour settlement boundary based on Iran local time, stored in UTC."""
     now = now or datetime.now(timezone.utc)
-    utc_now = now.astimezone(timezone.utc)
-    return utc_now.replace(hour=(utc_now.hour // 6) * 6, minute=0, second=0, microsecond=0)
+    iran_now = now.astimezone(IRAN_TZ)
+    iran_start = iran_now.replace(hour=(iran_now.hour // 6) * 6, minute=0, second=0, microsecond=0)
+    return iran_start.astimezone(timezone.utc)
 
 
 def settle_cycle(conn, cycle_start):
@@ -180,13 +184,16 @@ def settle_cycle(conn, cycle_start):
 
 
 def _render_report(report):
-    start = datetime.fromisoformat(report["cycle_start"])
-    end = start + timedelta(hours=6)
+    start_utc = datetime.fromisoformat(report["cycle_start"])
+    if start_utc.tzinfo is None:
+        start_utc = start_utc.replace(tzinfo=timezone.utc)
+    start = start_utc.astimezone(IRAN_TZ)
+    end = (start_utc + timedelta(hours=6)).astimezone(IRAN_TZ)
     lines = [
         "<b>🏰 گزارش رسمی درآمد و تولید قلمرو</b>",
         f"👑 فرمانروا: <b>{html.escape(report['display_name'])}</b>",
         f"🏰 قلمرو: <b>{html.escape(report['realm'])}</b>",
-        f"🗓 بازه تسویه: <b>{start:%Y-%m-%d %H:%M} تا {end:%H:%M} UTC</b>",
+        f"🗓 بازه تسویه (به‌وقت ایران): <b>{start:%Y-%m-%d %H:%M} تا {end:%H:%M}</b>",
         "",
         "<b>💰 وضعیت خزانه</b>",
         "<blockquote>",
@@ -256,7 +263,7 @@ def _render_report(report):
         "</blockquote>",
         "",
         "ℹ️ مصرف منابع ضروری، رضایت عمومی و مالیات این دوره محاسبه شد.",
-        f"⏭ تسویه بعدی: <b>{end:%Y-%m-%d %H:%M} UTC</b>",
+        f"⏭ واریز بعدی: <b>{end:%Y-%m-%d %H:%M} به‌وقت ایران</b>",
     ])
     return "\n".join(lines)
 
