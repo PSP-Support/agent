@@ -1,4 +1,4 @@
-from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS,BUILDING_DAILY_INCOME,resource_label,unit_label,building_label,resource_unit,unit_count_unit,EQUIPMENT_RECIPES,EQUIPMENT_LABELS,EQUIPMENT_UNITS,EQUIPMENT_EMOJI,EQUIPMENT_CATEGORY_LABELS
+from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS,BUILDING_DAILY_INCOME,resource_label,unit_label,building_label,resource_unit,unit_count_unit,resource_sort_key,EQUIPMENT_RECIPES,EQUIPMENT_LABELS,EQUIPMENT_UNITS,EQUIPMENT_EMOJI,EQUIPMENT_CATEGORY_LABELS
 from telebot import types
 import html
 
@@ -8,9 +8,9 @@ SEARCH_WAITING = set()
 LIST_CONTEXT = {}
 
 RESOURCE_EMOJIS = {
-    "money": "💰", "gold": "🪙", "iron": "⛓️", "stones": "🪨",
+    "money": "🥈", "gold_coin": "🪙", "gold": "🟡", "iron": "⛓️", "stones": "🪨",
     "wood": "🪵", "food": "🌾", "meat": "🥩", "clothes": "🧵",
-    "coal": "⚫", "silver": "🥈", "jewelry": "💎", "tools": "🔨",
+    "coal": "⚫", "silver": "⚪", "jewelry": "💎", "tools": "🔨", "copper": "🟠", "salt": "🧂", "gems": "💠", "lead": "⬛", "marble": "🏛️",
 }
 BUILDING_EMOJIS = {
     "stone_factory":"🪨", "wood_factory":"🪵", "iron_factory":"⚒️",
@@ -150,7 +150,8 @@ def register(bot, owner_id):
                     else:
                         bot.send_message(m.chat.id,"🏰 هنوز قلمرویی برای شما ثبت نشده است. برای آغاز بازی /start را بفرستید.")
                     return
-                resources=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
+                resources=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s",(p["id"],)).fetchall()
+                resources=sorted(resources,key=lambda x:resource_sort_key(x["key"]))
                 units=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
                 equipment=c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
             resource_lines="\n".join(resource_line(x) for x in resources) or "ثبت نشده"
@@ -432,7 +433,8 @@ def register(bot, owner_id):
             if not p: main(q.message.chat.id,q.from_user.id); return
             pid=p["id"]
             if key in ("realm","stats"):
-                r=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
+                r=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s",(pid,)).fetchall()
+                r=sorted(r,key=lambda x:resource_sort_key(x["key"]))
                 u=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
                 e=c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
                 txt=f"<b>🏰 {html.escape(p['realm'])}</b>\n\n<blockquote>👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر\n🏛 رضایت عمومی: <b>{p['public_morale']}٪</b></blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>"+"\n".join(resource_line(x) for x in r)+"</blockquote>\n\n<b>⚔️ سپاه و نیروها</b>\n<blockquote>"+"\n".join(unit_line(x) for x in u)+"</blockquote>\n\n<b>🛡️ تجهیزات سپاه</b>\n<blockquote>"+"\n".join(f"{EQUIPMENT_EMOJI.get(x['key'],'📦')} <b>{html.escape(EQUIPMENT_LABELS.get(x['key'],x['key']))}</b>: <b>{x['amount']:,}</b> <i>{EQUIPMENT_UNITS.get(x['key'],'عدد')}</i>" for x in e if x['amount'])+"</blockquote>"
@@ -562,11 +564,15 @@ def register(bot, owner_id):
     def economy_category(q):
         category=q.data.split(":",1)[1]
         groups = {
-            "mines": ("gold_mine","coal_mine"),
+            "mines": ("gold_mine","silver_mine","iron_mine","copper_mine","coal_mine","salt_mine","gem_mine","lead_mine","stone_quarry","marble_quarry"),
             "workshops": ("stone_factory","wood_factory","iron_factory","farm","animal_farm","clothes_factory","bank","blacksmith","goldsmith","silversmith"),
         }
         labels = {
-            "gold_mine":"🪙 معدن طلا", "coal_mine":"⚫ معدن زغال‌سنگ",
+            "gold_mine":"🪙 معدن طلا", "silver_mine":"🥈 معدن نقره",
+            "iron_mine":"⛓️ معدن آهن", "copper_mine":"🟠 معدن مس",
+            "coal_mine":"⚫ معدن زغال‌سنگ", "salt_mine":"🧂 معدن نمک",
+            "gem_mine":"💎 معدن سنگ‌های قیمتی", "lead_mine":"⬛ معدن سرب",
+            "stone_quarry":"🪨 معدن سنگ", "marble_quarry":"🏛️ معدن مرمر",
             "stone_factory":"🪨 کارگاه سنگ‌بری", "wood_factory":"🪵 کارگاه چوب‌بری",
             "iron_factory":"⚒️ کوره آهن‌گری", "farm":"🌾 مزرعه غلات",
             "animal_farm":"🐄 دامداری", "clothes_factory":"🧵 کارگاه پارچه‌بافی",
@@ -597,6 +603,8 @@ def register(bot, owner_id):
             "stone_factory", "wood_factory", "iron_factory", "gold_mine",
             "farm", "animal_farm", "clothes_factory", "bank",
             "coal_mine", "blacksmith", "goldsmith", "silversmith",
+            "iron_mine", "silver_mine", "copper_mine", "salt_mine",
+            "gem_mine", "lead_mine", "stone_quarry", "marble_quarry",
         }
         if name not in economic_buildings or name not in BUILDINGS:
             bot.answer_callback_query(q.id,"ساختمان پیدا نشد.",show_alert=True); return
@@ -613,7 +621,9 @@ def register(bot, owner_id):
         product_name=unit_label(product) if is_unit else resource_label(product)
         product_emoji=UNIT_EMOJIS.get(product,"⚔️") if is_unit else RESOURCE_EMOJIS.get(product,"📦")
         cash_per_level=BUILDING_DAILY_INCOME.get(name,0)//4
+        gold_per_level=cash_per_level//10
         cash_current=cash_per_level*level
+        gold_current=gold_per_level*level
         cost_lines="\n".join(
             f"• {RESOURCE_EMOJIS.get(key, '📦')} <b>{html.escape(resource_label(key))}</b>: "
             f"<b>{stock.get(key,0):,}</b> از <b>{amount:,}</b> <i>{html.escape(resource_unit(key))}</i>"
