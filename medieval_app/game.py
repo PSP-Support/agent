@@ -1,4 +1,4 @@
-from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS,BUILDING_DAILY_INCOME,resource_label,unit_label,building_label,resource_unit,unit_count_unit,resource_sort_key,EQUIPMENT_RECIPES,EQUIPMENT_LABELS,EQUIPMENT_UNITS,EQUIPMENT_EMOJI,EQUIPMENT_CATEGORY_LABELS
+from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS,BUILDING_DAILY_INCOME,resource_label,unit_label,building_label,resource_unit,unit_count_unit,resource_sort_key,unit_sort_key,equipment_sort_key,EQUIPMENT_RECIPES,EQUIPMENT_LABELS,EQUIPMENT_UNITS,EQUIPMENT_EMOJI,EQUIPMENT_CATEGORY_LABELS
 from telebot import types
 import html
 
@@ -182,8 +182,10 @@ def register(bot, owner_id):
                     return
                 resources=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s",(p["id"],)).fetchall()
                 resources=sorted(resources,key=lambda x:resource_sort_key(x["key"]))
-                units=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
-                equipment=c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s ORDER BY key",(p["id"],)).fetchall()
+                units=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s",(p["id"],)).fetchall()
+                units=sorted(units,key=lambda x:unit_sort_key(x["key"]))
+                equipment=c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s",(p["id"],)).fetchall()
+                equipment=sorted(equipment,key=lambda x:equipment_sort_key(x["key"]))
             resource_lines="\n".join(resource_line(x) for x in resources) or "ثبت نشده"
             equipment_lines="\n".join(f"{EQUIPMENT_EMOJI.get(x['key'],'📦')} <b>{html.escape(EQUIPMENT_LABELS.get(x['key'],x['key']))}</b>: <b>{x['amount']:,}</b> <i>{EQUIPMENT_UNITS.get(x['key'],'عدد')}</i>" for x in equipment if x["amount"]) or "هنوز تجهیزاتی تولید نشده است."
             unit_lines="\n".join(unit_line(x) for x in units) or "ثبت نشده"
@@ -474,8 +476,10 @@ def register(bot, owner_id):
             if key in ("realm","stats"):
                 r=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s",(pid,)).fetchall()
                 r=sorted(r,key=lambda x:resource_sort_key(x["key"]))
-                u=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
-                e=c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
+                u=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s",(pid,)).fetchall()
+                u=sorted(u,key=lambda x:unit_sort_key(x["key"]))
+                e=c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s",(pid,)).fetchall()
+                e=sorted(e,key=lambda x:equipment_sort_key(x["key"]))
                 txt=f"<b>🏰 {html.escape(p['realm'])}</b>\n\n<blockquote>👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر\n🏛 رضایت عمومی: <b>{p['public_morale']}٪</b></blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>"+"\n".join(resource_line(x) for x in r)+"</blockquote>\n\n<b>⚔️ سپاه و نیروها</b>\n<blockquote>"+"\n".join(unit_line(x) for x in u)+"</blockquote>\n\n<b>🛡️ تجهیزات سپاه</b>\n<blockquote>"+"\n".join(f"{EQUIPMENT_EMOJI.get(x['key'],'📦')} <b>{html.escape(EQUIPMENT_LABELS.get(x['key'],x['key']))}</b>: <b>{x['amount']:,}</b> <i>{EQUIPMENT_UNITS.get(x['key'],'عدد')}</i>" for x in e if x['amount'])+"</blockquote>"
             elif key=="economy":
                 kb=types.InlineKeyboardMarkup(row_width=2)
