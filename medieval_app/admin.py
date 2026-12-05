@@ -5,7 +5,7 @@ from datetime import datetime, timezone, timedelta
 from .db import (
     connect, RESOURCES, UNITS, BUILDINGS, EQUIPMENT_RECIPES, EQUIPMENT_LABELS,
     EQUIPMENT_UNITS, EQUIPMENT_EMOJI, resource_label, unit_label, building_label,
-    resource_unit, unit_count_unit, resource_sort_key, unit_sort_key, equipment_sort_key, seed_player,
+    resource_unit, unit_count_unit, resource_sort_key, resource_importance, unit_sort_key, equipment_sort_key, seed_player,
 )
 from .config import load
 import hashlib
@@ -157,7 +157,7 @@ def create_app(bot=None):
             priority = ["money","gold_coin","food","wood","meat","iron","gold","silver","stones","coal","copper","salt","lead","marble","gems","clothes","jewelry","tools"]
             em = {"money":"🥈","gold_coin":"🪙","food":"🌾","wood":"🪵","meat":"🥩","iron":"⛓️","gold":"🟡","silver":"⚪","stones":"🪨","coal":"⚫","copper":"🟠","salt":"🧂","lead":"⬛","marble":"🏛️","gems":"💎","clothes":"🧵","jewelry":"💍","tools":"🔨"}
             by_key = {x["key"]:int(x["total"]) for x in economy}
-            cards = "".join(f"<div class='card'><div class='metric'><span>{em.get(k,'📦')} {html.escape(resource_label(k))}</span><span class='badge'>{html.escape(resource_unit(k))}</span></div><div class='num'>{by_key.get(k,0):,}</div></div>" for k in priority if k in by_key)
+            cards = "".join(f"<div class='card'><div class='metric'><span>{em.get(k,'📦')} {html.escape(resource_label(k))}</span><span class='badge'>{resource_importance(k)}٪ اهمیت</span><span class='badge'>{html.escape(resource_unit(k))}</span></div><div class='num'>{by_key.get(k,0):,}</div></div>" for k in priority if k in by_key)
             body = "<div class='grid'>" + cards + "</div><div class='card'><h3>ارزش پولی</h3><p>نرخ پایه بازی: <b>۱ سکه طلا = ۱۰ سکه نقره</b>. سکه نقره ارز رایج هزینه‌ها و سکه طلا ارز ارزشمندتر با درآمد کمتر است.</p></div>"
             title = "اقتصاد و دارایی‌های کل"
         elif tab == "market":
@@ -220,7 +220,7 @@ def create_app(bot=None):
         <div class='card'><h3>مدیریت نیروهای نظامی</h3>{adjustment_form('unit','نیروها',unit_options)}</div>
         <div class='card'><h3>مدیریت تجهیزات سپاه</h3>{adjustment_form('equipment','تجهیزات',equipment_options)}</div>
         <div class='card'><h3>مدیریت ساختمان‌ها و معادن</h3>{adjustment_form('building','ساختمان',building_options)}</div>
-        <div class='card'><h3>منابع و دو نوع سکه</h3><div class='table-wrap'><table><tr><th>منبع</th><th>موجودی</th><th>واحد</th></tr>{''.join(f"<tr><td>{html.escape(resource_label(x['key']))}</td><td><b>{x['amount']:,}</b></td><td>{html.escape(resource_unit(x['key']))}</td></tr>" for x in resources)}</table></div></div>
+        <div class='card'><h3>منابع و دو نوع سکه</h3><div class='table-wrap'><table><tr><th>منبع</th><th>اهمیت</th><th>موجودی</th><th>واحد</th></tr>{''.join(f"<tr><td>{html.escape(resource_label(x['key']))}</td><td><span class='badge'>{resource_importance(x['key'])}٪</span></td><td><b>{x['amount']:,}</b></td><td>{html.escape(resource_unit(x['key']))}</td></tr>" for x in resources)}</table></div></div>
         <div class='card'><h3>نیروهای نظامی</h3><div class='table-wrap'><table><tr><th>نوع نیرو</th><th>تعداد</th><th>واحد شمارش</th></tr>{''.join(f"<tr><td>{html.escape(unit_label(x['key']))}</td><td><b>{x['amount']:,}</b></td><td>{html.escape(unit_count_unit(x['key']))}</td></tr>" for x in units)}</table></div></div>
         <div class='card'><h3>تجهیزات سپاه</h3><div class='table-wrap'><table><tr><th>تجهیز</th><th>موجودی</th><th>واحد</th></tr>{''.join(f"<tr><td>{EQUIPMENT_EMOJI.get(x['key'],'📦')} {html.escape(EQUIPMENT_LABELS.get(x['key'],x['key']))}</td><td><b>{x['amount']:,}</b></td><td>{html.escape(EQUIPMENT_UNITS.get(x['key'],'عدد'))}</td></tr>" for x in equipment)}</table></div></div>
         <div class='card'><h3>ساختمان‌ها و معادن</h3><div class='table-wrap'><table><tr><th>ساختمان</th><th>سطح</th></tr>{''.join(f"<tr><td>{html.escape(building_label(x['key']))}</td><td><b>{x['level']}</b></td></tr>" for x in buildings)}</table></div></div>
