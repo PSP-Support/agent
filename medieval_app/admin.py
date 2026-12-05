@@ -119,7 +119,7 @@ def create_app():
     @owner
     def player_detail(player_id):
         with connect() as c:
-            p = c.execute("SELECT id,telegram_id,username,display_name,realm,population,created_at FROM kok_players WHERE id=%s", (player_id,)).fetchone()
+            p = c.execute("SELECT id,telegram_id,username,display_name,realm,population,public_morale,created_at FROM kok_players WHERE id=%s", (player_id,)).fetchone()
             if not p:
                 abort(404)
             resources = c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key", (player_id,)).fetchall()
