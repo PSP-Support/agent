@@ -1,11 +1,15 @@
 import unittest
 from datetime import datetime, timezone
 
-from medieval_app.economy import current_cycle, _render_report
+from medieval_app.economy import current_cycle, _render_report, gold_coin_income
 from medieval_app.db import BUILDINGS, BUILDING_DAILY_INCOME
 
 
 class SixHourEconomyTests(unittest.TestCase):
+    def test_gold_coin_income_is_less_than_silver_income(self):
+        self.assertEqual(gold_coin_income(1000), 100)
+        self.assertEqual(gold_coin_income(9), 0)
+
     def test_cycle_is_aligned_to_six_hour_utc_windows(self):
         value = datetime(2026, 12, 5, 14, 37, tzinfo=timezone.utc)
         self.assertEqual(current_cycle(value), datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc))
