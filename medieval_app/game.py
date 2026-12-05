@@ -287,12 +287,53 @@ def register(bot, owner_id):
             bot.send_message(m.chat.id,"⚠️ دریافت وضعیت ممکن نشد. لطفاً کمی بعد دوباره تلاش کنید.")
     @bot.message_handler(commands=["admincode"])
     def admin_code(m):
-        if m.from_user.id!=owner_id: return
-        import secrets,hashlib
-        code=f"{secrets.randbelow(1000000):06d}"
-        with connect() as c:
-            c.execute("INSERT INTO kok_otp(owner_id,code_hash,expires_at,attempts) VALUES(%s,%s,now()+interval '5 minutes',0) ON CONFLICT(owner_id) DO UPDATE SET code_hash=EXCLUDED.code_hash,expires_at=EXCLUDED.expires_at,attempts=0",(owner_id,hashlib.sha256(code.encode()).hexdigest()))
-        bot.send_message(owner_id,f"🔐 کد ورود پنل مدیریت: <code>{code}</code>\nاعتبار: ۵ دقیقه",parse_mode="HTML")
+        import hashlib
+        import logging
+        import secrets
+
+        if not m.from_user or m.from_user.id != owner_id:
+            return
+        # Never deliver a panel OTP into a group or channel.
+        if m.chat.type != "private":
+            bot.reply_to(m, "🔒 برای دریافت کد ورود پنل، همین دستور یا دکمه را در گفت‌وگوی خصوصی ربات بزنید.")
+            return
+
+        code = f"{secrets.randbelow(1_000_000):06d}"
+        try:
+            with connect() as c:
+                c.execute(
+                    """INSERT INTO kok_otp(owner_id,code_hash,expires_at,attempts)
+                       VALUES(%s,%s,now()+interval '5 minutes',0)
+                       ON CONFLICT(owner_id) DO UPDATE SET
+                         code_hash=EXCLUDED.code_hash,
+                         expires_at=EXCLUDED.expires_at,
+                         attempts=0""",
+                    (owner_id, hashlib.sha256(code.encode()).hexdigest()),
+                )
+            # Send to the exact private chat that requested the code, not a
+            # separately configured destination that may be inaccessible.
+            bot.send_message(
+                m.chat.id,
+                f"🔐 <b>کد ورود پنل مدیریت شاه شاهان</b>\n\n"
+                f"<code>{code}</code>\n"
+                "⏳ اعتبار: ۵ دقیقه\n"
+                "⚠️ این کد را در اختیار هیچ‌کس قرار ندهید.",
+                parse_mode="HTML",
+            )
+        except Exception:
+            logging.exception("Could not issue/send admin panel OTP for owner_id=%s", owner_id)
+            try:
+                with connect() as c:
+                    c.execute("DELETE FROM kok_otp WHERE owner_id=%s", (owner_id,))
+            except Exception:
+                logging.exception("Could not invalidate undelivered admin panel OTP")
+            try:
+                bot.send_message(
+                    m.chat.id,
+                    "❌ ارسال کد ورود ناموفق بود. لطفاً ربات را یک‌بار /start کنید و دوباره تلاش کنید.",
+                )
+            except Exception:
+                logging.exception("Could not send admin OTP failure notice to owner_id=%s", owner_id)
     def admin_menu(chat_id, message_id=None, page="home"):
         if page=="home":
             kb=types.InlineKeyboardMarkup(row_width=2)
