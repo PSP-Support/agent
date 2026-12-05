@@ -620,12 +620,41 @@ def create_app(bot=None):
     @app.route("/login", methods=["GET", "POST"])
     def login():
         error = ""
-        phone = (os.getenv("ADMIN_PHONE_NUMBER") or "").strip()
+        # Keep the verified destination in PostgreSQL so it survives deploys and
+        # does not need a dedicated Railway variable on every release.
+        phone = ""
+        try:
+            with connect() as c:
+                row = c.execute("SELECT value FROM kok_settings WHERE key='admin_gateway_phone'").fetchone()
+            phone = str(row["value"]).strip() if row and row.get("value") else ""
+        except Exception:
+            app.logger.exception("Could not read the saved Telegram Gateway destination")
+        if not phone:
+            # Backward-compatible one-time import from an existing deployment
+            # variable. The legacy ADMIN_PHONE_NUMBER name is optional.
+            for env_name in (
+                "ADMIN_PHONE_NUMBER", "TELEGRAM_GATEWAY_PHONE_NUMBER",
+                "TELEGRAM_PHONE_NUMBER", "OWNER_PHONE_NUMBER",
+                "OWNER_PHONE", "ADMIN_PHONE", "PHONE_NUMBER",
+            ):
+                candidate = (os.getenv(env_name) or "").strip()
+                if candidate.startswith("+") and candidate[1:].isdigit():
+                    phone = candidate
+                    try:
+                        with connect() as c:
+                            c.execute(
+                                "INSERT INTO kok_settings(key,value) VALUES('admin_gateway_phone',%s) "
+                                "ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",
+                                (phone,),
+                            )
+                    except Exception:
+                        app.logger.exception("Could not persist imported Telegram Gateway destination")
+                    break
         if request.method == "POST":
             verify_csrf()
             action = request.form.get("action", "verify").strip()
             if not phone or not phone.startswith("+") or not phone[1:].isdigit():
-                error = "شماره مدیر باید در متغیر ADMIN_PHONE_NUMBER با قالب بین‌المللی مانند +491234567890 تنظیم شود."
+                error = "شماره مقصد تأیید تلگرام در تنظیمات ذخیره‌شده پیدا نشد. تنظیم قبلی شماره باید در دسترس باشد."
             elif action == "send":
                 try:
                     sent_at = int(session.get("gateway_sent_at", 0) or 0)
