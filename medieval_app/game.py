@@ -1,6 +1,8 @@
 import logging
 import io
 import os
+import time
+import threading
 from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS,BUILDING_DAILY_INCOME,resource_label,unit_label,building_label,resource_unit,unit_count_unit,resource_sort_key,resource_importance,unit_sort_key,equipment_sort_key,EQUIPMENT_RECIPES,EQUIPMENT_LABELS,EQUIPMENT_UNITS,EQUIPMENT_EMOJI,EQUIPMENT_CATEGORY_LABELS
 from telebot import types
 import html
@@ -9,6 +11,7 @@ from .backup import create_backup, backup_directory, save_backup
 from .realms import REALMS, REALM_BY_ID, CONTINENTS, CONTINENT_BY_ID, regions_for, realms_for, REGION_NAMES, RULER_SUGGESTIONS
 
 SEARCH_WAITING = set()
+_BACKUP_SCHEDULER_STARTED = False
 LIST_CONTEXT = {}
 
 RESOURCE_EMOJIS = {
@@ -926,3 +929,41 @@ def register(bot, owner_id):
                 admin_code(m)
             else:
                 bot.send_message(m.chat.id, "⛔ دسترسی به پنل فقط برای مالک بازی مجاز است.")
+
+    global _BACKUP_SCHEDULER_STARTED
+    if not _BACKUP_SCHEDULER_STARTED and os.getenv("BACKUP_ENABLED", "true").lower() != "false":
+        _BACKUP_SCHEDULER_STARTED = True
+        interval_hours = max(0.1, float(os.getenv("BACKUP_INTERVAL_HOURS", "6") or 6))
+        def scheduled_backups():
+            while True:
+                time.sleep(interval_hours * 3600)
+                lock_conn = None
+                locked = False
+                try:
+                    lock_conn = connect()
+                    locked = bool(lock_conn.execute("SELECT pg_try_advisory_lock(192837465)").fetchone()["pg_try_advisory_lock"])
+                    lock_conn.commit()
+                    if not locked:
+                        continue
+                    passphrase = os.getenv("BACKUP_PASSPHRASE") or None
+                    with connect() as backup_conn:
+                        payload, meta = create_backup(backup_conn, passphrase=passphrase, compress=True)
+                    keep = max(1, int(os.getenv("BACKUP_KEEP", "8") or 8))
+                    save_backup(backup_directory(), meta["filename"], payload, keep)
+                    try:
+                        document = io.BytesIO(payload); document.name = meta["filename"]
+                        bot.send_document(owner_id, document, caption=f"⏰ <b>پشتیبان خودکار شاه شاهان</b>\\n👥 بازیکنان: {meta['players']} · جدول‌ها: {meta['tableCount']} · ردیف‌ها: {meta['totalRows']}\\n🔐 رمزگذاری: {'فعال' if meta['encrypted'] else 'غیرفعال'}")
+                    except Exception:
+                        logging.exception("Automatic backup Telegram delivery failed; local copy remains saved")
+                except Exception:
+                    logging.exception("Automatic backup failed")
+                finally:
+                    if lock_conn is not None:
+                        try:
+                            if locked:
+                                lock_conn.execute("SELECT pg_advisory_unlock(192837465)")
+                                lock_conn.commit()
+                        except Exception:
+                            pass
+                        lock_conn.close()
+        threading.Thread(target=scheduled_backups, name="kok-backup-scheduler", daemon=True).start()
