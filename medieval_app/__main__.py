@@ -53,7 +53,7 @@ def notify_version_change(bot):
         c.execute("UPDATE kok_settings SET value=%s WHERE key='last_notified_app_version'", (version,))
         c.execute("INSERT INTO kok_audit(actor,action,detail) VALUES(%s,'release.auto_notice',%s::jsonb)",
                   (load().owner_id, __import__("json").dumps({"version":version,"recipients":len(recipients),"channels":len(channels)})))
-    notice = "🔔 <b>بازی شاه شاهان به‌روزرسانی شد</b>\\n\\n" + message
+    notice = "🔔 <b>بازی شاه شاهان به‌روزرسانی شد</b>\n\n" + html.escape(message)
     for player in recipients:
         try:
             bot.send_message(int(player["telegram_id"]), notice, parse_mode="HTML")
