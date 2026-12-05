@@ -399,9 +399,9 @@ def register(bot, owner_id):
                 txt=f"🏰 <b>{html.escape(p['realm'])}</b>\n👑 {html.escape(p['display_name'])}\n👥 جمعیت برآوردی: {p['population']:,} نفر\n\n💰 منابع:\n"+"\n".join(resource_line(x) for x in r)+"\n\n⚔️ <b>سپاه</b>:\n"+"\n".join(unit_line(x) for x in u)
             elif key=="build":
                 kb=types.InlineKeyboardMarkup(row_width=2)
-                for b in BUILDINGS: kb.add(types.InlineKeyboardButton(building_label(b),callback_data="up:"+b))
+                for b in BUILDINGS: kb.add(types.InlineKeyboardButton(building_label(b),callback_data="build:view:"+b))
                 kb.add(types.InlineKeyboardButton("🔙 بازگشت",callback_data="home"))
-                bot.edit_message_text("🏗 <b>کارگاه‌های قلمرو</b>\nبرای ارتقای ساختمان انتخاب کنید:",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
+                bot.edit_message_text("🏗 <b>ساخت‌وساز و کارگاه‌های قلمرو</b>\nساختمان را انتخاب کنید تا سطح، هزینه ارتقا و تولید هر ۶ ساعت آن را ببینید:",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="army": txt="⚔️ <b>سپاه قلمرو</b>\nموجودی نیروها در بخش دارایی نمایش داده می‌شود. آموزش نیرو از اردوگاه‌های مربوط انجام می‌شود."
             elif key=="diplomacy":
                 others=c.execute("SELECT id,realm FROM kok_players WHERE id<>%s ORDER BY realm LIMIT 30",(pid,)).fetchall()
@@ -415,6 +415,33 @@ def register(bot, owner_id):
             else: txt="بخش موردنظر در دسترس نیست."
         kb=types.InlineKeyboardMarkup(); kb.add(types.InlineKeyboardButton("🔙 بازگشت به منوی اصلی",callback_data="home"))
         bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("build:view:"))
+    def building_details(q):
+        name=q.data.split(":",2)[2]
+        if name not in BUILDINGS:
+            bot.answer_callback_query(q.id,"ساختمان پیدا نشد.",show_alert=True); return
+        costs,product,output=BUILDINGS[name]
+        with connect() as c:
+            player=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            if not player:
+                bot.answer_callback_query(q.id,"ابتدا قلمرو خود را ایجاد کنید.",show_alert=True); return
+            row=c.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key=%s",(player["id"],name)).fetchone()
+            level=int(row["level"]) if row else 0
+        is_unit=product in UNIT_EMOJIS
+        product_name=unit_label(product) if is_unit else resource_label(product)
+        product_emoji=UNIT_EMOJIS.get(product,"⚔️") if is_unit else RESOURCE_EMOJIS.get(product,"📦")
+        cost_lines="\\n".join(f"• {RESOURCE_EMOJIS.get(key,'📦')} {html.escape(resource_label(key))}: <b>{amount:,}</b>" for key,amount in costs.items())
+        text=(f"🏗 <b>{html.escape(building_label(name))}</b>\\n"
+              f"📶 سطح فعلی: <b>{level}</b>\\n"
+              f"⚙️ تولید در هر ۶ ساعت برای هر سطح: {product_emoji} <b>{html.escape(product_name)} +{output:,}</b>\\n"
+              f"📈 تولید این ساختمان در سطح فعلی: <b>+{output*level:,}</b>\\n\\n"
+              f"🧾 <b>هزینه ارتقای بعدی</b>\\n{cost_lines}")
+        kb=types.InlineKeyboardMarkup(row_width=1)
+        kb.add(types.InlineKeyboardButton("⬆️ ارتقا / ساخت این ساختمان",callback_data="up:"+name))
+        kb.add(types.InlineKeyboardButton("🔙 بازگشت به فهرست ساخت‌وساز",callback_data="g:build"))
+        bot.answer_callback_query(q.id)
+        bot.edit_message_text(text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+
     @bot.callback_query_handler(func=lambda q: q.data.startswith("up:"))
     def upgrade(q):
         name=q.data[3:]
