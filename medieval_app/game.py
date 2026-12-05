@@ -66,11 +66,17 @@ def register(bot, owner_id):
         missing = []
         unverifiable = []
         for channel in required:
-            channel_id = channel["channel_id"]
+            # Repair common username typos in existing database rows:
+            # "channel@" and "channel" both become "@channel".
+            raw_channel_id = str(channel["channel_id"] or "").strip()
+            if raw_channel_id.lstrip("-").isdigit():
+                channel_id = int(raw_channel_id)
+            else:
+                username = raw_channel_id.strip().strip("@").strip()
+                channel_id = "@" + username if username else raw_channel_id
+            channel = dict(channel)
+            channel["channel_id"] = str(channel_id)
             try:
-                # Telegram accepts either a numeric chat ID or a public @username.
-                if isinstance(channel_id, str) and channel_id.strip().lstrip("-").isdigit():
-                    channel_id = int(channel_id.strip())
                 member = bot.get_chat_member(channel_id, user_id)
                 status = str(getattr(member, "status", "")).lower()
                 is_member = status in {"member", "administrator", "creator"} or (
