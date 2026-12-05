@@ -51,6 +51,17 @@ def settle_cycle(conn, cycle_start):
     ).fetchall()
     settled = 0
     for player in players:
+        # During the one-time switch from UTC windows, do not credit a second
+        # settlement if this player was already paid later inside the same
+        # Iran-local six-hour window under the previous schedule.
+        already_paid_in_window = conn.execute(
+            """SELECT 1 FROM kok_settlement_runs
+               WHERE player_id=%s AND cycle_start>%s AND cycle_start<%s
+               LIMIT 1""",
+            (player["id"], cycle_start, cycle_start + timedelta(hours=6)),
+        ).fetchone()
+        if already_paid_in_window:
+            continue
         inserted = conn.execute(
             """INSERT INTO kok_settlement_runs(player_id,cycle_start,report)
                VALUES(%s,%s,'{}'::jsonb)
