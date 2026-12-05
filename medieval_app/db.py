@@ -82,3 +82,16 @@ def seed_player(conn, player_id, realm_id=None):
     for table,values in (("kok_resources",resources),("kok_units",units),("kok_buildings",{k:0 for k in BUILDINGS})):
         col="amount" if table!="kok_buildings" else "level"
         for key,val in values.items(): conn.execute(f"INSERT INTO {table}(player_id,key,{col}) VALUES(%s,%s,%s) ON CONFLICT DO NOTHING",(player_id,key,val))
+
+# Base treasury income per building level, per in-game day.
+# Six-hour settlements credit one quarter of these values.
+BUILDING_DAILY_INCOME = {
+    "stone_factory": 700, "wood_factory": 700, "iron_factory": 900,
+    "gold_mine": 2500, "farm": 800, "animal_farm": 1000,
+    "clothes_factory": 1500, "bank": 12000,
+    "swordsmen_camp": 900, "gunmen_camp": 1200,
+    "cavalry_swordsmen_camp": 1800, "cavalry_gunmen_camp": 2200,
+    "special_guard_camp": 3000, "medium_cannon_factory": 3500,
+    "large_cannon_factory": 5000, "small_shipyard": 4000,
+    "medium_shipyard": 7000, "large_shipyard": 10000,
+}
