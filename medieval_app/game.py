@@ -57,7 +57,35 @@ def styled_button(*args, **kwargs):
     return types.InlineKeyboardButton(*args, **kwargs)
 
 def register(bot, owner_id):
+    def membership_gate(chat_id, user_id):
+        if user_id == owner_id:
+            return False
+        with connect() as c:
+            required = c.execute("SELECT channel_id,title,invite_url FROM kok_channels WHERE enabled=TRUE AND force_join=TRUE ORDER BY id").fetchall()
+        missing = []
+        for channel in required:
+            try:
+                member = bot.get_chat_member(channel["channel_id"], user_id)
+                status = getattr(member, "status", "")
+                is_member = status in {"member", "administrator", "creator"} or (status == "restricted" and bool(getattr(member, "is_member", False)))
+                if not is_member:
+                    missing.append(channel)
+            except Exception:
+                missing.append(channel)
+        if not missing:
+            return False
+        kb = types.InlineKeyboardMarkup(row_width=1)
+        for channel in missing:
+            url = channel["invite_url"] or ("https://t.me/" + channel["channel_id"].lstrip("@") if str(channel["channel_id"]).startswith("@") else "")
+            if url:
+                kb.add(types.InlineKeyboardButton("📢 عضویت در " + channel["title"], url=url))
+        kb.add(styled_button("🔄 بررسی عضویت", callback_data="membership:check"))
+        bot.send_message(chat_id, "🔒 <b>برای ورود به بازی، ابتدا در کانال‌های زیر عضو شوید.</b>\nپس از عضویت، دکمه بررسی عضویت را بزنید.", reply_markup=kb, parse_mode="HTML")
+        return True
+
     def main(chat_id, user_id, message_id=None):
+        if membership_gate(chat_id, user_id):
+            return
         kb=types.InlineKeyboardMarkup(row_width=2)
         main_items = [
             ("🏰 قلمرو من","realm"),("📊 خزانه و دارایی","stats"),
@@ -108,6 +136,8 @@ def register(bot, owner_id):
     @bot.message_handler(commands=["start","menu"])
     def start(m):
         try:
+            if membership_gate(m.chat.id, m.from_user.id):
+                return
             bot.send_message(
                 m.chat.id,
                 "منوی سریع بازی فعال شد؛ برای ورود به بخش‌ها از دکمه‌های پایین استفاده کنید.",
@@ -253,6 +283,12 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data=="home")
     def home(q): bot.answer_callback_query(q.id); main(q.message.chat.id,q.from_user.id,q.message.message_id)
+
+    @bot.callback_query_handler(func=lambda q: q.data=="membership:check")
+    def membership_check(q):
+        bot.answer_callback_query(q.id)
+        if not membership_gate(q.message.chat.id,q.from_user.id):
+            main(q.message.chat.id,q.from_user.id,q.message.message_id)
     def realm_menu(chat_id,user_id,message_id=None,continent=None,region=None,page=0):
         kb=types.InlineKeyboardMarkup(row_width=2)
         if continent is None:
@@ -426,6 +462,9 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("g:"))
     def game(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         bot.answer_callback_query(q.id)
         key=q.data[2:]
         with connect() as c:
@@ -479,6 +518,9 @@ def register(bot, owner_id):
         bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
     @bot.callback_query_handler(func=lambda q: q.data.startswith("equipment:home"))
     def equipment_home(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         bot.answer_callback_query(q.id)
         kb=types.InlineKeyboardMarkup(row_width=2)
         origin=q.data.split(":")[2] if len(q.data.split(":"))>2 else "market"
@@ -489,6 +531,9 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("equipment:cat:"))
     def equipment_category(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         parts=q.data.split(":")
         category=parts[2]
         origin=parts[3] if len(parts)>3 else "market"
@@ -507,6 +552,9 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("equipment:view:"))
     def equipment_details(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         parts=q.data.split(":")
         key=parts[2]
         origin=parts[3] if len(parts)>3 else "market"
@@ -529,6 +577,9 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("equipment:make:"))
     def equipment_produce(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         parts=q.data.split(":")
         key=parts[2]
         origin=parts[3] if len(parts)>3 else "market"
@@ -562,6 +613,9 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data in ("economy:mines","economy:workshops"))
     def economy_category(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         category=q.data.split(":",1)[1]
         groups = {
             "mines": ("gold_mine","silver_mine","iron_mine","copper_mine","coal_mine","salt_mine","gem_mine","lead_mine","stone_quarry","marble_quarry"),
@@ -598,6 +652,9 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("build:view:"))
     def building_details(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         name=q.data.split(":",2)[2]
         economic_buildings = {
             "stone_factory", "wood_factory", "iron_factory", "gold_mine",
@@ -651,6 +708,9 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("up:"))
     def upgrade(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         name=q.data[3:]
         economic_buildings = {
             "stone_factory", "wood_factory", "iron_factory", "gold_mine",
@@ -700,6 +760,9 @@ def register(bot, owner_id):
                 bot.answer_callback_query(q.id,message[:180],show_alert=True)
     @bot.callback_query_handler(func=lambda q: q.data.startswith("war:"))
     def declare_war(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         target=int(q.data.split(":",1)[1])
         with connect() as c:
             player=c.execute("SELECT id,realm FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
@@ -715,6 +778,9 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("peace:"))
     def declare_peace(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         target=int(q.data.split(":",1)[1])
         with connect() as c:
             player=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
@@ -725,6 +791,9 @@ def register(bot, owner_id):
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("ally:"))
     def ally(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id)
+            return
         target=int(q.data.split(":")[1])
         with connect() as c:
             p=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
