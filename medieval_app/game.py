@@ -52,7 +52,7 @@ def styled_button(*args, **kwargs):
             kwargs["style"] = "success"
         else:
             kwargs["style"] = "primary"
-    return styled_button(*args, **kwargs)
+    return types.InlineKeyboardButton(*args, **kwargs)
 
 def register(bot, owner_id):
     def main(chat_id, user_id, message_id=None):
