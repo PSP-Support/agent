@@ -1,4 +1,4 @@
-pyTelegramBotAPI>=4.26,<5
+pyTelegramBotAPI>=4.38.0,<5
 psycopg[binary]>=3.2,<4
 Flask>=3.0,<4
 waitress>=3.0,<4
