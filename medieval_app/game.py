@@ -213,10 +213,7 @@ def register(bot, owner_id):
             types.KeyboardButton("📊 وضعیت قلمرو"),
         )
         if user_id == owner_id:
-            keyboard.row(
-                types.KeyboardButton("♛ فرماندهی کل"),
-                types.KeyboardButton("🔐 کد ورود پنل"),
-            )
+            keyboard.row(types.KeyboardButton("♛ فرماندهی کل"))
         return keyboard
 
     @bot.message_handler(commands=["start","menu"])
@@ -285,55 +282,6 @@ def register(bot, owner_id):
             import logging
             logging.exception("Telegram /status handler failed for user_id=%s",m.from_user.id)
             bot.send_message(m.chat.id,"⚠️ دریافت وضعیت ممکن نشد. لطفاً کمی بعد دوباره تلاش کنید.")
-    @bot.message_handler(commands=["admincode"])
-    def admin_code(m):
-        import hashlib
-        import logging
-        import secrets
-
-        if not m.from_user or m.from_user.id != owner_id:
-            return
-        # Never deliver a panel OTP into a group or channel.
-        if m.chat.type != "private":
-            bot.reply_to(m, "🔒 برای دریافت کد ورود پنل، همین دستور یا دکمه را در گفت‌وگوی خصوصی ربات بزنید.")
-            return
-
-        code = f"{secrets.randbelow(1_000_000):06d}"
-        try:
-            with connect() as c:
-                c.execute(
-                    """INSERT INTO kok_otp(owner_id,code_hash,expires_at,attempts)
-                       VALUES(%s,%s,now()+interval '5 minutes',0)
-                       ON CONFLICT(owner_id) DO UPDATE SET
-                         code_hash=EXCLUDED.code_hash,
-                         expires_at=EXCLUDED.expires_at,
-                         attempts=0""",
-                    (owner_id, hashlib.sha256(code.encode()).hexdigest()),
-                )
-            # Send to the exact private chat that requested the code, not a
-            # separately configured destination that may be inaccessible.
-            bot.send_message(
-                m.chat.id,
-                f"🔐 <b>کد ورود پنل مدیریت شاه شاهان</b>\n\n"
-                f"<code>{code}</code>\n"
-                "⏳ اعتبار: ۵ دقیقه\n"
-                "⚠️ این کد را در اختیار هیچ‌کس قرار ندهید.",
-                parse_mode="HTML",
-            )
-        except Exception:
-            logging.exception("Could not issue/send admin panel OTP for owner_id=%s", owner_id)
-            try:
-                with connect() as c:
-                    c.execute("DELETE FROM kok_otp WHERE owner_id=%s", (owner_id,))
-            except Exception:
-                logging.exception("Could not invalidate undelivered admin panel OTP")
-            try:
-                bot.send_message(
-                    m.chat.id,
-                    "❌ ارسال کد ورود ناموفق بود. لطفاً ربات را یک‌بار /start کنید و دوباره تلاش کنید.",
-                )
-            except Exception:
-                logging.exception("Could not send admin OTP failure notice to owner_id=%s", owner_id)
     def admin_menu(chat_id, message_id=None, page="home"):
         if page=="home":
             kb=types.InlineKeyboardMarkup(row_width=2)
@@ -393,7 +341,7 @@ def register(bot, owner_id):
                     rows=c.execute("SELECT key,value FROM kok_settings WHERE key LIKE 'event.%' ORDER BY key LIMIT 20").fetchall()
                     text="🌍 <b>رویدادهای جهانی</b>\n"+("\n".join(f"• {html.escape(x['key'][6:])}: {html.escape(x['value'])}" for x in rows) if rows else "رویداد فعالی ثبت نشده است. رویدادها هنوز از پنل قابل ایجاد نیستند.")
                 else:
-                    text="🔐 <b>امنیت سامانه</b>\nدسترسی مدیریت فقط برای شناسه مالک تنظیم‌شده در OWNER_TELEGRAM_ID مجاز است.\nورود پنل وب با کد یک‌بارمصرف /admincode انجام می‌شود."
+                    text="🔐 <b>امنیت سامانه</b>\nدسترسی مدیریت فقط برای شناسه مالک تنظیم‌شده در OWNER_TELEGRAM_ID مجاز است.\nورود پنل وب با کد رسمی Telegram Gateway انجام می‌شود."
             kb.add(back)
         if message_id:
             try: bot.edit_message_text(text,chat_id,message_id,reply_markup=kb,parse_mode="HTML"); return
@@ -1370,7 +1318,7 @@ def register(bot, owner_id):
 
     
     @bot.message_handler(func=lambda m: bool(m.text) and m.text in {
-        "🏰 شروع بازی", "📊 وضعیت قلمرو", "♛ فرماندهی کل", "🔐 کد ورود پنل"
+        "🏰 شروع بازی", "📊 وضعیت قلمرو", "♛ فرماندهی کل"
     }, content_types=["text"])
     def bottom_menu_action(m):
         if m.text == "🏰 شروع بازی":
@@ -1382,12 +1330,6 @@ def register(bot, owner_id):
                 admin_command(m)
             else:
                 bot.send_message(m.chat.id, "⛔ این بخش فقط برای مالک بازی فعال است.")
-        elif m.text == "🔐 کد ورود پنل":
-            if m.from_user.id == owner_id:
-                admin_code(m)
-            else:
-                bot.send_message(m.chat.id, "⛔ دسترسی به پنل فقط برای مالک بازی مجاز است.")
-
     global _BACKUP_SCHEDULER_STARTED
     if not _BACKUP_SCHEDULER_STARTED and os.getenv("BACKUP_ENABLED", "true").lower() != "false":
         _BACKUP_SCHEDULER_STARTED = True
