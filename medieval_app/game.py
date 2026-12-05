@@ -623,7 +623,7 @@ def register(bot, owner_id):
                 ).fetchone()
                 if pending:
                     bot.edit_message_text(
-                        "📜 <b>درخواست فرمانروایی شما در انتظار بررسی مالک است.</b>\\nپس از تأیید، دسترسی به منوهای بازی فعال می‌شود.",
+                        "📜 <b>درخواست فرمانروایی شما در انتظار بررسی مالک است.</b>\nپس از تأیید، دسترسی به منوهای بازی فعال می‌شود.",
                         q.message.chat.id,q.message.message_id,parse_mode="HTML",
                     )
                 else:
