@@ -26,6 +26,12 @@ UNIT_EMOJI = {
 }
 
 
+
+def gold_coin_income(silver_income):
+    """Gold coin deposits are one tenth of the silver-coin amount."""
+    return max(0, int(silver_income)) // 10
+
+
 def current_cycle(now=None):
     """Return the UTC six-hour window start: 00:00, 06:00, 12:00, or 18:00."""
     now = now or datetime.now(timezone.utc)
@@ -74,7 +80,7 @@ def settle_cycle(conn, cycle_start):
             amount = int(output_per_level) * level
             building_cash = (int(BUILDING_DAILY_INCOME.get(name, 0)) * level) // 4
             cash_income += building_cash
-            building_gold = building_cash // 10
+            building_gold = gold_coin_income(building_cash)
             gold_building_income += building_gold
             if product != "money":
                 target = units_added if product in UNIT_KEYS else resources_added
@@ -131,7 +137,7 @@ def settle_cycle(conn, cycle_start):
             (public_effect["population_after"], public_effect["morale_after"], player["id"]),
         )
         tax_income = public_effect["tax_income"]
-        tax_gold_income = tax_income // 10
+        tax_gold_income = gold_coin_income(tax_income)
         total_cash_income = cash_income + tax_income
         total_gold_income = gold_building_income + tax_gold_income
         conn.execute(
