@@ -685,9 +685,9 @@ def create_app(bot=None):
             </div>
             <div class='card'>
               <div class='section-title'><h3>💾 مرکز پشتیبان‌گیری شاه شاهان</h3><span class='badge {'good' if enabled else 'warn'}'>{'زمان‌بندی مجاز' if enabled else 'زمان‌بندی خاموش'}</span></div>
-              <p class='muted'>از اطلاعات بازی و پنل نسخه پشتیبان تهیه کنید. فایل شامل جدول‌های بازی با پیشوندهای game_ و kok_ است.</p>
+              <p class='muted'>از اطلاعات بازی و پنل نسخه پشتیبان تهیه کنید. فایل شامل تمام جدول‌های کاربری schema دیتابیس، شامل اطلاعات بازی، تنظیمات، کانال‌ها، گزارش‌ها و داده‌های مدیریتی است.</p>
               <div class='form-row'>
-                <form method='post' action='/backup/create'><input type='hidden' name='csrf' value='{token}'><button class='primary'>📥 تهیه و دریافت بکاپ کامل</button></form>
+                <form method='post' action='/backup/create' class='form-row'><input type='hidden' name='csrf' value='{token}'><select name='format'><option value='json'>📄 JSON استاندارد</option><option value='json.gz' selected>📦 JSON فشرده</option><option value='sql'>🧾 SQL استاندارد</option><option value='sql.gz'>🗜️ SQL فشرده</option></select><button class='primary'>📥 تهیه و دریافت بکاپ</button></form>
               </div>
               <p class='muted'>مسیر ذخیره محلی: <b dir='ltr'>{html.escape(str(directory))}</b> · حداکثر نسخه‌ها: {max(1, int(os.getenv('BACKUP_KEEP','8') or 8))}</p>
               <p class='muted'>{'🔐 فایل‌ها با رمز عبور BACKUP_PASSPHRASE رمزگذاری می‌شوند.' if passphrase_ready else '⚠️ BACKUP_PASSPHRASE تنظیم نشده؛ فایل دانلودی رمزگذاری نخواهد شد.'}</p>
@@ -695,7 +695,7 @@ def create_app(bot=None):
             </div>
             <div class='card'>
               <div class='section-title'><h3>♻️ بازیابی نسخه پشتیبان</h3></div>
-              <p class='muted'>بازیابی اطلاعات فعلی را جایگزین می‌کند. قبل از بازیابی، یک نسخه ایمنی در مسیر ذخیره محلی ثبت می‌شود؛ اگر ذخیره نسخه ایمنی ممکن نباشد، بازیابی انجام نمی‌شود.</p>
+              <p class='muted'>بازیابی مستقیم از فایل‌های JSON (خام یا فشرده و رمزگذاری‌شده) انجام می‌شود؛ فایل‌های SQL را با psql روی دیتابیس هم‌نسخه اجرا کنید. بازیابی اطلاعات فعلی را جایگزین می‌کند. قبل از بازیابی، یک نسخه ایمنی در مسیر ذخیره محلی ثبت می‌شود؛ اگر ذخیره نسخه ایمنی ممکن نباشد، بازیابی انجام نمی‌شود.</p>
               <form method='post' action='/backup/restore' enctype='multipart/form-data' class='form-row' onsubmit="return confirm('تمام اطلاعات فعلی با اطلاعات فایل جایگزین می‌شود. ادامه می‌دهید؟')">
                 <input type='hidden' name='csrf' value='{token}'>
                 <input type='file' name='backup_file' accept='.json,.gz,.enc' required>
@@ -820,9 +820,14 @@ def create_app(bot=None):
     @owner
     def backup_create():
         verify_csrf()
+        selected = request.form.get("format", "json.gz")
+        if selected not in {"json", "json.gz", "sql", "sql.gz"}:
+            abort(400, "قالب بکاپ نامعتبر است.")
+        fmt = "sql" if selected.startswith("sql") else "json"
+        compressed = selected.endswith(".gz")
         passphrase = os.getenv("BACKUP_PASSPHRASE") or None
         with connect() as c:
-            payload, meta = create_backup(c, passphrase=passphrase, compress=True)
+            payload, meta = create_backup(c, passphrase=passphrase, compress=compressed, format=fmt)
         local_saved = False
         try:
             keep = max(1, int(os.getenv("BACKUP_KEEP", "8") or 8))
