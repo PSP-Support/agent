@@ -513,15 +513,15 @@ def register(bot, owner_id):
         cash_per_level=BUILDING_DAILY_INCOME.get(name,0)//4
         cash_current=cash_per_level*level
         cost_lines="\n".join(
-            f"• {RESOURCE_EMOJIS.get(key,'📦')} <b>{html.escape(resource_label(key))}</b>: <b>{stock.get(key,0):,}</b> از <b>{amount:,}</b> <i>{html.escape(resource_unit(key))}</i>"
-            f"<b>{stock.get(key,0):,}</b> از <b>{amount:,}</b>"
+            f"• {RESOURCE_EMOJIS.get(key, '📦')} <b>{html.escape(resource_label(key))}</b>: "
+            f"<b>{stock.get(key,0):,}</b> از <b>{amount:,}</b> <i>{html.escape(resource_unit(key))}</i>"
             + (f" — <b>کسری: {amount-stock.get(key,0):,}</b>" if stock.get(key,0)<amount else " — ✅ کافی")
             for key,amount in costs.items()
         )
         production_lines=""
         if product != "money":
             production_lines=(f"\n🏭 تولید در هر ۶ ساعت برای هر سطح: {product_emoji} <b>{html.escape(product_name)} +{output:,}</b> <i>{html.escape(unit_count_unit(product) if is_unit else resource_unit(product))}</i>"
-                              f"\n📈 تولید در سطح فعلی: <b>+{output*level:,}</b>")
+                              f"\n📈 تولید در سطح فعلی: <b>+{output*level:,}</b> <i>{html.escape(unit_count_unit(product) if is_unit else resource_unit(product))}</i>")
         text=(f"🏗 <b>{html.escape(building_label(name))}</b>\n"
               f"📶 سطح فعلی: <b>{level}</b>\n"
               f"💰 درآمد خزانه در هر ۶ ساعت برای هر سطح: <b>+{cash_per_level:,}</b> <i>سکه</i>\n"
@@ -568,7 +568,7 @@ def register(bot, owner_id):
             success_text=(f"✅ <b>{html.escape(building_label(name))}</b> با موفقیت به سطح <b>{lvl}</b> رسید.\n"
                           f"💰 درآمد خزانه در هر ۶ ساعت: <b>+{cash_per_level*lvl:,}</b> <i>سکه</i>")
             if product != "money":
-            production_lines=(f"\n🏭 تولید در هر ۶ ساعت برای هر سطح: {product_emoji} <b>{html.escape(product_name)} +{output:,}</b> <i>{html.escape(unit_count_unit(product) if is_unit else resource_unit(product))}</i>"
+                success_text += f"\n🏭 تولید در هر ۶ ساعت: <b>+{output*lvl:,}</b> <i>{unit_count_unit(product) if product in UNIT_EMOJIS else resource_unit(product)}</i>"
             bot.edit_message_text(success_text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
         except Exception as e:
             message=str(e)
