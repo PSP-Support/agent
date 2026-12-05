@@ -1,5 +1,5 @@
 import unittest
-from medieval_app.db import RESOURCES, UNITS, BUILDINGS, resource_unit, unit_count_unit, CURRENCY_RATES, resource_sort_key
+from medieval_app.db import RESOURCES, UNITS, BUILDINGS, resource_unit, unit_count_unit, CURRENCY_RATES, resource_sort_key, resource_importance
 
 class StarterCatalogTests(unittest.TestCase):
     def test_eight_original_resources_keep_their_starting_values(self):
@@ -23,6 +23,8 @@ class AssetMeasurementTests(unittest.TestCase):
     def test_resources_follow_importance_order(self):
         self.assertLess(resource_sort_key("food"), resource_sort_key("gold"))
         self.assertLess(resource_sort_key("money"), resource_sort_key("food"))
+        self.assertEqual(resource_importance("money"), 100)
+        self.assertGreater(resource_importance("gold_coin"), resource_importance("food"))
 
     def test_resources_have_explicit_measurement_units(self):
         expected = {
