@@ -81,12 +81,68 @@ button,.primary{background:linear-gradient(110deg,#0877d7,#159eff);border:1px so
 }
 @keyframes backdropIn{from{opacity:0}to{opacity:1}}
 @media(prefers-reduced-motion:reduce){.side,.sidebar-close,.menu-toggle,.card,.chart-card,.chart-fill,.bar>span,.metric-icon{animation:none!important;transition:none!important}}
+
+/* Balanced typography — desktop and mobile */
+body{font-size:13.5px;line-height:1.75}
+.top h1{font-size:clamp(18px,1.35vw,20px)}
+.brand-title{font-size:17px}
+.brand-sub,.muted,.chart-sub{font-size:12px}
+.side nav a{font-size:12.5px;line-height:1.55}
+.nav-caption{font-size:10px}
+.card{font-size:13px;line-height:1.8}
+.card h2{font-size:17px}.card h3,.section-title h3,.chart-card h3{font-size:15px}
+.num{font-size:25px}
+.metric-icon{font-size:19px}
+.top-chip,.badge,.chart-note{font-size:11.5px}
+button,input,select,textarea{font-size:13px}
+td,th{font-size:12.5px;line-height:1.65}
+@media(max-width:720px){
+ body{font-size:12.75px;line-height:1.7}
+ .main{padding:12px}
+ .top{gap:9px;padding:12px 13px}
+ .top h1{font-size:17px;line-height:1.5}
+ .brand-title{font-size:16px}
+ .brand-sub,.muted,.chart-sub{font-size:11px}
+ .side nav a{font-size:12.5px;min-height:42px;padding:9px 10px}
+ .nav-caption{font-size:9.5px}
+ .card{font-size:12.5px;line-height:1.75;padding:13px}
+ .card h2{font-size:15.5px}.card h3,.section-title h3,.chart-card h3{font-size:14px}
+ .num{font-size:22px}
+ .metric-icon{font-size:18px;width:38px;height:38px}
+ .top-chip,.badge,.chart-note{font-size:10.5px}
+ button,input,select,textarea{font-size:12.5px;padding:10px 12px}
+ td,th{font-size:11.5px;padding:8px;line-height:1.6}
+ .chart-row{font-size:11px}
+ .sidebar-close{font-size:12px}
+}
+@media(min-width:721px) and (max-width:1100px){
+ body{font-size:13px}
+ .main{padding:18px}
+ .top h1{font-size:18px}
+ .card{padding:16px}
+ .num{font-size:23px}
+}
 </style><div class="layout" id="adminLayout"><aside class="side"><button type="button" class="sidebar-close" id="sidebarClose" aria-label="بستن منو" title="بستن منو">✕ <span>بستن منو</span></button><div class="side-brand"><div class="brand-mark">♛</div><div class="brand-copy"><div class="brand-title">شاه شاهان</div><div class="brand-sub">مرکز فرماندهی امپراتوری</div></div></div><div class="nav-caption">مدیریت سامانه</div><nav>
 <a href="/"><span class="nav-ico">🏠</span><span class="nav-label">نمای کلی</span></a><a href="/?tab=applications"><span class="nav-ico">📜</span><span class="nav-label">درخواست‌های فرمانروایی</span></a><a href="/?tab=players"><span class="nav-ico">👥</span><span class="nav-label">بازیکنان و قلمروها</span></a><a href="/?tab=economy"><span class="nav-ico">💰</span><span class="nav-label">اقتصاد و دارایی‌ها</span></a><a href="/?tab=market"><span class="nav-ico">💱</span><span class="nav-label">بازار و قراردادها</span></a><a href="/?tab=diplomacy"><span class="nav-ico">🤝</span><span class="nav-label">دیپلماسی</span></a><a href="/?tab=broadcast"><span class="nav-ico">📣</span><span class="nav-label">پیام همگانی</span></a><a href="/?tab=updates"><span class="nav-ico">🔔</span><span class="nav-label">اطلاعیه به‌روزرسانی</span></a><a href="/?tab=channels"><span class="nav-ico">📡</span><span class="nav-label">کانال‌ها</span></a><a href="/?tab=settings"><span class="nav-ico">⚙️</span><span class="nav-label">تنظیمات بازی</span></a><a href="/?tab=reports"><span class="nav-ico">📊</span><span class="nav-label">گزارش‌ها و رویدادها</span></a></nav><div class="side-footer"><a class="logout" href="/logout"><span>⏻</span><span class="logout-label">خروج امن</span></a></div></aside><div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div><main class="main"><div class="top"><div class="top-start"><button type="button" class="menu-toggle" id="sidebarToggle" aria-label="باز و بسته کردن منو">☰</button><div><h1>{{ title }}</h1><p class="muted">سامانه مدیریتی بازی شاه شاهان · دوره قرون‌وسطی</p></div></div><div class="top-actions"><span class="top-chip"><span class="live-dot"></span> سامانه مدیریت</span><span class="badge good">♛ دسترسی مالک سامانه</span></div></div>{% if notice %}<div class="notice">{{notice}}</div>{% endif %}{{ body|safe }}</main></div><script>(function(){const l=document.getElementById('adminLayout'),toggle=document.getElementById('sidebarToggle'),close=document.getElementById('sidebarClose'),backdrop=document.getElementById('sidebarBackdrop');if(!l||!toggle||!close)return;const mobile=()=>window.matchMedia('(max-width:720px)').matches;const shut=()=>{l.classList.remove('mobile-open');if(!mobile())l.classList.add('sidebar-hidden')};toggle.addEventListener('click',()=>{if(mobile()){l.classList.toggle('mobile-open')}else{l.classList.toggle('sidebar-hidden');l.classList.remove('sidebar-collapsed')}});close.addEventListener('click',shut);if(backdrop)backdrop.addEventListener('click',shut);document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});const mq=window.matchMedia('(max-width:720px)');const sync=()=>{l.classList.remove('mobile-open','sidebar-hidden','sidebar-collapsed')};if(mq.addEventListener)mq.addEventListener('change',sync);document.querySelectorAll('.side nav a').forEach(a=>{const t=new URL(a.href,location.href),c=new URL(location.href);if(t.pathname===c.pathname&&(t.searchParams.get('tab')||'overview')===(c.searchParams.get('tab')||'overview'))a.classList.add('active');a.addEventListener('click',()=>{if(mobile())l.classList.remove('mobile-open')})})})();</script></html></html>"""
 LOGIN = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ورود مدیر | شاه شاهان</title><style>
 @font-face{font-family:"Shafigh Mazar";src:url("/assets/shafigh-mazar.ttf?v=2") format("truetype");font-style:normal;font-weight:400;font-display:swap}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:28px;background:radial-gradient(ellipse at 18% 18%,#0b3156 0,transparent 36%),radial-gradient(ellipse at 88% 90%,#092342 0,transparent 30%),#070b14;color:#eaf3ff;font-family:Tahoma,"Segoe UI",sans-serif}.login-shell{width:min(980px,100%);min-height:570px;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;border:1px solid #1e3d5d;border-radius:26px;background:#0b1422;box-shadow:0 28px 90px #0009,0 0 45px #087cff18;animation:loginIn .55s ease both}.login-form-side{padding:58px 54px;display:flex;flex-direction:column;justify-content:center}.login-form-side h2{font:30px "Shafigh Mazar",Tahoma,sans-serif;margin:0 0 12px}.login-form-side p{color:#91a8c3;line-height:2;font-size:13px;margin:0 0 26px}.login-form-side input{width:100%;padding:15px 16px;margin:8px 0 14px;border-radius:12px;border:1px solid #29435f;background:#081321;color:#f2f8ff;font:18px Tahoma,sans-serif;letter-spacing:5px;text-align:center}.login-form-side input:focus{outline:3px solid #168bff24;border-color:#168bff}.login-form-side button{width:100%;padding:14px;border:1px solid #299fff;border-radius:12px;background:linear-gradient(110deg,#0877d7,#159eff);color:#fff;font:14px Tahoma,sans-serif;cursor:pointer;box-shadow:0 8px 24px #0788ff24}.login-error{padding:10px 12px;margin:0 0 12px;border:1px solid #843047;border-radius:10px;background:#3a1721;color:#ffb8c6;font-size:12px}.login-brand-side{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:42px;background:radial-gradient(circle at 50% 42%,#0d3760 0,#0a2039 34%,#091522 72%);border-right:1px solid #1d3b5b;overflow:hidden}.login-brand-side:before,.login-brand-side:after{content:"";position:absolute;width:360px;height:360px;border:1px solid #168bff2c;border-radius:50%;box-shadow:0 0 45px #168bff12,inset 0 0 45px #168bff0b}.login-brand-side:after{width:270px;height:270px;border-style:dashed;animation:slowSpin 38s linear infinite}.login-crest{position:relative;z-index:1;width:150px;height:150px;display:grid;place-items:center;border:1px solid #2a9fff;border-radius:42px;background:linear-gradient(145deg,#123b62,#0a1a2d);font-size:76px;color:#b8e4ff;box-shadow:0 0 55px #0788ff38,inset 0 0 32px #168bff20;text-shadow:0 0 25px #55bdff}.login-brand-title{position:relative;z-index:1;margin:28px 0 8px;font-size:31px;color:#f2f8ff;text-shadow:0 0 22px #168bff55}.login-brand-sub{position:relative;z-index:1;color:#8fb6d8;font-size:12px;letter-spacing:1px}.login-brand-line{position:relative;z-index:1;width:90px;height:2px;margin:22px 0;background:linear-gradient(90deg,transparent,#168bff,transparent);box-shadow:0 0 14px #168bff}.login-foot{margin-top:30px!important;font-size:11px!important;color:#627f9e!important}
 @keyframes loginIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}@keyframes slowSpin{to{transform:rotate(360deg)}}@media(max-width:700px){body{padding:14px}.login-shell{grid-template-columns:1fr;min-height:0}.login-brand-side{grid-row:1;padding:30px 18px;min-height:240px;border-right:0;border-bottom:1px solid #1d3b5b}.login-crest{width:88px;height:88px;border-radius:25px;font-size:48px}.login-brand-title{font-size:24px;margin:16px 0 5px}.login-brand-side:before{width:230px;height:230px}.login-brand-side:after{width:175px;height:175px}.login-form-side{padding:30px 24px 36px}.login-form-side h2{font-size:25px}}@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+/* Compact, balanced login typography */
+.login-form-side h2{font-size:clamp(22px,2.1vw,27px);line-height:1.5}
+.login-form-side p{font-size:12.5px;line-height:1.9}
+.login-form-side button{font-size:13px}
+.login-brand-title{font-size:clamp(23px,2.2vw,28px)}
+.login-brand-sub{font-size:11px}
+@media(max-width:700px){
+ .login-form-side h2{font-size:22px}
+ .login-form-side p{font-size:12px}
+ .login-form-side input{font-size:16px}
+ .login-form-side button{font-size:12.5px}
+ .login-brand-title{font-size:22px}
+ .login-brand-sub{font-size:10.5px}
+}
 </style><div class="login-shell"><section class="login-form-side"><h2>ورود امن مدیر</h2><p>برای ورود به مرکز فرماندهی، کد یک‌بارمصرف شش‌رقمی را از ربات تلگرام دریافت کنید. این کد فقط برای مدیر اصلی معتبر است.</p>{% if error %}<div class="login-error">{{error}}</div>{% endif %}<form method="post"><input type="hidden" name="csrf" value="{{csrf}}"><input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" autocomplete="one-time-code" required><button>ورود به فرماندهی ←</button></form><p class="login-foot">اتصال امن · شاه شاهان</p></section><section class="login-brand-side"><div class="login-crest">♛</div><div class="login-brand-title">شاه شاهان</div><div class="login-brand-sub">KING OF KINGS · IMPERIAL CONTROL</div><div class="login-brand-line"></div><div class="login-brand-sub">مرکز فرماندهی امپراتوری</div></section></div></html>"""
 
 
