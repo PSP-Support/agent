@@ -78,6 +78,21 @@ def register(bot, owner_id):
                 )
                 if not is_member:
                     missing.append(channel)
+                    logging.warning(
+                        "User %s is not a member of required channel %r (Telegram status=%s)",
+                        user_id, channel["channel_id"], status or "unknown"
+                    )
+                    if owner_id:
+                        try:
+                            bot.send_message(
+                                owner_id,
+                                "ℹ️ نتیجه بررسی عضویت کانال\n"
+                                f"شناسه کانال: {channel['channel_id']}\n"
+                                f"کاربر: {user_id}\n"
+                                f"وضعیت برگشتی تلگرام: {status or 'نامشخص'}"
+                            )
+                        except Exception:
+                            logging.exception("Could not send non-member diagnostic to owner")
             except Exception as exc:
                 # Expose Telegram API failures to the owner instead of hiding them.
                 logging.exception("Membership check failed for channel %r and user %s",
