@@ -182,6 +182,46 @@ td,th{font-size:12.5px;line-height:1.65}
 }
 @media(min-width:721px) and (max-width:1050px){.channel-options{grid-template-columns:1fr 1fr}.channel-option:last-child{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){.channel-option,.channel-field input,.channel-check{transition:none!important}}
+
+/* Diplomacy management responsive layout */
+.diplomacy-create-card{padding:clamp(17px,2.4vw,27px)}
+.diplomacy-heading{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:21px;padding-bottom:16px;border-bottom:1px solid #203650}
+.diplomacy-heading h3{margin:4px 0 5px;font-size:18px!important;color:#f0f7ff}
+.diplomacy-heading p{margin:0;color:#91a5bf;font-size:12px}
+.diplomacy-kicker{font-size:10px;color:#56baff}
+.diplomacy-heading-icon{width:47px;height:47px;display:grid;place-items:center;flex:none;border-radius:15px;background:linear-gradient(145deg,#12395e,#0b1c30);border:1px solid #21669c;box-shadow:0 0 22px #168bff1b;font-size:22px}
+.diplomacy-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;align-items:end}
+.diplomacy-field{display:flex;flex-direction:column;gap:7px;min-width:0;color:#cfe4fb;font-size:12px;font-weight:700}
+.diplomacy-field select{width:100%;min-width:0;min-height:49px;padding:10px 38px 10px 13px;border:1px solid #294563;border-radius:12px;background-color:#091525;color:#dcecff;font:inherit;font-weight:500;cursor:pointer;transition:border-color .2s,box-shadow .2s,background .2s}
+.diplomacy-field select:focus{outline:0;border-color:#168bff;background-color:#0b1b2e;box-shadow:0 0 0 3px #168bff19}
+.diplomacy-field select option{background:#0d1b2d;color:#e5f1ff}
+.diplomacy-submit-wrap{display:flex;justify-content:flex-start}
+.diplomacy-submit{min-height:47px;min-width:145px;border-radius:12px;font-size:12.5px;box-shadow:0 5px 18px #087cff25}
+.diplomacy-submit span{margin-right:8px;font-size:16px}
+.diplomacy-list-card .section-title{margin-bottom:14px}
+.diplomacy-list-card .table-wrap{border:1px solid #1d3048;border-radius:14px}
+.diplomacy-list-card table{min-width:650px}
+.diplomacy-list-card td:last-child form{margin:0}
+.diplomacy-list-card td:last-child button{padding:7px 10px;border-radius:9px;font-size:11px}
+.relation-kind-pill,.relation-status-pill{display:inline-flex;align-items:center;justify-content:center;min-width:66px;padding:5px 10px;border-radius:999px;border:1px solid #31506e;background:#132840;color:#b9dcff;font-size:10.5px;white-space:nowrap}
+.relation-status-pill.active{border-color:#176e5b;background:#0d302a;color:#70e1bd}
+.relation-status-pill.ended{border-color:#53627a;background:#202b3b;color:#b5c3d6}
+@media(max-width:720px){
+ .diplomacy-create-card{padding:15px!important}
+ .diplomacy-heading{margin-bottom:15px;padding-bottom:13px}
+ .diplomacy-heading h3{font-size:16px!important}
+ .diplomacy-heading p{font-size:10.5px}
+ .diplomacy-heading-icon{width:41px;height:41px;border-radius:13px;font-size:20px}
+ .diplomacy-form{grid-template-columns:1fr;gap:11px}
+ .diplomacy-field{font-size:11.5px;gap:6px}
+ .diplomacy-field select{min-height:45px;padding:9px 35px 9px 11px;font-size:12px}
+ .diplomacy-submit-wrap{display:block}
+ .diplomacy-submit{width:100%;min-height:44px}
+ .diplomacy-list-card{padding:13px!important}
+ .diplomacy-list-card .section-title{gap:8px;align-items:center}
+ .diplomacy-list-card .section-title h3{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){.diplomacy-field select{transition:none!important}}
 </style><div class="layout" id="adminLayout"><aside class="side"><button type="button" class="sidebar-close" id="sidebarClose" aria-label="بستن منو" title="بستن منو">✕ <span>بستن منو</span></button><div class="side-brand"><div class="brand-mark">♛</div><div class="brand-copy"><div class="brand-title">شاه شاهان</div><div class="brand-sub">مرکز فرماندهی امپراتوری</div></div></div><div class="nav-caption">مدیریت سامانه</div><nav>
 <a href="/"><span class="nav-ico">🏠</span><span class="nav-label">نمای کلی</span></a><a href="/?tab=applications"><span class="nav-ico">📜</span><span class="nav-label">درخواست‌های فرمانروایی</span></a><a href="/?tab=players"><span class="nav-ico">👥</span><span class="nav-label">بازیکنان و قلمروها</span></a><a href="/?tab=economy"><span class="nav-ico">💰</span><span class="nav-label">اقتصاد و دارایی‌ها</span></a><a href="/?tab=market"><span class="nav-ico">💱</span><span class="nav-label">بازار و قراردادها</span></a><a href="/?tab=diplomacy"><span class="nav-ico">🤝</span><span class="nav-label">دیپلماسی</span></a><a href="/?tab=broadcast"><span class="nav-ico">📣</span><span class="nav-label">پیام همگانی</span></a><a href="/?tab=updates"><span class="nav-ico">🔔</span><span class="nav-label">اطلاعیه به‌روزرسانی</span></a><a href="/?tab=channels"><span class="nav-ico">📡</span><span class="nav-label">کانال‌ها</span></a><a href="/?tab=settings"><span class="nav-ico">⚙️</span><span class="nav-label">تنظیمات بازی</span></a><a href="/?tab=reports"><span class="nav-ico">📊</span><span class="nav-label">گزارش‌ها و رویدادها</span></a></nav><div class="side-footer"><a class="logout" href="/logout"><span>⏻</span><span class="logout-label">خروج امن</span></a></div></aside><div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div><main class="main"><div class="top"><div class="top-start"><button type="button" class="menu-toggle" id="sidebarToggle" aria-label="باز و بسته کردن منو">☰</button><div><h1>{{ title }}</h1><p class="muted">سامانه مدیریتی بازی شاه شاهان · دوره قرون‌وسطی</p></div></div><div class="top-actions"><span class="top-chip"><span class="live-dot"></span> سامانه مدیریت</span><span class="badge good">♛ دسترسی مالک سامانه</span></div></div>{% if notice %}<div class="notice">{{notice}}</div>{% endif %}{{ body|safe }}</main></div><script>(function(){const l=document.getElementById('adminLayout'),toggle=document.getElementById('sidebarToggle'),close=document.getElementById('sidebarClose'),backdrop=document.getElementById('sidebarBackdrop');if(!l||!toggle||!close)return;const mobile=()=>window.matchMedia('(max-width:720px)').matches;const shut=()=>{l.classList.remove('mobile-open');if(!mobile())l.classList.add('sidebar-hidden')};toggle.addEventListener('click',()=>{if(mobile()){l.classList.toggle('mobile-open')}else{l.classList.toggle('sidebar-hidden');l.classList.remove('sidebar-collapsed')}});close.addEventListener('click',shut);if(backdrop)backdrop.addEventListener('click',shut);document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});const mq=window.matchMedia('(max-width:720px)');const sync=()=>{l.classList.remove('mobile-open','sidebar-hidden','sidebar-collapsed')};if(mq.addEventListener)mq.addEventListener('change',sync);document.querySelectorAll('.side nav a').forEach(a=>{const t=new URL(a.href,location.href),c=new URL(location.href);if(t.pathname===c.pathname&&(t.searchParams.get('tab')||'overview')===(c.searchParams.get('tab')||'overview'))a.classList.add('active');a.addEventListener('click',()=>{if(mobile())l.classList.remove('mobile-open')})})})();</script></html></html>"""
 LOGIN = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ورود مدیر | شاه شاهان</title><style>
@@ -367,10 +407,12 @@ def create_app(bot=None):
             body = "<div class='card'><h3>پیشنهادهای بازار و قراردادهای تجاری</h3><div class='table-wrap'><table><tr><th>شناسه</th><th>قلمرو فروشنده</th><th>کالا</th><th>مقدار</th><th>قیمت</th><th>وضعیت</th><th>عملیات</th></tr>" + (rows or "<tr><td colspan='7'>پیشنهاد تجاری ثبت نشده است.</td></tr>") + "</table></div></div>"
             title = "بازار و قراردادها"
         elif tab == "diplomacy":
-            rows = "".join(f"<tr><td>{html.escape(x['from_realm'])}</td><td>{html.escape(x['to_realm'])}</td><td>{html.escape(x['kind'])}</td><td>{html.escape(x['status'])}</td><td>{('<form method=post action=/relation/'+str(x['id'])+'/end><input type=hidden name=csrf value='+token+'><button class=danger>پایان رابطه</button></form>') if x['status']=='active' else '—'}</td></tr>" for x in relations)
+            kind_labels = {"war": "جنگ", "alliance": "پیمان"}
+            status_labels = {"active": "فعال", "ended": "پایان‌یافته", "pending": "در انتظار"}
+            rows = "".join(f"<tr><td>{html.escape(x['from_realm'])}</td><td>{html.escape(x['to_realm'])}</td><td><span class='relation-kind-pill'>{html.escape(kind_labels.get(x['kind'], str(x['kind'])))}</span></td><td><span class='relation-status-pill {'active' if x['status']=='active' else 'ended'}'>{html.escape(status_labels.get(x['status'], str(x['status'])))}</span></td><td>{('<form method=post action=/relation/'+str(x['id'])+'/end><input type=hidden name=csrf value='+token+'><button class=danger>پایان رابطه</button></form>') if x['status']=='active' else '—'}</td></tr>" for x in relations)
             player_options = "".join(f"<option value='{p['id']}'>{html.escape(p['realm'])} — {html.escape(p['display_name'])}</option>" for p in players)
-            create_form = f"<div class='card'><h3>ثبت رابطه دیپلماتیک</h3><form method='post' action='/relation/create' class='form-row'><input type='hidden' name='csrf' value='{token}'><select name='from_player'>{player_options}</select><select name='to_player'>{player_options}</select><select name='kind'><option value='war'>اعلام جنگ</option><option value='alliance'>پیمان</option></select><button class='primary'>ثبت رابطه</button></form></div>"
-            body = create_form + "<div class='card'><h3>روابط و جنگ‌های قلمروها</h3><div class='table-wrap'><table><tr><th>قلمرو مبدأ</th><th>قلمرو مقصد</th><th>نوع</th><th>وضعیت</th><th>عملیات</th></tr>" + (rows or "<tr><td colspan='5'>رابطه‌ای ثبت نشده است.</td></tr>") + "</table></div></div>"
+            create_form = f"""<div class='card diplomacy-create-card'><div class='diplomacy-heading'><div><span class='diplomacy-kicker'>روابط میان قلمروها</span><h3>ثبت رابطه دیپلماتیک</h3><p>قلمروهای موردنظر و نوع رابطه را انتخاب کنید.</p></div><span class='diplomacy-heading-icon'>🤝</span></div><form method='post' action='/relation/create' class='diplomacy-form'><input type='hidden' name='csrf' value='{token}'><label class='diplomacy-field'><span>قلمرو مبدأ</span><select name='from_player' required><option value='' disabled selected>انتخاب قلمرو مبدأ</option>{player_options}</select></label><label class='diplomacy-field'><span>قلمرو مقصد</span><select name='to_player' required><option value='' disabled selected>انتخاب قلمرو مقصد</option>{player_options}</select></label><label class='diplomacy-field'><span>نوع رابطه</span><select name='kind' required><option value='war'>⚔️ اعلام جنگ</option><option value='alliance'>🤝 پیمان</option></select></label><div class='diplomacy-submit-wrap'><button class='primary diplomacy-submit' type='submit'>ثبت رابطه <span>←</span></button></div></form></div>"""
+            body = create_form + "<div class='card diplomacy-list-card'><div class='section-title'><h3>روابط و جنگ‌های قلمروها</h3><span class='badge'>" + str(len(relations)) + " رابطه</span></div><div class='table-wrap'><table><tr><th>قلمرو مبدأ</th><th>قلمرو مقصد</th><th>نوع</th><th>وضعیت</th><th>عملیات</th></tr>" + (rows or "<tr><td colspan='5'>رابطه‌ای ثبت نشده است.</td></tr>") + "</table></div></div>"
             title = "مدیریت دیپلماسی"
         elif tab == "broadcast":
             body = f"""<div class='card'><h3>ارسال پیام به همه فرمانروایان</h3><form method='post' action='/broadcast'><input type='hidden' name='csrf' value='{token}'><textarea name='message' maxlength='3900' placeholder='متن پیام همگانی...' required></textarea><button class='primary'>ارسال پیام به بازیکنان</button></form><p class='muted'>پیام برای تمام بازیکنان ثبت‌شده در ربات ارسال می‌شود.</p></div>"""
