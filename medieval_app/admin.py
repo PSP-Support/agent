@@ -9,7 +9,9 @@ from .db import (
 )
 from .config import load
 from .backup import BackupError, create_backup, decode_backup, restore_backup, backup_directory, save_backup, list_backups
+import base64
 import hashlib
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 import hmac
 import html
 import json
@@ -650,6 +652,49 @@ def create_app(bot=None):
                     except Exception:
                         app.logger.exception("Could not persist imported Telegram Gateway destination")
                     break
+        if not phone:
+            # Migrate the phone saved by the previous JavaScript admin panel.
+            # That panel stored it encrypted in game_web_admin_gateway_auth.
+            try:
+                with connect() as c:
+                    legacy = c.execute(
+                        "SELECT phone_ciphertext,phone_iv,phone_tag "
+                        "FROM game_web_admin_gateway_auth WHERE telegram_id=%s",
+                        (s.owner_id,),
+                    ).fetchone()
+                if legacy and legacy.get("phone_ciphertext") and legacy.get("phone_iv") and legacy.get("phone_tag"):
+                    encrypted = base64.b64decode(str(legacy["phone_ciphertext"]), validate=True)
+                    iv = base64.b64decode(str(legacy["phone_iv"]), validate=True)
+                    tag = base64.b64decode(str(legacy["phone_tag"]), validate=True)
+                    # Previous code used WEB_ADMIN_SESSION_SECRET, falling back
+                    # to BOT_TOKEN only if the former was absent.
+                    secrets_to_try = [s.session_secret]
+                    old_bot_token = (os.getenv("BOT_TOKEN") or "").strip()
+                    if old_bot_token and old_bot_token != s.session_secret:
+                        secrets_to_try.append(old_bot_token)
+                    for old_secret in secrets_to_try:
+                        try:
+                            key = hashlib.sha256(
+                                (old_secret + ":shah-gateway-phone:v1").encode("utf-8")
+                            ).digest()
+                            candidate = AESGCM(key).decrypt(iv, encrypted + tag, None).decode("utf-8").strip()
+                            if candidate.startswith("+") and candidate[1:].isdigit():
+                                phone = candidate
+                                break
+                        except Exception:
+                            continue
+                    if phone:
+                        with connect() as c:
+                            c.execute(
+                                "INSERT INTO kok_settings(key,value) VALUES('admin_gateway_phone',%s) "
+                                "ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value",
+                                (phone,),
+                            )
+                        app.logger.info("Migrated saved Telegram Gateway phone from legacy admin auth storage")
+            except Exception:
+                # The legacy table may not exist on installations that never
+                # used the former panel; continue with the normal login flow.
+                app.logger.info("No usable legacy Telegram Gateway phone was found")
         if request.method == "POST":
             verify_csrf()
             action = request.form.get("action", "verify").strip()
