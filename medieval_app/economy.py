@@ -118,17 +118,20 @@ def _render_report(report):
     start = datetime.fromisoformat(report["cycle_start"])
     end = start + timedelta(hours=6)
     lines = [
-        "🏰 <b>گزارش رسمی درآمد و تولید قلمرو</b>",
+        "<b>🏰 گزارش رسمی درآمد و تولید قلمرو</b>",
         f"👑 فرمانروا: <b>{html.escape(report['display_name'])}</b>",
         f"🏰 قلمرو: <b>{html.escape(report['realm'])}</b>",
         f"🗓 بازه تسویه: <b>{start:%Y-%m-%d %H:%M} تا {end:%H:%M} UTC</b>",
         "",
-        "💰 <b>وضعیت خزانه</b>",
+        "<b>💰 وضعیت خزانه</b>",
+        "<blockquote>",
         f"• موجودی پیش از واریز: <b>{report['money_before']:,}</b> <i>سکه</i>",
         f"• مبلغ واریزی این دوره: <b>+{report['money_added']:,}</b> <i>سکه</i>",
         f"• موجودی نهایی خزانه: <b>{report['money_after']:,}</b> <i>سکه</i>",
+        "</blockquote>",
         "",
-        "📦 <b>منابع تولیدشده در این دوره</b>",
+        "<b>📦 منابع تولیدشده در این دوره</b>",
+        "<blockquote>",
     ]
     resources = report.get("resources_added", {})
     if resources:
@@ -136,28 +139,27 @@ def _render_report(report):
             lines.append(f"• {RESOURCE_EMOJI.get(key, '📦')} <b>{html.escape(resource_label(key))}</b>: <b>+{amount:,}</b> <i>{html.escape(resource_unit(key))}</i>")
     else:
         lines.append("• در این دوره منبعی تولید نشد.")
-    lines.extend(["", "⚔️ <b>نیروهای آموزش‌دیده / تجهیزات تولیدشده</b>"])
+    lines.extend(["</blockquote>", "", "<b>⚔️ نیروهای آموزش‌دیده / تجهیزات تولیدشده</b>", "<blockquote>"])
     units = report.get("units_added", {})
     if units:
         for key, amount in sorted(units.items()):
             lines.append(f"• {UNIT_EMOJI.get(key, '⚔️')} <b>{html.escape(unit_label(key))}</b>: <b>+{amount:,}</b> <i>{html.escape(unit_count_unit(key))}</i>")
     else:
         lines.append("• در این دوره نیروی تازه‌ای تولید نشد.")
-    lines.extend(["", "🏗 <b>جزئیات ساختمان‌های فعال</b>"])
+    lines.extend(["</blockquote>", "", "<b>🏗 جزئیات ساختمان‌های فعال</b>", "<blockquote>"])
     buildings = report.get("buildings", [])
     if buildings:
         for item in buildings:
             product_label = unit_label(item["product"]) if item["product"] in UNIT_KEYS else resource_label(item["product"])
+            product_unit = unit_count_unit(item["product"]) if item["product"] in UNIT_KEYS else resource_unit(item["product"])
             details = [f"خزانه: <b>+{item.get('cash_income', 0):,}</b> <i>سکه</i>"]
             if item["amount"]:
-                details.append(f"<b>{html.escape(product_label)}</b>: <b>+{item['amount']:,}</b> <i>{html.escape(unit_count_unit(item['product']) if item['product'] in UNIT_KEYS else resource_unit(item['product']))}</i>")
-            lines.append(
-                f"• <b>{html.escape(building_label(item['key']))}</b> — <b>سطح {item['level']}</b> "
-                f"→ " + " | ".join(details)
-            )
+                details.append(f"<b>{html.escape(product_label)}</b>: <b>+{item['amount']:,}</b> <i>{html.escape(product_unit)}</i>")
+            lines.append(f"• <b>{html.escape(building_label(item['key']))}</b> — <b>سطح {item['level']}</b> → " + " | ".join(details))
     else:
         lines.append("• هنوز ساختمان فعالی برای تولید ثبت نشده است.")
     lines.extend([
+        "</blockquote>",
         "",
         "ℹ️ هزینه نگهداری نقدی از خزانه کسر نشد؛ فقط تولید ساختمان‌ها اعمال شد.",
         f"⏭ تسویه بعدی: <b>{end:%Y-%m-%d %H:%M} UTC</b>",
