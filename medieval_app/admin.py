@@ -2,7 +2,7 @@ from flask import Flask, request, session, redirect, url_for, render_template_st
 from werkzeug.middleware.proxy_fix import ProxyFix
 from functools import wraps
 from datetime import datetime, timezone, timedelta
-from .db import connect, RESOURCES, UNITS, resource_label, unit_label, building_label
+from .db import connect, RESOURCES, UNITS, resource_label, unit_label, building_label, resource_unit, unit_count_unit
 from .config import load
 import hashlib
 import hmac
@@ -129,9 +129,9 @@ def create_app():
         resource_options = "".join(f"<option value='{html.escape(k)}'>{html.escape(resource_label(k))}</option>" for k in RESOURCES)
         body = f"""<div class='card'><h3>اطلاعات فرمانروا</h3><p>شناسه تلگرام: <b>{p['telegram_id']}</b> | جمعیت برآوردی: <b>{p['population']:,}</b> | نام کاربری: @{html.escape(str(p['username'] or 'ندارد'))}</p><form method='post' action='/player/{player_id}/profile'><input type='hidden' name='csrf' value='{token}'><input name='display_name' maxlength='80' value='{html.escape(p['display_name'], quote=True)}' required><input name='realm' maxlength='100' value='{html.escape(p['realm'], quote=True)}' required><button>ذخیره مشخصات</button></form></div>
         <div class='card'><h3>افزودن منابع به خزانه بازیکن</h3><form method='post' action='/player/{player_id}/grant'><input type='hidden' name='csrf' value='{token}'><select name='resource'>{resource_options}</select><input name='amount' type='number' min='1' max='1000000000' placeholder='مقدار' required><button class='success'>اعطای منبع</button></form></div>
-        <div class='card'><h3>منابع</h3><div class='table-wrap'><table><tr><th>منبع</th><th>موجودی</th></tr>{''.join(f"<tr><td>{html.escape(resource_label(x['key']))}</td><td>{x['amount']:,}</td></tr>" for x in resources)}</table></div></div>
-        <div class='card'><h3>نیروهای نظامی</h3><div class='table-wrap'><table><tr><th>نوع نیرو</th><th>تعداد</th></tr>{''.join(f"<tr><td>{html.escape(unit_label(x['key']))}</td><td>{x['amount']:,}</td></tr>" for x in units)}</table></div></div>
-        <div class='card'><h3>ساختمان‌ها</h3><div class='table-wrap'><table><tr><th>ساختمان</th><th>سطح</th></tr>{''.join(f"<tr><td>{html.escape(building_label(x['key']))}</td><td>{x['level']}</td></tr>" for x in buildings)}</table></div></div>
+        <div class='card'><h3>منابع</h3><div class='table-wrap'><table><tr><th>منبع</th><th>موجودی</th><th>واحد</th></tr>{''.join(f"<tr><td>{html.escape(resource_label(x['key']))}</td><td><b>{x['amount']:,}</b></td><td>{html.escape(resource_unit(x['key']))}</td></tr>" for x in resources)}</table></div></div>
+        <div class='card'><h3>نیروهای نظامی</h3><div class='table-wrap'><table><tr><th>نوع نیرو</th><th>تعداد</th><th>واحد شمارش</th></tr>{''.join(f"<tr><td>{html.escape(unit_label(x['key']))}</td><td><b>{x['amount']:,}</b></td><td>{html.escape(unit_count_unit(x['key']))}</td></tr>" for x in units)}</table></div></div>
+        <div class='card'><h3>ساختمان‌ها</h3><div class='table-wrap'><table><tr><th>ساختمان</th><th>سطح</th><th>مقیاس</th></tr>{''.join(f"<tr><td>{html.escape(building_label(x['key']))}</td><td><b>{x['level']}</b></td><td>سطح</td></tr>" for x in buildings)}</table></div></div>
         <p><a href='/?tab=players'>بازگشت به فهرست بازیکنان</a></p>"""
         return render_template_string(SHELL, title="پرونده بازیکن", body=body, notice=request.args.get("notice", ""))
 
