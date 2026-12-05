@@ -140,7 +140,7 @@ def create_app(bot=None):
                     data = response.read(2 * 1024 * 1024 + 1)
             except Exception:
                 abort(503, "دریافت فونت موقتاً ناموفق بود.")
-            if len(data) > 2 * 1024 * 1024 or len(data) < 20000 or not data.startswith(b"\\x00\\x01\\x00\\x00"):
+            if len(data) > 2 * 1024 * 1024 or len(data) < 20000 or not data.startswith(bytes.fromhex("00010000")):
                 abort(502, "فایل فونت دریافتی معتبر نیست.")
             font_cache["data"] = data
         return Response(data, mimetype="font/ttf", headers={
