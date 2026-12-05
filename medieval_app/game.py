@@ -616,7 +616,20 @@ def register(bot, owner_id):
         key=q.data[2:]
         with connect() as c:
             p=c.execute("SELECT * FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
-            if not p: main(q.message.chat.id,q.from_user.id); return
+            if not p:
+                pending=c.execute(
+                    "SELECT id FROM kok_applications WHERE telegram_id=%s AND status='pending' ORDER BY id DESC LIMIT 1",
+                    (q.from_user.id,),
+                ).fetchone()
+                if pending:
+                    bot.edit_message_text(
+                        "📜 <b>درخواست فرمانروایی شما در انتظار بررسی مالک است.</b>\\nپس از تأیید، دسترسی به منوهای بازی فعال می‌شود.",
+                        q.message.chat.id,q.message.message_id,parse_mode="HTML",
+                    )
+                else:
+                    logging.warning("Game callback received from unregistered Telegram user_id=%s data=%s",q.from_user.id,q.data)
+                    realm_menu(q.message.chat.id,q.from_user.id,q.message.message_id)
+                return
             pid=p["id"]
             if key in ("realm","stats"):
                 r=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s",(pid,)).fetchall()
