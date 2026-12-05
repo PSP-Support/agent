@@ -160,7 +160,9 @@ def create_app(bot=None):
             title = "اقتصاد و دارایی‌های کل"
         elif tab == "diplomacy":
             rows = "".join(f"<tr><td>{html.escape(x['from_realm'])}</td><td>{html.escape(x['to_realm'])}</td><td>{html.escape(x['kind'])}</td><td>{html.escape(x['status'])}</td><td>{('<form method=post action=/relation/'+str(x['id'])+'/end><input type=hidden name=csrf value='+token+'><button class=danger>پایان رابطه</button></form>') if x['status']=='active' else '—'}</td></tr>" for x in relations)
-            body = "<div class='card'><h3>روابط و جنگ‌های قلمروها</h3><div class='table-wrap'><table><tr><th>قلمرو مبدأ</th><th>قلمرو مقصد</th><th>نوع</th><th>وضعیت</th><th>عملیات</th></tr>" + (rows or "<tr><td colspan='5'>رابطه‌ای ثبت نشده است.</td></tr>") + "</table></div></div>"
+            player_options = "".join(f"<option value='{p['id']}'>{html.escape(p['realm'])} — {html.escape(p['display_name'])}</option>" for p in players)
+            create_form = f"<div class='card'><h3>ثبت رابطه دیپلماتیک</h3><form method='post' action='/relation/create' class='form-row'><input type='hidden' name='csrf' value='{token}'><select name='from_player'>{player_options}</select><select name='to_player'>{player_options}</select><select name='kind'><option value='war'>اعلام جنگ</option><option value='alliance'>پیمان</option></select><button class='primary'>ثبت رابطه</button></form></div>"
+            body = create_form + "<div class='card'><h3>روابط و جنگ‌های قلمروها</h3><div class='table-wrap'><table><tr><th>قلمرو مبدأ</th><th>قلمرو مقصد</th><th>نوع</th><th>وضعیت</th><th>عملیات</th></tr>" + (rows or "<tr><td colspan='5'>رابطه‌ای ثبت نشده است.</td></tr>") + "</table></div></div>"
             title = "مدیریت دیپلماسی"
         elif tab == "broadcast":
             body = f"""<div class='card'><h3>ارسال پیام به همه فرمانروایان</h3><form method='post' action='/broadcast'><input type='hidden' name='csrf' value='{token}'><textarea name='message' maxlength='3900' placeholder='متن پیام همگانی...' required></textarea><button class='primary'>ارسال پیام به بازیکنان</button></form><p class='muted'>پیام برای تمام بازیکنان ثبت‌شده در ربات ارسال می‌شود.</p></div>"""
@@ -325,7 +327,7 @@ def create_app(bot=None):
         message = request.form.get("message", "").strip()
         if not message or len(message) > 3900:
             abort(400)
-        sent, failed = send_to_players(message)
+        sent, failed = send_to_players(html.escape(message))
         with connect() as c:
             audit(c, "broadcast.players", {"sent":sent,"failed":failed,"length":len(message)})
         return redirect("/?tab=broadcast&notice=" + __import__("urllib.parse",fromlist=["quote"]).quote(f"ارسال تمام شد؛ موفق: {sent}، ناموفق: {failed}."))
@@ -340,8 +342,8 @@ def create_app(bot=None):
         with connect() as c:
             c.execute("INSERT INTO kok_settings(key,value) VALUES('update_announcement',%s) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value", (message,))
             audit(c, "release.announcement.save", {"length":len(message)})
-        sent, failed = send_to_players("🔔 <b>به‌روزرسانی بازی شاه شاهان</b>\n\n"+message)
-        channel_sent, channel_failed = send_to_channels("🔔 <b>به‌روزرسانی بازی شاه شاهان</b>\n\n"+message)
+        sent, failed = send_to_players("🔔 <b>به‌روزرسانی بازی شاه شاهان</b>\n\n"+html.escape(message))
+        channel_sent, channel_failed = send_to_channels("🔔 <b>به‌روزرسانی بازی شاه شاهان</b>\n\n"+html.escape(message))
         return redirect("/?tab=updates&notice=" + __import__("urllib.parse",fromlist=["quote"]).quote(f"اطلاعیه ذخیره شد؛ بازیکنان: {sent} موفق، {failed} ناموفق؛ کانال‌ها: {channel_sent} موفق، {channel_failed} ناموفق."))
 
     @app.post("/channel/add")
@@ -371,6 +373,28 @@ def create_app(bot=None):
             c.execute("DELETE FROM kok_channels WHERE id=%s", (channel_id,))
             audit(c, "channel.delete", {"channel_id":channel_id})
         return redirect("/?tab=channels&notice=کانال حذف شد.")
+
+    @app.post("/relation/create")
+    @owner
+    def relation_create():
+        verify_csrf()
+        try:
+            source = int(request.form.get("from_player", "0"))
+            target = int(request.form.get("to_player", "0"))
+        except ValueError:
+            abort(400)
+        kind = request.form.get("kind", "")
+        if source == target or kind not in {"war","alliance"}:
+            abort(400)
+        with connect() as c:
+            found = c.execute("SELECT count(*) AS total FROM kok_players WHERE id=ANY(%s)", ([source,target],)).fetchone()
+            if int(found["total"]) != 2:
+                abort(404)
+            c.execute("""INSERT INTO kok_relations(from_player,to_player,kind,status)
+                VALUES(%s,%s,%s,'active') ON CONFLICT(from_player,to_player,kind)
+                DO UPDATE SET status='active'""", (source,target,kind))
+            audit(c, "relation.create", {"from_player":source,"to_player":target,"kind":kind})
+        return redirect("/?tab=diplomacy&notice=رابطه دیپلماتیک ثبت شد.")
 
     @app.post("/relation/<int:relation_id>/end")
     @owner
