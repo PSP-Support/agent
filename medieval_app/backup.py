@@ -7,6 +7,7 @@ import io
 import json
 import os
 import re
+import decimal
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -16,7 +17,7 @@ from psycopg.types.json import Json, Jsonb
 FORMAT = "shah-shahanshah-backup"
 VERSION = 1
 MAGIC = b"SHBK1"
-TABLE_PATTERN = re.compile(r"^(?:game_[A-Za-z0-9_]+|kok_[A-Za-z0-9_]+|bot_backup_state)$")
+TABLE_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 IDENT_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 
@@ -34,7 +35,7 @@ def _tables(conn) -> list[str]:
     rows = conn.execute(
         """SELECT table_name FROM information_schema.tables
            WHERE table_schema=current_schema() AND table_type='BASE TABLE'
-             AND (left(table_name,5)='game_' OR left(table_name,4)='kok_' OR table_name='bot_backup_state')
+             AND table_name NOT LIKE 'pg_%' AND table_name NOT LIKE 'sql_%'
            ORDER BY table_name"""
     ).fetchall()
     return [row["table_name"] for row in rows]
@@ -63,7 +64,7 @@ def _decrypt(data: bytes, passphrase: str) -> bytes:
         raise BackupError("رمز بکاپ اشتباه است یا فایل آسیب دیده است.") from exc
 
 
-def create_backup(conn, passphrase: str | None = None, compress: bool = True) -> tuple[bytes, dict]:
+def create_backup(conn, passphrase: str | None = None, compress: bool = True, format: str = "json") -> tuple[bytes, dict]:
     conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
     names = _tables(conn)
     tables = {}
@@ -80,15 +81,18 @@ def create_backup(conn, passphrase: str | None = None, compress: bool = True) ->
             "data": json.dumps(rows, ensure_ascii=False, default=str, separators=(",", ":")),
         }
     created = datetime.now(timezone.utc).isoformat()
+    if format not in {"json", "sql"}:
+        raise BackupError("قالب بکاپ پشتیبانی نمی‌شود.")
     envelope = {"format": FORMAT, "version": VERSION, "createdAt": created, "tables": tables}
-    raw = json.dumps(envelope, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    raw = (json.dumps(envelope, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+           if format == "json" else _to_sql(envelope).encode("utf-8"))
     digest = hashlib.sha256(raw).hexdigest()
     payload = gzip.compress(raw, compresslevel=9, mtime=0) if compress else raw
-    encrypted = bool(passphrase)
+    encrypted = bool(passphrase) and format == "json"
     if encrypted:
         payload = _encrypt(payload, passphrase)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
-    suffix = ".json.gz" if compress else ".json"
+    suffix = (".json" if format == "json" else ".sql") + (".gz" if compress else "")
     if encrypted:
         suffix += ".enc"
     meta = {
@@ -96,10 +100,35 @@ def create_backup(conn, passphrase: str | None = None, compress: bool = True) ->
         "totalRows": sum(item["count"] for item in tables.values()),
         "players": tables.get("kok_players", {}).get("count", 0),
         "size": len(payload), "sha256": digest, "encrypted": encrypted,
-        "filename": f"shah-backup-{stamp}{suffix}",
+        "filename": f"shah-backup-{stamp}{suffix}", "format": format,
     }
     return payload, meta
 
+
+def _sql_literal(value):
+    if value is None: return 'NULL'
+    if isinstance(value, bool): return 'TRUE' if value else 'FALSE'
+    if isinstance(value, (int, float, decimal.Decimal)): return str(value)
+    if isinstance(value, (dict, list)): value = json.dumps(value, ensure_ascii=False, separators=(',', ':'))
+    if isinstance(value, (bytes, bytearray, memoryview)): return "decode('" + bytes(value).hex() + "','hex')"
+    if hasattr(value, 'isoformat'): value = value.isoformat()
+    return "'" + str(value).replace("'", "''") + "'"
+
+def _to_sql(envelope: dict) -> str:
+    lines = ['-- Shah Shahanshah full data backup', '-- Includes all user tables in current PostgreSQL schema.', '-- Restore into a database initialized with matching application migrations.', 'BEGIN;', 'SET CONSTRAINTS ALL DEFERRED;']
+    tables = envelope['tables']
+    names = sorted(tables)
+    for name in reversed(names): lines.append('DELETE FROM "' + name + '";')
+    for name in names:
+        item = tables[name]
+        columns = item['columns']
+        if not columns: continue
+        col_sql = ','.join('"' + col + '"' for col in columns)
+        for row in json.loads(item['data']):
+            vals = ','.join(_sql_literal(row.get(col)) for col in columns)
+            lines.append('INSERT INTO "' + name + '" (' + col_sql + ') VALUES (' + vals + ');')
+    lines.extend(['COMMIT;', ''])
+    return '\n'.join(lines)
 
 def decode_backup(payload: bytes, passphrase: str | None = None) -> dict:
     if payload.startswith(MAGIC):
@@ -114,6 +143,8 @@ def decode_backup(payload: bytes, passphrase: str | None = None) -> dict:
             raise
         except Exception as exc:
             raise BackupError("فایل فشرده خراب است.") from exc
+    if payload.lstrip().startswith(b"-- Shah Shahanshah full data backup"):
+        raise BackupError("فایل SQL برای اجرا با psql است؛ بازیابی مستقیم SQL در پنل هنوز پشتیبانی نمی‌شود.")
     try:
         envelope = json.loads(payload.decode("utf-8"))
     except Exception as exc:
@@ -170,8 +201,9 @@ def restore_backup(conn, envelope: dict) -> dict:
     backup_tables = envelope["tables"]
     current = _tables(conn)
     missing = sorted(set(current) - set(backup_tables))
-    if missing:
-        raise BackupError("این بکاپ همه جدول‌های فعلی را ندارد؛ برای جلوگیری از حذف داده، بازیابی لغو شد: " + ", ".join(missing[:8]))
+    extra = sorted(set(backup_tables) - set(current))
+    if missing or extra:
+        raise BackupError("ساختار دیتابیس مقصد با بکاپ یکسان نیست؛ جدول‌های غایب: " + ", ".join(missing[:8]) + "؛ جدول‌های اضافه: " + ", ".join(extra[:8]))
     order = _dependency_order(conn, current)
     for name in current:
         expected = [row["column_name"] for row in conn.execute(
