@@ -2,6 +2,7 @@ import unittest
 from datetime import datetime, timezone
 
 from medieval_app.economy import current_cycle, _render_report
+from medieval_app.db import BUILDINGS, BUILDING_DAILY_INCOME
 
 
 class SixHourEconomyTests(unittest.TestCase):
@@ -14,6 +15,10 @@ class SixHourEconomyTests(unittest.TestCase):
         value = datetime(2026, 12, 5, 16, 20, tzinfo=timezone(timedelta(hours=2)))
         self.assertEqual(current_cycle(value), datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc))
 
+    def test_every_building_has_a_positive_daily_treasury_income(self):
+        self.assertEqual(set(BUILDING_DAILY_INCOME), set(BUILDINGS))
+        self.assertTrue(all(700 <= value <= 12000 for value in BUILDING_DAILY_INCOME.values()))
+
     def test_report_contains_treasury_resources_units_buildings_and_next_payment(self):
         report = {
             "display_name": "تیمور",
@@ -22,10 +27,10 @@ class SixHourEconomyTests(unittest.TestCase):
             "money_before": 1000,
             "money_added": 1500,
             "money_after": 2500,
-            "resources_added": {"money": 1500, "food": 3000},
+            "resources_added": {"food": 3000},
             "units_added": {"swordsmen": 500},
             "buildings": [{
-                "key": "farm", "level": 2, "product": "food", "amount": 3000,
+                "key": "farm", "level": 2, "product": "food", "amount": 3000, "cash_income": 400,
             }],
         }
         message = _render_report(report)
@@ -35,6 +40,7 @@ class SixHourEconomyTests(unittest.TestCase):
         self.assertIn("غلات و آذوقه", message)
         self.assertIn("شمشیرزنان پیاده", message)
         self.assertIn("مزرعه غلات", message)
+        self.assertIn("خزانه: <b>+400</b>", message)
         self.assertIn("18:00 UTC", message)
 
 
