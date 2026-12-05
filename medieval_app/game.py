@@ -434,7 +434,7 @@ def register(bot, owner_id):
             if key in ("realm","stats"):
                 r=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
                 u=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s ORDER BY key",(pid,)).fetchall()
-                txt=f"<b>🏰 {html.escape(p['realm'])}</b>\n\n<blockquote>👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر\\n🏛 رضایت عمومی: <b>{p['public_morale']}٪</b></blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>"+"\n".join(resource_line(x) for x in r)+"</blockquote>\n\n<b>⚔️ سپاه و تجهیزات</b>\n<blockquote>"+"\n".join(unit_line(x) for x in u)+"</blockquote>"
+                txt=f"<b>🏰 {html.escape(p['realm'])}</b>\n\n<blockquote>👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر\n🏛 رضایت عمومی: <b>{p['public_morale']}٪</b></blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>"+"\n".join(resource_line(x) for x in r)+"</blockquote>\n\n<b>⚔️ سپاه و تجهیزات</b>\n<blockquote>"+"\n".join(unit_line(x) for x in u)+"</blockquote>"
             elif key=="economy":
                 kb=types.InlineKeyboardMarkup(row_width=2)
                 kb.add(styled_button("⛏️ معادن",callback_data="economy:mines"))
@@ -463,7 +463,7 @@ def register(bot, owner_id):
                     war_button=styled_button("🕊 صلح · "+x["realm"],callback_data=f"peace:{x['id']}") if active else styled_button("⚔️ جنگ · "+x["realm"],callback_data=f"war:{x['id']}")
                     kb.row(styled_button("🤝 پیمان · "+x["realm"],callback_data=f"ally:{x['id']}"),war_button)
                 kb.add(styled_button("🔙 بازگشت",callback_data="home"))
-                bot.edit_message_text("🤝 <b>دیپلماسی قلمروها</b>\\nاعلام جنگ، رضایت عمومی هر دو قلمرو را در دوره‌های مالی کاهش می‌دهد.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
+                bot.edit_message_text("🤝 <b>دیپلماسی قلمروها</b>\nاعلام جنگ، رضایت عمومی هر دو قلمرو را در دوره‌های مالی کاهش می‌دهد.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="market":
                 offers=c.execute("SELECT o.id,p.realm,o.resource,o.quantity,o.price FROM kok_offers o JOIN kok_players p ON p.id=o.seller_id WHERE o.status='open' ORDER BY o.id DESC LIMIT 20").fetchall()
                 txt="<b>💱 بازار و تجارت</b>\n\n"+("\n".join(f"#{x['id']} {x['realm']} — {resource_label(x['resource'])} ×{x['quantity']} {resource_unit(x['resource'])} — {x['price']} سکه" for x in offers) if offers else "هنوز پیشنهاد تجاری ثبت نشده است.")
