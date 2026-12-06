@@ -34,11 +34,12 @@ def _poll_forever(bot, stop_event):
 
 
 def notify_version_change(bot):
-    """Notify players and opted-in channels once when a deployed build changes."""
+    """Notify only the owner when a new deployed build is detected."""
     version = (os.getenv("APP_VERSION") or os.getenv("RAILWAY_GIT_COMMIT_SHA") or os.getenv("GITHUB_SHA") or "").strip()
     if not version:
         logging.info("No deployment version supplied; automatic update notice is idle")
         return
+    owner_id = load().owner_id
     with connect() as c:
         previous = c.execute("SELECT value FROM kok_settings WHERE key='last_notified_app_version'").fetchone()
         if previous is None:
@@ -47,25 +48,22 @@ def notify_version_change(bot):
             return
         if previous["value"] == version:
             return
-        configured = c.execute("SELECT value FROM kok_settings WHERE key='update_announcement'").fetchone()
-        message = configured["value"] if configured and configured["value"].strip() else "بازی به‌روزرسانی شد. برای مشاهده تغییرات وارد منوی بازی شوید."
-        recipients = c.execute("SELECT telegram_id FROM kok_players ORDER BY id").fetchall()
-        channels = c.execute("SELECT channel_id FROM kok_channels WHERE enabled=TRUE AND auto_publish=TRUE").fetchall()
         c.execute("UPDATE kok_settings SET value=%s WHERE key='last_notified_app_version'", (version,))
-        c.execute("INSERT INTO kok_audit(actor,action,detail) VALUES(%s,'release.auto_notice',%s::jsonb)",
-                  (load().owner_id, __import__("json").dumps({"version":version,"recipients":len(recipients),"channels":len(channels)})))
-    notice = "🔔 <b>بازی شاه شاهان به‌روزرسانی شد</b>\n\n" + html.escape(message)
-    for player in recipients:
-        try:
-            bot.send_message(int(player["telegram_id"]), notice, parse_mode="HTML")
-        except Exception:
-            logging.exception("Could not send automatic update notice to player %s", player["telegram_id"])
-    for channel in channels:
-        try:
-            bot.send_message(channel["channel_id"], notice, parse_mode="HTML")
-        except Exception:
-            logging.exception("Could not publish automatic update notice to channel %s", channel["channel_id"])
-    logging.info("Automatic update notice sent for version %s", version)
+        c.execute("INSERT INTO kok_audit(actor,action,detail) VALUES(%s,'release.owner_notice',%s::jsonb)",
+                  (owner_id, __import__("json").dumps({"version":version,"recipient":"owner_only"})))
+    short_version = version[:8]
+    notice = (
+        "🔔 <b>نسخه جدید شاه شاهان مستقر شد</b>\n\n"
+        "به‌روزرسانی جدید با موفقیت راه‌اندازی شد.\n"
+        f"شناسه نسخه: <code>{html.escape(short_version)}</code>\n\n"
+        "این پیام فقط برای مدیر اصلی ارسال شده است؛ هیچ پیام خودکاری برای بازیکنان یا کانال‌ها منتشر نشد.\n"
+        "اگر لازم بود، متن اطلاعیه بازیکنان را از بخش «اطلاعیه به‌روزرسانی» پنل آماده و جداگانه در کانال عمومی منتشر کنید."
+    )
+    try:
+        bot.send_message(int(owner_id), notice, parse_mode="HTML")
+        logging.info("Private deployment notice sent to owner for version %s", version)
+    except Exception:
+        logging.exception("Could not send private deployment notice to owner %s", owner_id)
 
 
 def main():
