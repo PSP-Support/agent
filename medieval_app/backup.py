@@ -145,12 +145,22 @@ def decode_backup(payload: bytes, passphrase: str | None = None) -> dict:
             raise
         except Exception as exc:
             raise BackupError("فایل فشرده خراب است.") from exc
-    if payload.lstrip().startswith(b"-- Shah Shahanshah full data backup"):
-        raise BackupError("فایل SQL برای اجرا با psql است؛ بازیابی مستقیم SQL در پنل هنوز پشتیبانی نمی‌شود.")
+    # SQL exports exist in both the Python panel and the legacy Telegram bot.
+    # Detect their headers before attempting JSON parsing so the user gets the
+    # correct format guidance instead of the misleading "invalid JSON" error.
+    normalized = payload.lstrip(b"\\xef\\xbb\\xbf \\t\\r\\n")
+    sql_headers = (
+        b"-- Shah Shahanshah full data backup",
+        "-- شاه شاهان: SQL data backup".encode("utf-8"),
+    )
+    if any(normalized.startswith(header) for header in sql_headers):
+        raise BackupError("این فایل از نوع SQL است، نه JSON. برای بازیابی مستقیم از پنل، یک نسخه با قالب «JSON فشرده» یا «JSON استاندارد» تهیه و بارگذاری کنید؛ فایل SQL باید با psql و روی دیتابیس هم‌نسخه بازیابی شود.")
     try:
-        envelope = json.loads(payload.decode("utf-8"))
+        envelope = json.loads(payload.decode("utf-8-sig"))
     except Exception as exc:
-        raise BackupError("فایل بکاپ JSON معتبر نیست.") from exc
+        raise BackupError("محتوای فایل قابل‌خواندن به‌عنوان JSON نیست. قالب فایل را بررسی کنید؛ فایل‌های SQL و فایل‌های رمزگذاری‌شده با رمز متفاوت در این بخش قابل‌بازیابی نیستند.") from exc
+    if not isinstance(envelope, dict):
+        raise BackupError("ساختار JSON بکاپ معتبر نیست؛ فایل باید شامل مشخصات نسخه و جدول‌های بازی باشد.")
     if envelope.get("format") != FORMAT or envelope.get("version") != VERSION:
         raise BackupError("این فایل، بکاپ معتبر شاه شاهان یا نسخه سازگار نیست.")
     tables = envelope.get("tables")
