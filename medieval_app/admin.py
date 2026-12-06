@@ -461,6 +461,40 @@ html[lang="fa"] .chart-card h3 {
   direction: rtl;
   unicode-bidi: plaintext;
 }
+/* Balanced professional typography scale — desktop and mobile */
+html,body{font-size:14.5px!important;line-height:1.8}
+.side nav a{font-size:14px!important;line-height:1.75;min-height:49px;padding:11px 13px}
+.side nav{gap:7px}
+.nav-label{font-size:14px}
+.nav-ico{font-size:20px;width:28px;min-width:28px}
+.nav-caption{font-size:11.5px!important;padding:12px 13px 7px}
+.brand-title{font-size:19px!important;line-height:1.65}
+.brand-sub{font-size:12px!important;line-height:1.7}
+.side-brand{gap:13px}
+.top h1{font-size:21px!important;line-height:1.6}
+.card{font-size:14px;line-height:1.85}
+.card h2{font-size:18px!important;line-height:1.65}
+.card h3,.section-title h3,.chart-card h3{font-size:16px!important;line-height:1.7}
+button,input,select,textarea{font-size:14px!important;line-height:1.65}
+td,th{font-size:13.5px;line-height:1.75}
+.badge,.top-chip,.chart-note{font-size:12px}
+@media(max-width:720px){
+ html,body{font-size:14px!important;line-height:1.8}
+ .side nav{gap:7px}
+ .side nav a{font-size:14px!important;min-height:48px;padding:10px 12px;line-height:1.7}
+ .nav-label{font-size:14px}
+ .nav-ico{font-size:20px;width:28px;min-width:28px}
+ .nav-caption{font-size:11px!important;padding:11px 12px 7px}
+ .brand-title{font-size:18px!important}
+ .brand-sub{font-size:11.5px!important}
+ .top h1{font-size:18px!important}
+ .card{font-size:13.5px;line-height:1.8}
+ .card h2{font-size:17px!important}
+ .card h3,.section-title h3,.chart-card h3{font-size:15px!important}
+ button,input,select,textarea{font-size:13.5px!important}
+ td,th{font-size:12.5px;line-height:1.7}
+ .badge,.top-chip,.chart-note{font-size:11px}
+}
 </style><div class="layout" id="adminLayout"><aside class="side"><button type="button" class="sidebar-close" id="sidebarClose" aria-label="بستن منو" title="بستن منو">✕ <span>بستن منو</span></button><div class="side-brand"><div class="brand-mark">♛</div><div class="brand-copy"><div class="brand-title">شاه شاهان</div><div class="brand-sub">مرکز فرماندهی امپراتوری</div></div></div><div class="nav-caption">مدیریت سامانه</div><nav>
 <a href="/"><span class="nav-ico">🏠</span><span class="nav-label">نمای کلی</span></a><a href="/?tab=applications"><span class="nav-ico">📜</span><span class="nav-label">درخواست‌های فرمانروایی</span></a><a href="/?tab=players"><span class="nav-ico">👥</span><span class="nav-label">بازیکنان و قلمروها</span></a><a href="/?tab=economy"><span class="nav-ico">💰</span><span class="nav-label">اقتصاد و دارایی‌ها</span></a><a href="/?tab=market"><span class="nav-ico">💱</span><span class="nav-label">بازار و قراردادها</span></a><a href="/?tab=diplomacy"><span class="nav-ico">🤝</span><span class="nav-label">دیپلماسی</span></a><a href="/?tab=broadcast"><span class="nav-ico">📣</span><span class="nav-label">پیام همگانی</span></a><a href="/?tab=updates"><span class="nav-ico">🔔</span><span class="nav-label">اطلاعیه به‌روزرسانی</span></a><a href="/?tab=channels"><span class="nav-ico">📡</span><span class="nav-label">کانال‌ها</span></a><a href="/?tab=settings"><span class="nav-ico">⚙️</span><span class="nav-label">تنظیمات بازی</span></a><a href="/?tab=backup"><span class="nav-ico">💾</span><span class="nav-label">پشتیبان‌گیری و بازیابی</span></a><a href="/?tab=reports"><span class="nav-ico">📊</span><span class="nav-label">گزارش‌ها و رویدادها</span></a></nav><div class="side-footer"><a class="logout" href="/logout"><span>⏻</span><span class="logout-label">خروج امن</span></a></div></aside><div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div><main class="main"><div class="top"><div class="top-start"><button type="button" class="menu-toggle" id="sidebarToggle" aria-label="باز و بسته کردن منو">☰</button><div><h1>{{ title }}</h1><p class="muted">سامانه مدیریتی بازی شاه شاهان · دوره قرون‌وسطی</p></div></div><div class="top-actions"><span class="top-chip"><span class="live-dot"></span> سامانه مدیریت</span><span class="badge good">♛ دسترسی مالک سامانه</span></div></div>{% if notice %}<div class="notice">{{notice}}</div>{% endif %}{{ body|safe }}</main></div><script>(function(){const l=document.getElementById('adminLayout'),toggle=document.getElementById('sidebarToggle'),close=document.getElementById('sidebarClose'),backdrop=document.getElementById('sidebarBackdrop');if(!l||!toggle||!close)return;const mobile=()=>window.matchMedia('(max-width:720px)').matches;const shut=()=>{l.classList.remove('mobile-open');if(!mobile())l.classList.add('sidebar-hidden')};toggle.addEventListener('click',()=>{if(mobile()){l.classList.toggle('mobile-open')}else{l.classList.toggle('sidebar-hidden');l.classList.remove('sidebar-collapsed')}});close.addEventListener('click',shut);if(backdrop)backdrop.addEventListener('click',shut);document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});const mq=window.matchMedia('(max-width:720px)');const sync=()=>{l.classList.remove('mobile-open','sidebar-hidden','sidebar-collapsed')};if(mq.addEventListener)mq.addEventListener('change',sync);document.querySelectorAll('.side nav a').forEach(a=>{const t=new URL(a.href,location.href),c=new URL(location.href);if(t.pathname===c.pathname&&(t.searchParams.get('tab')||'overview')===(c.searchParams.get('tab')||'overview'))a.classList.add('active');a.addEventListener('click',()=>{if(mobile())l.classList.remove('mobile-open')})})})();</script></html></html>"""
 LOGIN = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ورود مدیر | شاه شاهان</title><style>
