@@ -613,6 +613,57 @@ button,input,select,textarea,.side nav a,.top-action-link{transition:background-
  .kok-table-search{width:100%}
 }
 @media(prefers-reduced-motion:reduce){.main,.card,.chart-card,.sidebar-backdrop{animation:none!important}.side,.card,.chart-card,button,input,select,textarea,.side nav a{transition:none!important}}
+
+/* Fix: collapsed desktop sidebar must show icons only, never clipped labels */
+@media(min-width:721px){
+  .layout.sidebar-collapsed .side{
+    width:82px!important;
+    flex:0 0 82px!important;
+    min-width:82px!important;
+    padding:14px 10px!important;
+    overflow-x:hidden!important;
+  }
+  html[dir="rtl"] .layout.sidebar-collapsed .side .brand-copy,
+  html[dir="rtl"] .layout.sidebar-collapsed .side .nav-label,
+  html[dir="rtl"] .layout.sidebar-collapsed .side .nav-caption,
+  html[dir="rtl"] .layout.sidebar-collapsed .side .logout-label{
+    display:none!important;
+  }
+  .layout.sidebar-collapsed .side .side-brand{
+    justify-content:center!important;
+    padding:8px 0 16px!important;
+  }
+  .layout.sidebar-collapsed .side nav a{
+    width:100%;
+    min-width:0;
+    justify-content:center!important;
+    gap:0!important;
+    padding:10px 0!important;
+    overflow:hidden;
+  }
+  .layout.sidebar-collapsed .side .nav-ico{
+    flex:0 0 25px;
+    width:25px;
+    min-width:25px;
+    text-align:center;
+  }
+  .layout.sidebar-collapsed .side .sidebar-close{
+    width:40px!important;
+    min-width:40px!important;
+    min-height:40px;
+    margin:0 auto 12px!important;
+    padding:0!important;
+    font-size:18px!important;
+    gap:0!important;
+  }
+  .layout.sidebar-collapsed .side .sidebar-close span{
+    display:none!important;
+  }
+  .layout.sidebar-collapsed .main{
+    min-width:0;
+    flex:1 1 0;
+  }
+}
 </style><div class="layout" id="adminLayout"><aside class="side"><button type="button" class="sidebar-close" id="sidebarClose" aria-label="بستن منو" title="بستن منو">✕ <span>بستن منو</span></button><div class="side-brand"><div class="brand-mark">♛</div><div class="brand-copy"><div class="brand-title">شاه شاهان</div><div class="brand-sub">مرکز فرماندهی امپراتوری</div></div></div><div class="nav-caption">مدیریت سامانه</div><nav>
 <a href="/"><span class="nav-ico">🏠</span><span class="nav-label">نمای کلی</span></a><a href="/?tab=applications"><span class="nav-ico">📜</span><span class="nav-label">درخواست‌های فرمانروایی</span></a><a href="/?tab=players"><span class="nav-ico">👥</span><span class="nav-label">بازیکنان و قلمروها</span></a><a href="/?tab=economy"><span class="nav-ico">💰</span><span class="nav-label">اقتصاد و دارایی‌ها</span></a><a href="/?tab=market"><span class="nav-ico">💱</span><span class="nav-label">بازار و قراردادها</span></a><a href="/?tab=diplomacy"><span class="nav-ico">🤝</span><span class="nav-label">دیپلماسی</span></a><a href="/?tab=broadcast"><span class="nav-ico">📣</span><span class="nav-label">پیام همگانی</span></a><a href="/?tab=updates"><span class="nav-ico">🔔</span><span class="nav-label">اطلاعیه به‌روزرسانی</span></a><a href="/?tab=channels"><span class="nav-ico">📡</span><span class="nav-label">کانال‌ها</span></a><a href="/?tab=settings"><span class="nav-ico">⚙️</span><span class="nav-label">تنظیمات بازی</span></a><a href="/?tab=backup"><span class="nav-ico">💾</span><span class="nav-label">پشتیبان‌گیری و بازیابی</span></a><a href="/?tab=reports"><span class="nav-ico">📊</span><span class="nav-label">گزارش‌ها و رویدادها</span></a></nav><div class="side-footer"><a class="logout" href="/logout"><span>⏻</span><span class="logout-label">خروج امن</span></a></div></aside><div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div><main class="main"><div class="top"><div class="top-start"><button type="button" class="menu-toggle" id="sidebarToggle" aria-label="باز و بسته کردن منو">☰</button><div><h1>{{ title }}</h1><p class="muted">سامانه مدیریتی بازی شاه شاهان · دوره قرون‌وسطی</p></div></div><div class="top-actions"><a class="top-action-link" href="/?tab=reports" aria-label="اعلان‌ها و گزارش‌ها" title="اعلان‌ها و گزارش‌ها">♧ <span>اعلان‌ها</span></a><span class="top-chip"><span class="live-dot"></span> سامانه مدیریت</span><span class="admin-profile"><span class="admin-avatar">♛</span><span><b>مدیر اصلی</b><small>دسترسی مالک سامانه</small></span></span></div></div>{% if notice %}<div class="notice">{{notice}}</div>{% endif %}{{ body|safe }}</main></div><script>(function(){
 const layout=document.getElementById('adminLayout'),toggle=document.getElementById('sidebarToggle'),close=document.getElementById('sidebarClose'),backdrop=document.getElementById('sidebarBackdrop');
