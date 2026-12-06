@@ -872,7 +872,7 @@ def create_app(bot=None):
             title = "پیام همگانی"
         elif tab == "updates":
             current = next((x["value"] for x in settings if x["key"]=="update_announcement"), "")
-            body = f"""<div class='card'><h3>اطلاعیه نسخه و تغییرات بازی</h3><form method='post' action='/release'><input type='hidden' name='csrf' value='{token}'><textarea name='message' maxlength='3900' placeholder='متن تغییرات و به‌روزرسانی...' required>{html.escape(current)}</textarea><button class='success'>ذخیره و اطلاع‌رسانی به همه</button></form><p class='muted'>در تغییر نسخه بعدی، همین متن به بازیکنان و کانال‌های انتشار خودکار ارسال می‌شود.</p></div>"""
+            body = f"""<div class='card'><h3>اطلاعیه نسخه و تغییرات بازی</h3><form method='post' action='/release'><input type='hidden' name='csrf' value='{token}'><textarea name='message' maxlength='3900' placeholder='متن ساده و قابل‌فهم برای بازیکنان...' required>{html.escape(current)}</textarea><button class='success'>💾 ذخیره متن اطلاعیه</button></form><p class='muted'>ذخیره این متن فقط آن را برای انتشار احتمالی آماده می‌کند و هیچ پیامی برای بازیکنان یا کانال ارسال نمی‌شود.</p><form method='post' action='/release/publish' onsubmit="return confirm('اطلاعیه ذخیره‌شده فقط در کانال عمومی بازی منتشر شود؟')"><input type='hidden' name='csrf' value='{token}'><button class='primary'>📢 انتشار اطلاعیه در کانال عمومی</button></form><p class='muted'>اعلان خودکار انتشار نسخه فقط برای مدیر اصلی ارسال می‌شود. انتشار برای بازیکنان کاملاً دستی و با تأیید شماست.</p></div>"""
             title = "اطلاعیه به‌روزرسانی"
         elif tab == "channels":
             rows = "".join(f"<tr><td>{html.escape(x['title'])}</td><td>{html.escape(x['channel_id'])}</td><td>{'فعال' if x['enabled'] else 'خاموش'}</td><td>{'بله' if x['force_join'] else 'خیر'}</td><td>{'بله' if x['auto_publish'] else 'خیر'}</td><td><form method='post' action='/channel/{x['id']}/delete'><input type='hidden' name='csrf' value='{token}'><button class='danger'>حذف</button></form></td></tr>" for x in channels)
@@ -1164,10 +1164,31 @@ def create_app(bot=None):
             abort(400)
         with connect() as c:
             c.execute("INSERT INTO kok_settings(key,value) VALUES('update_announcement',%s) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value", (message,))
-            audit(c, "release.announcement.save", {"length":len(message)})
-        sent, failed = send_to_players("🔔 <b>به‌روزرسانی بازی شاه شاهان</b>\n\n"+html.escape(message))
-        channel_sent, channel_failed = send_to_channels("🔔 <b>به‌روزرسانی بازی شاه شاهان</b>\n\n"+html.escape(message))
-        return redirect("/?tab=updates&notice=" + __import__("urllib.parse",fromlist=["quote"]).quote(f"اطلاعیه ذخیره شد؛ بازیکنان: {sent} موفق، {failed} ناموفق؛ کانال‌ها: {channel_sent} موفق، {channel_failed} ناموفق."))
+            audit(c, "release.announcement.save", {"length":len(message),"published":False})
+        return redirect("/?tab=updates&notice=" + __import__("urllib.parse",fromlist=["quote"]).quote("متن اطلاعیه ذخیره شد؛ هنوز برای بازیکنان یا کانال منتشر نشده است."))
+
+    @app.post("/release/publish")
+    @owner
+    def release_publish():
+        verify_csrf()
+        if bot is None:
+            abort(503, "ارسال پیام در دسترس نیست.")
+        with connect() as c:
+            configured = c.execute("SELECT value FROM kok_settings WHERE key='update_announcement'").fetchone()
+            channel = c.execute("SELECT value FROM kok_settings WHERE key='international_channel_id'").fetchone()
+            message = str(configured["value"] or "").strip() if configured else ""
+            channel_id = str(channel["value"] or "").strip() if channel else ""
+        if not message:
+            abort(400, "ابتدا متن اطلاعیه را ذخیره کنید.")
+        if not channel_id:
+            abort(400, "کانال عمومی بازی در تنظیمات ثبت نشده است.")
+        if not channel_id.lstrip("-").isdigit():
+            channel_id = "@" + channel_id.strip().lstrip("@")
+        public_message = "📢 <b>اطلاعیه شاه شاهان</b>\n\n" + html.escape(message)
+        bot.send_message(channel_id, public_message, parse_mode="HTML", disable_web_page_preview=True)
+        with connect() as c:
+            audit(c, "release.announcement.publish_channel", {"channel_id":channel_id,"length":len(message)})
+        return redirect("/?tab=updates&notice=" + __import__("urllib.parse",fromlist=["quote"]).quote("اطلاعیه با موفقیت در کانال عمومی بازی منتشر شد؛ برای بازیکنان پیام خصوصی ارسال نشد."))
 
     @app.post("/channel/add")
     @owner
