@@ -501,8 +501,153 @@ h1,h2,h3,h4,h5,h6,.brand-title,.brand-sub,.nav-caption,.side nav a,
 .card,.top,.badge,.muted {
   font-family:Tahoma,Arial,sans-serif!important;
 }
+
+/* Approved King of Kings admin refresh: calm grey/blue, system theme, compact motion */
+:root{
+ --kok-bg:#f1f3f6;--kok-panel:#fff;--kok-panel-2:#f7f9fc;--kok-sidebar:#e9edf2;
+ --kok-edge:#dce2e9;--kok-ink:#202a36;--kok-muted:#69798b;--kok-blue:#4b83bd;
+ --kok-blue-soft:#e5eff9;--kok-blue-light:#91bce8;--kok-shadow:0 8px 26px #26384b0d;
+ --kok-hover:#edf4fb;--kok-input:#fff;--kok-table-head:#edf2f7;--kok-good:#e8f4ed;
+ color-scheme:light;
+}
+@media(prefers-color-scheme:dark){
+ :root{
+  --kok-bg:#17191e;--kok-panel:#222832;--kok-panel-2:#292e38;--kok-sidebar:#202630;
+  --kok-edge:#394351;--kok-ink:#edf2f8;--kok-muted:#aab5c2;--kok-blue:#4b83bd;
+  --kok-blue-soft:#26394e;--kok-blue-light:#91bce8;--kok-shadow:0 9px 28px #0003;
+  --kok-hover:#303b49;--kok-input:#202630;--kok-table-head:#303947;--kok-good:#193b31;
+  color-scheme:dark;
+ }
+}
+html,body{background:var(--kok-bg)!important;color:var(--kok-ink)!important}
+body{background-image:none!important}
+.layout{background:var(--kok-bg)}
+.side{width:274px;flex:0 0 274px;background:var(--kok-sidebar)!important;color:var(--kok-ink)!important;border-left:1px solid var(--kok-edge);box-shadow:var(--kok-shadow);padding:20px 15px}
+.side-brand{border-bottom-color:var(--kok-edge)}
+.brand-mark,.metric-icon,.channel-heading-icon,.diplomacy-heading-icon{background:var(--kok-blue-soft)!important;border-color:#4b83bd55!important;box-shadow:none!important;color:var(--kok-blue)!important}
+.brand-title{color:var(--kok-ink)!important}.brand-sub,.nav-caption{color:var(--kok-muted)!important}
+.side nav a{color:var(--kok-ink)!important;border-color:transparent!important;box-shadow:none!important}
+.side nav a:hover,.side nav a.active{background:var(--kok-blue-soft)!important;border-color:#4b83bd55!important;color:var(--kok-ink)!important;box-shadow:inset -3px 0 0 var(--kok-blue)!important;transform:none}
+.side .logout{background:#f8e9eb!important;color:#9e3946!important;border-color:#edcbd0!important}
+.main{background:transparent;padding:24px 28px 42px;animation:kokFade .32s ease both}
+.top{background:var(--kok-panel)!important;border:1px solid var(--kok-edge)!important;box-shadow:var(--kok-shadow)!important;border-radius:16px;min-height:78px}
+.top h1{color:var(--kok-ink)}
+.muted,.chart-sub,.channel-field small,.channel-option-copy small{color:var(--kok-muted)!important}
+.top-chip,.admin-profile,.top-action-link{background:var(--kok-panel-2)!important;border:1px solid var(--kok-edge)!important;color:var(--kok-ink)!important}
+.top-action-link{display:inline-flex;align-items:center;gap:7px;padding:9px 12px;border-radius:11px;font-size:12px;text-decoration:none}
+.top-action-link:hover{background:var(--kok-blue-soft)!important;border-color:var(--kok-blue)!important}
+.admin-profile{display:flex;align-items:center;gap:9px;padding:6px 11px;border-radius:12px}
+.admin-avatar{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--kok-blue-soft);color:var(--kok-blue);font-size:18px}
+.admin-profile b,.admin-profile small{display:block}.admin-profile b{font-size:12px;color:var(--kok-ink)}.admin-profile small{font-size:10px;color:var(--kok-muted)}
+.card,.chart-card{background:var(--kok-panel)!important;border:1px solid var(--kok-edge)!important;box-shadow:var(--kok-shadow)!important;color:var(--kok-ink)!important;border-radius:15px}
+.card:before{display:none}
+.card:hover{transform:translateY(-2px);border-color:#4b83bd88!important;box-shadow:0 12px 28px #4b83bd16!important}
+.card h2,.card h3,.chart-card h3,.section-title h3{color:var(--kok-ink)!important}
+.num{color:var(--kok-blue)!important;text-shadow:none!important}
+.metric-icon{color:var(--kok-blue)!important}
+.chart-grid{gap:16px}.chart-card{padding:20px}
+.chart-track,.bar{background:var(--kok-panel-2)!important;border:1px solid var(--kok-edge)}
+.chart-fill,.bar>span{background:linear-gradient(90deg,#4b83bd,#91bce8)!important;box-shadow:0 0 10px #4b83bd44!important}
+.chart-value{color:var(--kok-blue-light)!important}
+.chart-note{background:var(--kok-panel-2)!important;border-color:var(--kok-edge)!important;color:var(--kok-muted)!important}
+.chart-note strong{color:var(--kok-blue)!important}
+table{background:var(--kok-panel)!important;border:1px solid var(--kok-edge)!important}
+td,th{color:var(--kok-ink)!important;border-bottom:1px solid var(--kok-edge)!important}
+th{background:var(--kok-table-head)!important;color:var(--kok-muted)!important}
+tbody tr:hover{background:var(--kok-hover)!important}
+input,select,textarea{background:var(--kok-input)!important;border-color:var(--kok-edge)!important;color:var(--kok-ink)!important}
+input::placeholder,textarea::placeholder{color:var(--kok-muted)!important}
+select option{background:var(--kok-panel)!important;color:var(--kok-ink)!important}
+button,.primary{background:var(--kok-blue)!important;border:1px solid var(--kok-blue)!important;color:#fff!important;box-shadow:none!important}
+button:hover{background:#3d72a8!important;box-shadow:0 4px 13px #4b83bd30!important}
+.neutral{background:var(--kok-blue-soft)!important;color:var(--kok-ink)!important;border-color:var(--kok-edge)!important}
+.success{background:#23865f!important;border-color:#23865f!important}.danger{background:#b84958!important;border-color:#b84958!important}
+.notice{background:var(--kok-blue-soft)!important;border:1px solid #4b83bd55!important;color:var(--kok-ink)!important}
+.badge{background:var(--kok-blue-soft)!important;border-color:#4b83bd44!important;color:var(--kok-blue)!important}
+.badge.good{background:var(--kok-good)!important;color:#27815f!important;border-color:#27815f44!important}
+.badge.warn{background:#fff4df!important;color:#93651c!important;border-color:#e4c98d!important}
+.badge.bad{background:#fbeaec!important;color:#a33d4b!important;border-color:#e9c2c8!important}
+@media(prefers-color-scheme:dark){
+ .side .logout{background:#3a252d!important;color:#ffbdc7!important;border-color:#62404a!important}
+ .badge.warn{background:#40351f!important;color:#f1cd83!important;border-color:#66552d!important}
+ .badge.bad{background:#42252c!important;color:#ffb5c0!important;border-color:#70404a!important}
+ .badge.good{background:#1b3b32!important;color:#8ce0bd!important;border-color:#2b6653!important}
+}
+.layout.sidebar-collapsed .side{width:82px;flex-basis:82px;padding-inline:12px}
+.layout.sidebar-collapsed .brand-copy,.layout.sidebar-collapsed .nav-label,.layout.sidebar-collapsed .nav-caption,.layout.sidebar-collapsed .logout-label{display:none}
+.layout.sidebar-collapsed .side-brand{justify-content:center;padding-inline:0}
+.layout.sidebar-collapsed .side nav a{justify-content:center;padding-inline:8px}
+.layout.sidebar-hidden .side{width:0;flex-basis:0;padding-inline:0;border:0;opacity:0;overflow:hidden}
+.sidebar-close{background:var(--kok-panel-2)!important;color:var(--kok-ink)!important;border-color:var(--kok-edge)!important}
+.menu-toggle{background:var(--kok-blue-soft)!important;color:var(--kok-blue)!important;border-color:#4b83bd66!important}
+.kok-table-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 12px}
+.kok-table-search{width:min(340px,100%);min-height:40px;padding:9px 12px!important;border-radius:10px!important}
+.kok-table-meta{font-size:11px;color:var(--kok-muted)}
+.kok-table-pages{display:flex;align-items:center;gap:7px;margin-top:10px;flex-wrap:wrap}
+.kok-table-pages button{padding:7px 11px!important;min-width:36px;border-radius:9px!important}
+.kok-table-pages button:disabled{opacity:.42;cursor:not-allowed}
+.kok-sortable{cursor:pointer;user-select:none}
+.kok-sortable:after{content:"↕";display:inline-block;margin-inline-start:6px;color:var(--kok-muted);font-size:10px}
+.kok-sortable[aria-sort="ascending"]:after{content:"↑";color:var(--kok-blue)}
+.kok-sortable[aria-sort="descending"]:after{content:"↓";color:var(--kok-blue)}
+@keyframes kokFade{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.card,.chart-card{animation:kokFade .38s ease both}
+button,input,select,textarea,.side nav a,.top-action-link{transition:background-color .2s,border-color .2s,color .2s,box-shadow .2s,transform .2s}
+@media(max-width:980px){.main{padding:16px}.chart-grid{grid-template-columns:1fr}}
+@media(max-width:720px){
+ .layout{display:block}
+ .side{position:fixed;right:0;top:0;bottom:0;height:100dvh;width:min(86vw,310px);max-width:310px;flex:0 0 auto;transform:translateX(105%);transition:transform .28s ease,box-shadow .28s;z-index:40;overflow-y:auto;opacity:1;padding:18px 16px}
+ .layout.mobile-open .side{transform:translateX(0);box-shadow:-18px 0 45px #0004}
+ .layout.sidebar-collapsed .side,.layout.sidebar-hidden .side{width:min(86vw,310px);flex-basis:auto;padding:18px 16px;opacity:1;pointer-events:auto;transform:translateX(105%)}
+ .layout.mobile-open .sidebar-backdrop{display:block;position:fixed;inset:0;background:#11182766;backdrop-filter:blur(2px);z-index:35;animation:kokFade .2s ease both}
+ .main{padding:12px}
+ .top{padding:12px;gap:9px}
+ .top-actions{gap:7px;flex-wrap:wrap}
+ .top-action-link{font-size:11px;padding:8px}
+ .admin-profile{padding:5px 8px}
+ .admin-profile small{display:none}
+ .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .card{padding:14px;margin:10px 0}
+ .chart-card{padding:15px}
+ .chart-row{grid-template-columns:105px 1fr 50px;gap:8px}
+ .kok-table-search{width:100%}
+}
+@media(prefers-reduced-motion:reduce){.main,.card,.chart-card,.sidebar-backdrop{animation:none!important}.side,.card,.chart-card,button,input,select,textarea,.side nav a{transition:none!important}}
 </style><div class="layout" id="adminLayout"><aside class="side"><button type="button" class="sidebar-close" id="sidebarClose" aria-label="بستن منو" title="بستن منو">✕ <span>بستن منو</span></button><div class="side-brand"><div class="brand-mark">♛</div><div class="brand-copy"><div class="brand-title">شاه شاهان</div><div class="brand-sub">مرکز فرماندهی امپراتوری</div></div></div><div class="nav-caption">مدیریت سامانه</div><nav>
-<a href="/"><span class="nav-ico">🏠</span><span class="nav-label">نمای کلی</span></a><a href="/?tab=applications"><span class="nav-ico">📜</span><span class="nav-label">درخواست‌های فرمانروایی</span></a><a href="/?tab=players"><span class="nav-ico">👥</span><span class="nav-label">بازیکنان و قلمروها</span></a><a href="/?tab=economy"><span class="nav-ico">💰</span><span class="nav-label">اقتصاد و دارایی‌ها</span></a><a href="/?tab=market"><span class="nav-ico">💱</span><span class="nav-label">بازار و قراردادها</span></a><a href="/?tab=diplomacy"><span class="nav-ico">🤝</span><span class="nav-label">دیپلماسی</span></a><a href="/?tab=broadcast"><span class="nav-ico">📣</span><span class="nav-label">پیام همگانی</span></a><a href="/?tab=updates"><span class="nav-ico">🔔</span><span class="nav-label">اطلاعیه به‌روزرسانی</span></a><a href="/?tab=channels"><span class="nav-ico">📡</span><span class="nav-label">کانال‌ها</span></a><a href="/?tab=settings"><span class="nav-ico">⚙️</span><span class="nav-label">تنظیمات بازی</span></a><a href="/?tab=backup"><span class="nav-ico">💾</span><span class="nav-label">پشتیبان‌گیری و بازیابی</span></a><a href="/?tab=reports"><span class="nav-ico">📊</span><span class="nav-label">گزارش‌ها و رویدادها</span></a></nav><div class="side-footer"><a class="logout" href="/logout"><span>⏻</span><span class="logout-label">خروج امن</span></a></div></aside><div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div><main class="main"><div class="top"><div class="top-start"><button type="button" class="menu-toggle" id="sidebarToggle" aria-label="باز و بسته کردن منو">☰</button><div><h1>{{ title }}</h1><p class="muted">سامانه مدیریتی بازی شاه شاهان · دوره قرون‌وسطی</p></div></div><div class="top-actions"><span class="top-chip"><span class="live-dot"></span> سامانه مدیریت</span><span class="badge good">♛ دسترسی مالک سامانه</span></div></div>{% if notice %}<div class="notice">{{notice}}</div>{% endif %}{{ body|safe }}</main></div><script>(function(){const l=document.getElementById('adminLayout'),toggle=document.getElementById('sidebarToggle'),close=document.getElementById('sidebarClose'),backdrop=document.getElementById('sidebarBackdrop');if(!l||!toggle||!close)return;const mobile=()=>window.matchMedia('(max-width:720px)').matches;const shut=()=>{l.classList.remove('mobile-open');if(!mobile())l.classList.add('sidebar-hidden')};toggle.addEventListener('click',()=>{if(mobile()){l.classList.toggle('mobile-open')}else{l.classList.toggle('sidebar-hidden');l.classList.remove('sidebar-collapsed')}});close.addEventListener('click',shut);if(backdrop)backdrop.addEventListener('click',shut);document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});const mq=window.matchMedia('(max-width:720px)');const sync=()=>{l.classList.remove('mobile-open','sidebar-hidden','sidebar-collapsed')};if(mq.addEventListener)mq.addEventListener('change',sync);document.querySelectorAll('.side nav a').forEach(a=>{const t=new URL(a.href,location.href),c=new URL(location.href);if(t.pathname===c.pathname&&(t.searchParams.get('tab')||'overview')===(c.searchParams.get('tab')||'overview'))a.classList.add('active');a.addEventListener('click',()=>{if(mobile())l.classList.remove('mobile-open')})})})();</script></html></html>"""
+<a href="/"><span class="nav-ico">🏠</span><span class="nav-label">نمای کلی</span></a><a href="/?tab=applications"><span class="nav-ico">📜</span><span class="nav-label">درخواست‌های فرمانروایی</span></a><a href="/?tab=players"><span class="nav-ico">👥</span><span class="nav-label">بازیکنان و قلمروها</span></a><a href="/?tab=economy"><span class="nav-ico">💰</span><span class="nav-label">اقتصاد و دارایی‌ها</span></a><a href="/?tab=market"><span class="nav-ico">💱</span><span class="nav-label">بازار و قراردادها</span></a><a href="/?tab=diplomacy"><span class="nav-ico">🤝</span><span class="nav-label">دیپلماسی</span></a><a href="/?tab=broadcast"><span class="nav-ico">📣</span><span class="nav-label">پیام همگانی</span></a><a href="/?tab=updates"><span class="nav-ico">🔔</span><span class="nav-label">اطلاعیه به‌روزرسانی</span></a><a href="/?tab=channels"><span class="nav-ico">📡</span><span class="nav-label">کانال‌ها</span></a><a href="/?tab=settings"><span class="nav-ico">⚙️</span><span class="nav-label">تنظیمات بازی</span></a><a href="/?tab=backup"><span class="nav-ico">💾</span><span class="nav-label">پشتیبان‌گیری و بازیابی</span></a><a href="/?tab=reports"><span class="nav-ico">📊</span><span class="nav-label">گزارش‌ها و رویدادها</span></a></nav><div class="side-footer"><a class="logout" href="/logout"><span>⏻</span><span class="logout-label">خروج امن</span></a></div></aside><div class="sidebar-backdrop" id="sidebarBackdrop" aria-hidden="true"></div><main class="main"><div class="top"><div class="top-start"><button type="button" class="menu-toggle" id="sidebarToggle" aria-label="باز و بسته کردن منو">☰</button><div><h1>{{ title }}</h1><p class="muted">سامانه مدیریتی بازی شاه شاهان · دوره قرون‌وسطی</p></div></div><div class="top-actions"><a class="top-action-link" href="/?tab=reports" aria-label="اعلان‌ها و گزارش‌ها" title="اعلان‌ها و گزارش‌ها">♧ <span>اعلان‌ها</span></a><span class="top-chip"><span class="live-dot"></span> سامانه مدیریت</span><span class="admin-profile"><span class="admin-avatar">♛</span><span><b>مدیر اصلی</b><small>دسترسی مالک سامانه</small></span></span></div></div>{% if notice %}<div class="notice">{{notice}}</div>{% endif %}{{ body|safe }}</main></div><script>(function(){
+const layout=document.getElementById('adminLayout'),toggle=document.getElementById('sidebarToggle'),close=document.getElementById('sidebarClose'),backdrop=document.getElementById('sidebarBackdrop');
+if(layout&&toggle&&close){
+ const mobile=()=>window.matchMedia('(max-width:720px)').matches;
+ const setExpanded=()=>toggle.setAttribute('aria-expanded',mobile()?String(layout.classList.contains('mobile-open')):String(!layout.classList.contains('sidebar-collapsed')));
+ const shut=()=>{layout.classList.remove('mobile-open');if(!mobile())layout.classList.add('sidebar-collapsed');setExpanded()};
+ toggle.addEventListener('click',()=>{if(mobile()){layout.classList.toggle('mobile-open')}else{layout.classList.toggle('sidebar-collapsed');layout.classList.remove('sidebar-hidden')}setExpanded()});
+ close.addEventListener('click',shut);
+ if(backdrop)backdrop.addEventListener('click',shut);
+ document.addEventListener('keydown',e=>{if(e.key==='Escape')shut()});
+ const mq=window.matchMedia('(max-width:720px)');
+ const sync=()=>{layout.classList.remove('mobile-open','sidebar-hidden','sidebar-collapsed');setExpanded()};
+ if(mq.addEventListener)mq.addEventListener('change',sync);
+ document.querySelectorAll('.side nav a').forEach(a=>{const target=new URL(a.href,location.href),current=new URL(location.href);if(target.pathname===current.pathname&&(target.searchParams.get('tab')||'overview')===(current.searchParams.get('tab')||'overview'))a.classList.add('active');a.addEventListener('click',()=>{if(mobile())layout.classList.remove('mobile-open')})});
+ setExpanded();
+}
+/* Search, sort and paginate existing admin tables without changing their server-side actions. */
+document.querySelectorAll('.table-wrap table').forEach((table,index)=>{
+ const body=table.tBodies[0];if(!body)return;
+ let head=table.tHead;
+ if(!head){const first=body.rows[0];if(!first)return;head=document.createElement('thead');head.appendChild(first);table.insertBefore(head,body)}
+ const header=head.rows[0];if(!header||body.rows.length<2)return;
+ const rows=Array.from(body.rows);let filtered=rows.slice(),page=0,sortColumn=-1,sortDirection=1;const pageSize=8;
+ const wrap=table.parentElement,tools=document.createElement('div');tools.className='kok-table-tools';
+ const search=document.createElement('input');search.type='search';search.className='kok-table-search';search.placeholder='جستجو در این جدول…';search.setAttribute('aria-label','جستجو در جدول');
+ const meta=document.createElement('span');meta.className='kok-table-meta';
+ tools.append(search,meta);wrap.insertBefore(tools,table);
+ const pager=document.createElement('div');pager.className='kok-table-pages';pager.setAttribute('aria-label','صفحه‌بندی جدول');wrap.appendChild(pager);
+ Array.from(header.cells).forEach((cell,column)=>{cell.classList.add('kok-sortable');cell.tabIndex=0;cell.setAttribute('role','button');const sort=()=>{sortDirection=sortColumn===column?-sortDirection:1;sortColumn=column;Array.from(header.cells).forEach((h,i)=>h.setAttribute('aria-sort',i===column?(sortDirection===1?'ascending':'descending'):'none'));filtered.sort((a,b)=>{const av=(a.cells[column]?.innerText||'').trim(),bv=(b.cells[column]?.innerText||'').trim();const an=Number(av.replace(/[^0-9.-]/g,'')),bn=Number(bv.replace(/[^0-9.-]/g,''));const numeric=av!==''&&bv!==''&&Number.isFinite(an)&&Number.isFinite(bn)&&/[0-9]/.test(av)&&/[0-9]/.test(bv);return (numeric?an-bn:av.localeCompare(bv,'fa',{numeric:true,sensitivity:'base'}))*sortDirection});page=0;render()};cell.addEventListener('click',sort);cell.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();sort()}})});
+ function render(){rows.forEach(row=>row.hidden=true);const pages=Math.max(1,Math.ceil(filtered.length/pageSize));page=Math.min(page,pages-1);filtered.slice(page*pageSize,(page+1)*pageSize).forEach(row=>{row.hidden=false;body.appendChild(row)});meta.textContent=filtered.length+' ردیف · صفحه '+(page+1)+' از '+pages;pager.replaceChildren();const previous=document.createElement('button');previous.type='button';previous.className='neutral';previous.textContent='قبلی';previous.disabled=page===0;previous.addEventListener('click',()=>{page--;render()});const next=document.createElement('button');next.type='button';next.className='neutral';next.textContent='بعدی';next.disabled=page>=pages-1;next.addEventListener('click',()=>{page++;render()});pager.append(previous,next)}
+ search.addEventListener('input',()=>{const q=search.value.trim().toLocaleLowerCase();filtered=rows.filter(row=>row.innerText.toLocaleLowerCase().includes(q));page=0;render()});
+ render();
+});
+})();</script></html></html>"""
 LOGIN = """<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ورود مدیر | شاه شاهان</title><style>
 @font-face{font-family:"Shafigh Mazar";src:url("/assets/shafigh-mazar.ttf?v=2") format("truetype");font-style:normal;font-weight:400;font-display:swap}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:28px;background:radial-gradient(ellipse at 18% 18%,#0b3156 0,transparent 36%),radial-gradient(ellipse at 88% 90%,#092342 0,transparent 30%),#070b14;color:#eaf3ff;font-family:Tahoma,"Segoe UI",sans-serif}.login-shell{width:min(980px,100%);min-height:570px;display:grid;grid-template-columns:1fr 1fr;overflow:hidden;border:1px solid #1e3d5d;border-radius:26px;background:#0b1422;box-shadow:0 28px 90px #0009,0 0 45px #087cff18;animation:loginIn .55s ease both}.login-form-side{padding:58px 54px;display:flex;flex-direction:column;justify-content:center}.login-form-side h2{font:30px "Shafigh Mazar",Tahoma,sans-serif;margin:0 0 12px}.login-form-side p{color:#91a8c3;line-height:2;font-size:13px;margin:0 0 26px}.login-form-side input{width:100%;padding:15px 16px;margin:8px 0 14px;border-radius:12px;border:1px solid #29435f;background:#081321;color:#f2f8ff;font:18px Tahoma,sans-serif;letter-spacing:5px;text-align:center}.login-form-side input:focus{outline:3px solid #168bff24;border-color:#168bff}.login-form-side button{width:100%;padding:14px;border:1px solid #299fff;border-radius:12px;background:linear-gradient(110deg,#0877d7,#159eff);color:#fff;font:14px Tahoma,sans-serif;cursor:pointer;box-shadow:0 8px 24px #0788ff24}.login-error{padding:10px 12px;margin:0 0 12px;border:1px solid #843047;border-radius:10px;background:#3a1721;color:#ffb8c6;font-size:12px}.login-brand-side{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:42px;background:radial-gradient(circle at 50% 42%,#0d3760 0,#0a2039 34%,#091522 72%);border-right:1px solid #1d3b5b;overflow:hidden}.login-brand-side:before,.login-brand-side:after{content:"";position:absolute;width:360px;height:360px;border:1px solid #168bff2c;border-radius:50%;box-shadow:0 0 45px #168bff12,inset 0 0 45px #168bff0b}.login-brand-side:after{width:270px;height:270px;border-style:dashed;animation:slowSpin 38s linear infinite}.login-crest{position:relative;z-index:1;width:150px;height:150px;display:grid;place-items:center;border:1px solid #2a9fff;border-radius:42px;background:linear-gradient(145deg,#123b62,#0a1a2d);font-size:76px;color:#b8e4ff;box-shadow:0 0 55px #0788ff38,inset 0 0 32px #168bff20;text-shadow:0 0 25px #55bdff}.login-brand-title{position:relative;z-index:1;margin:28px 0 8px;font-size:31px;color:#f2f8ff;text-shadow:0 0 22px #168bff55}.login-brand-sub{position:relative;z-index:1;color:#8fb6d8;font-size:12px;letter-spacing:1px}.login-brand-line{position:relative;z-index:1;width:90px;height:2px;margin:22px 0;background:linear-gradient(90deg,transparent,#168bff,transparent);box-shadow:0 0 14px #168bff}.login-foot{margin-top:30px!important;font-size:11px!important;color:#627f9e!important}
