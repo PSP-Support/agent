@@ -38,12 +38,12 @@ def publish_international(bot, message):
 
 
 RESOURCE_EMOJIS = {
-    "money": "🥈", "gold_coin": "🪙", "gold": "🟡", "iron": "⛓️", "stones": "🪨",
+    "money": "🥈", "gold_coin": "🪙", "gold": "🟡", "raw_iron": "🪨", "iron": "⛓️", "stones": "🪨",
     "wood": "🪵", "food": "🌾", "meat": "🥩", "clothes": "🧵",
     "coal": "⚫", "silver": "⚪", "jewelry": "💎", "tools": "🔨", "fasteners": "🔩", "metal_parts": "⚙️", "copper": "🟠", "salt": "🧂", "gems": "💠", "lead": "⬛", "marble": "🏛️",
 }
 BUILDING_EMOJIS = {
-    "stone_factory":"🪨", "wood_factory":"🪵", "iron_factory":"⚒️",
+    "stone_factory":"🪨", "wood_factory":"🪵", "iron_factory":"🔥", "iron_mine":"⛏️",
     "gold_mine":"🪙", "coal_mine":"⚫", "farm":"🌾", "animal_farm":"🐄",
     "clothes_factory":"🧵", "bank":"🏦", "blacksmith":"🔨",
     "goldsmith":"💎", "silversmith":"🥈",
@@ -806,7 +806,7 @@ def register(bot, owner_id):
             "gem_mine":"💎 معدن سنگ‌های قیمتی", "lead_mine":"⬛ معدن سرب",
             "stone_quarry":"🪨 معدن سنگ", "marble_quarry":"🏛️ معدن مرمر",
             "stone_factory":"🪨 کارگاه سنگ‌بری", "wood_factory":"🪵 کارگاه چوب‌بری",
-            "iron_factory":"⚒️ کوره آهن‌گری", "farm":"🌾 مزرعه غلات",
+            "iron_factory":"🔥 کوره آهن‌گدازی", "farm":"🌾 مزرعه غلات",
             "animal_farm":"🐄 دامداری", "clothes_factory":"🧵 کارگاه پارچه‌بافی",
             "bank":"🏦 خزانه‌داری", "blacksmith":"🔨 کارگاه آهنگری",
             
@@ -869,6 +869,10 @@ def register(bot, owner_id):
         if product != "money":
             production_lines=(f"\n🏭 تولید در هر ۶ ساعت برای هر سطح: {product_emoji} <b>{html.escape(product_name)} +{output:,}</b> <i>{html.escape(unit_count_unit(product) if is_unit else resource_unit(product))}</i>"
                               f"\n📈 تولید در سطح فعلی: <b>+{output*level:,}</b> <i>{html.escape(unit_count_unit(product) if is_unit else resource_unit(product))}</i>")
+        if name == "iron_factory":
+            production_lines += "\n🔥 فرآوری هر نوبت برای هر سطح: مصرف ۱٬۲۰۰ تن سنگ‌آهن خام + ۳۰۰ تن زغال‌سنگ ← تولید ۱٬۰۰۰ تن آهن خالص"
+        elif name == "iron_mine":
+            production_lines += "\n⛏️ خروجی این معدن سنگ‌آهن خام است؛ برای تبدیل آن به آهن خالص باید کوره آهن‌گدازی ساخته شود."
         text=(f"🏗 <b>{html.escape(building_label(name))}</b>\n"
               f"📶 سطح فعلی: <b>{level}</b>\n"
               f"🥈 درآمد نقره در هر ۶ ساعت برای هر سطح: <b>+{cash_per_level:,}</b> <i>سکه نقره</i>\n"
@@ -891,6 +895,7 @@ def register(bot, owner_id):
 
 
     FORGE_PRODUCTS = {
+        "sword": ("⚔️ شمشیر", {"iron": 20, "wood": 5, "coal": 2}, 10),
         "tools": ("🔨 ابزار آهنی", {"iron": 12, "wood": 3, "coal": 5}, 10),
         "fasteners": ("🔩 پیچ، مهره و بست فلزی", {"iron": 12, "coal": 4}, 20),
         "metal_parts": ("⚙️ قطعات فلزی صنعتی", {"iron": 12, "copper": 8, "coal": 6}, 8),
