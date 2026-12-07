@@ -694,11 +694,11 @@ def register(bot, owner_id):
                 txt=country_status_text(c,p)
             elif key=="realm":
                 txt=(
-                    "<b>🏰 شناسنامه قلمرو</b>\\n\\n"
-                    f"🏳️ <b>نام کشور:</b> {html.escape(p['realm'])}\\n"
-                    f"👑 <b>فرمانروا:</b> {html.escape(p['display_name'])}\\n"
-                    f"👥 <b>جمعیت کشور:</b> {int(p['population']):,} نفر\\n"
-                    f"🏛 <b>رضایت عمومی:</b> {int(p['public_morale'])}٪\\n\\n"
+                    "<b>🏰 شناسنامه قلمرو</b>\n\n"
+                    f"🏳️ <b>نام کشور:</b> {html.escape(p['realm'])}\n"
+                    f"👑 <b>فرمانروا:</b> {html.escape(p['display_name'])}\n"
+                    f"👥 <b>جمعیت کشور:</b> {int(p['population']):,} نفر\n"
+                    f"🏛 <b>رضایت عمومی:</b> {int(p['public_morale'])}٪\n\n"
                     "<i>برای مشاهده خزانه، منابع، درآمدها، ساختمان‌ها و توان نظامی، به بخش «خزانه و دارایی» بروید.</i>"
                 )
             elif key=="economy":
