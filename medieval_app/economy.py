@@ -19,7 +19,7 @@ UNIT_KEYS = {
 RESOURCE_EMOJI = {
     "money": "🥈", "gold_coin": "🪙", "gold": "🟡", "iron": "⛓️", "stones": "🪨",
     "wood": "🪵", "food": "🌾", "meat": "🥩", "clothes": "🧵",
-    "coal": "⚫", "silver": "⚪", "jewelry": "💎", "tools": "🔨",
+    "coal": "⚫", "silver": "⚪", "jewelry": "💎", "tools": "🔨", "fasteners": "🔩", "metal_parts": "⚙️",
     "copper": "🟠", "salt": "🧂", "gems": "💠", "lead": "⬛", "marble": "🏛️",
 }
 UNIT_EMOJI = {
@@ -109,6 +109,33 @@ def settle_cycle(conn, cycle_start):
                 "gold_income": building_gold,
             })
 
+        # Configurable forge production: consume a full recipe or skip it.
+        forge_rows = conn.execute(
+            "SELECT b.level,p.slot,p.product_key FROM kok_buildings b "
+            "JOIN kok_blacksmith_products p ON p.player_id=b.player_id "
+            "WHERE b.player_id=%s AND b.key='blacksmith' AND b.level>0 ORDER BY p.slot",
+            (player["id"],),
+        ).fetchall()
+        forge_recipes = {
+            "tools": ({"iron": 12, "wood": 3, "coal": 5}, 10),
+            "fasteners": ({"iron": 12, "coal": 4}, 20),
+            "metal_parts": ({"iron": 12, "copper": 8, "coal": 6}, 8),
+        }
+        for forge in forge_rows:
+            recipe, output = forge_recipes[forge["product_key"]]
+            batches = int(forge["level"])
+            stocks = conn.execute(
+                "SELECT key,amount FROM kok_resources WHERE player_id=%s AND key=ANY(%s) FOR UPDATE",
+                (player["id"], list(recipe)),
+            ).fetchall()
+            available = {row["key"]: int(row["amount"]) for row in stocks}
+            if any(available.get(key, 0) < amount * batches for key, amount in recipe.items()):
+                continue
+            for key, amount in recipe.items():
+                conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key=%s",
+                             (amount * batches, player["id"], key))
+            produced = output * batches
+            resources_added[forge["product_key"]] = resources_added.get(forge["product_key"], 0) + produced
         for key, amount in resources_added.items():
             conn.execute(
                 """INSERT INTO kok_resources(player_id,key,amount) VALUES(%s,%s,%s)
