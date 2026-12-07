@@ -7,6 +7,7 @@ from .db import connect,seed_player,RESOURCES,UNITS,BUILDINGS,BUILDING_DAILY_INC
 from telebot import types
 import html
 from .backup import create_backup, backup_directory, save_backup
+from .public_order import calculate_public_effect
 
 from .realms import REALMS, REALM_BY_ID, CONTINENTS, CONTINENT_BY_ID, regions_for, realms_for, REGION_NAMES, RULER_SUGGESTIONS
 
@@ -65,6 +66,73 @@ def unit_line(item):
     emoji = UNIT_EMOJIS.get(key, "⚔️")
     return f"• {emoji} <b>{html.escape(unit_label(key))}</b> — <b>{item['amount']:,}</b> <i>{html.escape(unit_count_unit(key))}</i>"
 
+
+
+def country_status_text(conn, player):
+    """Render the player's country dossier from live game tables and implemented rules."""
+    resources = conn.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s ORDER BY key", (player["id"],)).fetchall()
+    stock = {row["key"]: int(row["amount"]) for row in resources}
+    buildings = conn.execute("SELECT key,level FROM kok_buildings WHERE player_id=%s AND level>0 ORDER BY key", (player["id"],)).fetchall()
+    units = conn.execute("SELECT key,amount FROM kok_units WHERE player_id=%s AND amount>0 ORDER BY key", (player["id"],)).fetchall()
+    equipment = conn.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s AND amount>0 ORDER BY key", (player["id"],)).fetchall()
+    daily_industry = sum(int(BUILDING_DAILY_INCOME.get(row["key"], 0)) * int(row["level"]) for row in buildings)
+    tax_preview = calculate_public_effect(int(player["population"]), int(player["public_morale"]), stock, 0)
+    daily_tax = int(tax_preview["tax_income"]) * 4
+    daily_total = daily_industry + daily_tax
+    cash, gold_coins, raw_gold = stock.get("money", 0), stock.get("gold_coin", 0), stock.get("gold", 0)
+    lines = [
+        "<b>🌐 شناسنامه و وضعیت جامع کشور</b>",
+        f"🏳️ <b>کشور:</b> {html.escape(player['realm'])}",
+        f"👑 <b>فرمانروا:</b> {html.escape(player['display_name'])}",
+        f"🏛 <b>رضایت عمومی:</b> {int(player['public_morale'])}٪",
+        f"👥 <b>جمعیت:</b> {int(player['population']):,} نفر",
+        "",
+        "<b>💰 اقتصاد و خزانه ملی</b>",
+        f"• 🏦 <b>موجودی خزانه:</b> {cash:,} سکه نقره",
+        f"• 🏭 <b>درآمد ساختمان‌ها و صنایع:</b> +{daily_industry:,} سکه نقره/روز",
+        f"• 💰 <b>درآمد مالیاتی برآوردی:</b> +{daily_tax:,} سکه نقره/روز",
+        f"• 🟢 <b>درآمد کل روزانه:</b> +{daily_total:,} سکه نقره/روز",
+        f"  ↳ واریز هر ۶ ساعت: +{daily_total // 4:,} سکه نقره",
+        f"• 🪙 <b>موجودی سکه طلا:</b> {gold_coins:,} عدد",
+        f"• 🟡 <b>ذخیره طلای خام:</b> {raw_gold:,} گرم",
+        "",
+        "<b>🌾 منابع، ذخایر و مواد راهبردی</b>",
+    ]
+    non_currency = [row for row in resources if row["key"] not in {"money", "gold_coin"} and int(row["amount"]) > 0]
+    if non_currency:
+        for row in sorted(non_currency, key=lambda item: resource_sort_key(item["key"])):
+            key = row["key"]
+            lines.append(f"• {RESOURCE_EMOJIS.get(key, '📦')} <b>{html.escape(resource_label(key))}:</b> {int(row['amount']):,} {html.escape(resource_unit(key))}")
+    else:
+        lines.append("• هنوز ذخیره‌ای از منابع ثبت نشده است.")
+    lines.extend(["", "<b>🏭 صنایع و ساختمان‌های فعال</b>"])
+    if buildings:
+        for row in buildings:
+            key, level = row["key"], int(row["level"])
+            daily = int(BUILDING_DAILY_INCOME.get(key, 0)) * level
+            lines.append(f"• {BUILDING_EMOJIS.get(key, '🏗️')} <b>{html.escape(building_label(key))}</b> — سطح {level} | درآمد {daily:,} سکه نقره/روز")
+    else:
+        lines.append("• هنوز ساختمان فعالی ساخته نشده است.")
+    lines.extend(["", "<b>⚔️ نیروی انسانی و توان نظامی</b>"])
+    if units:
+        lines.append(f"• 🪖 <b>مجموع نیروهای ثبت‌شده:</b> {sum(int(row['amount']) for row in units):,} نفر / واحد")
+        for row in units:
+            lines.append(f"  ↳ {unit_line(row)}")
+    else:
+        lines.append("• نیروی نظامی ثبت‌شده‌ای وجود ندارد.")
+    if equipment:
+        lines.append("• 🛡️ <b>تجهیزات و تسلیحات انبار:</b>")
+        for row in equipment:
+            key = row["key"]
+            lines.append(f"  ↳ {EQUIPMENT_EMOJI.get(key, '📦')} <b>{html.escape(EQUIPMENT_LABELS.get(key, key))}:</b> {int(row['amount']):,} {html.escape(EQUIPMENT_UNITS.get(key, 'عدد'))}")
+    else:
+        lines.append("• تجهیزات ذخیره‌شده‌ای ثبت نشده است.")
+    lines.extend([
+        "",
+        "ℹ️ درآمد مالیاتی بر اساس جمعیت و رضایت فعلی برآورد شده است.",
+        "ℹ️ هزینه نگهداری ارتش، آمادگی رزمی، نشان‌ها و مأموریت‌ها در محاسبات فعلی بازی ثبت نمی‌شوند و برای جلوگیری از نمایش آمار ساختگی درج نشده‌اند.",
+    ])
+    return "\\n".join(lines)
 
 def styled_button(*args, **kwargs):
     """Apply Telegram's official inline-button palette by action semantics."""
@@ -266,18 +334,8 @@ def register(bot, owner_id):
                     else:
                         bot.send_message(m.chat.id,"🏰 هنوز قلمرویی برای شما ثبت نشده است. برای آغاز بازی /start را بفرستید.")
                     return
-                resources=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s",(p["id"],)).fetchall()
-                resources=sorted(resources,key=lambda x:resource_sort_key(x["key"]))
-                units=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s",(p["id"],)).fetchall()
-                units=sorted(units,key=lambda x:unit_sort_key(x["key"]))
-                equipment=c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s",(p["id"],)).fetchall()
-                equipment=sorted(equipment,key=lambda x:equipment_sort_key(x["key"]))
-            resource_lines="\n".join(resource_line(x) for x in resources) or "ثبت نشده"
-            equipment_lines="\n".join(f"{EQUIPMENT_EMOJI.get(x['key'],'📦')} <b>{html.escape(EQUIPMENT_LABELS.get(x['key'],x['key']))}</b>: <b>{x['amount']:,}</b> <i>{EQUIPMENT_UNITS.get(x['key'],'عدد')}</i>" for x in equipment if x["amount"]) or "هنوز تجهیزاتی تولید نشده است."
-            unit_lines="\n".join(unit_line(x) for x in units) or "ثبت نشده"
-            bot.send_message(m.chat.id,
-                f"<b>📊 وضعیت فرمانروایی</b>\n\n<blockquote>🏰 قلمرو: <b>{html.escape(p['realm'])}</b>\n👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر\n🏛 رضایت عمومی: <b>{p['public_morale']}٪</b></blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>{resource_lines}</blockquote>\n⚖️ ارزش مبادله: <b>۱ سکه طلا = ۱۰ سکه نقره</b>\n\n<b>⚔️ نیروها</b>\n<blockquote>{unit_lines}</blockquote>\n\n<b>🛡️ انبار تجهیزات سپاه</b>\n<blockquote>{equipment_lines}</blockquote>",
-                parse_mode="HTML")
+                status_text=country_status_text(c,p)
+            bot.send_message(m.chat.id,status_text,parse_mode="HTML",disable_web_page_preview=True)
         except Exception:
             import logging
             logging.exception("Telegram /status handler failed for user_id=%s",m.from_user.id)
@@ -632,14 +690,10 @@ def register(bot, owner_id):
                     realm_menu(q.message.chat.id,q.from_user.id,q.message.message_id)
                 return
             pid=p["id"]
-            if key in ("realm","stats"):
-                r=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s",(pid,)).fetchall()
-                r=sorted(r,key=lambda x:resource_sort_key(x["key"]))
-                u=c.execute("SELECT key,amount FROM kok_units WHERE player_id=%s",(pid,)).fetchall()
-                u=sorted(u,key=lambda x:unit_sort_key(x["key"]))
-                e=c.execute("SELECT key,amount FROM kok_equipment WHERE player_id=%s",(pid,)).fetchall()
-                e=sorted(e,key=lambda x:equipment_sort_key(x["key"]))
-                txt=f"<b>🏰 {html.escape(p['realm'])}</b>\n\n<blockquote>👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر\n🏛 رضایت عمومی: <b>{p['public_morale']}٪</b></blockquote>\n\n<b>💰 منابع و خزانه</b>\n<blockquote>"+"\n".join(resource_line(x) for x in r)+"</blockquote>\n⚖️ ارزش مبادله: <b>۱ سکه طلا = ۱۰ سکه نقره</b>\n\n<b>⚔️ سپاه و نیروها</b>\n<blockquote>"+"\n".join(unit_line(x) for x in u)+"</blockquote>\n\n<b>🛡️ تجهیزات سپاه</b>\n<blockquote>"+"\n".join(f"{EQUIPMENT_EMOJI.get(x['key'],'📦')} <b>{html.escape(EQUIPMENT_LABELS.get(x['key'],x['key']))}</b>: <b>{x['amount']:,}</b> <i>{EQUIPMENT_UNITS.get(x['key'],'عدد')}</i>" for x in e if x['amount'])+"</blockquote>"
+            if key == "stats":
+                txt=country_status_text(c,p)
+            elif key=="realm":
+                txt=f"<b>🏰 {html.escape(p['realm'])}</b>\\n\\n<blockquote>👑 فرمانروا: <b>{html.escape(p['display_name'])}</b>\\n👥 جمعیت برآوردی: <b>{p['population']:,}</b> نفر\\n🏛 رضایت عمومی: <b>{p['public_morale']}٪</b></blockquote>"
             elif key=="economy":
                 kb=types.InlineKeyboardMarkup(row_width=2)
                 kb.add(styled_button("⛏️ معادن",callback_data="economy:mines"))
