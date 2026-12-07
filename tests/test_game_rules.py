@@ -1,5 +1,5 @@
 import unittest
-from medieval_app.db import RESOURCES, UNITS, BUILDINGS, resource_unit, unit_count_unit, CURRENCY_RATES, resource_sort_key, resource_importance
+from medieval_app.db import RESOURCES, UNITS, BUILDINGS, BUILDING_DAILY_INCOME, resource_unit, unit_count_unit, CURRENCY_RATES, resource_sort_key, resource_importance
 
 class StarterCatalogTests(unittest.TestCase):
     def test_eight_original_resources_keep_their_starting_values(self):
