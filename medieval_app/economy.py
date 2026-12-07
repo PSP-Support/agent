@@ -122,8 +122,9 @@ def settle_cycle(conn, cycle_start):
         equipment_added = {}
 
         # Ironworks: raw ore + coal -> refined iron. Capacity is limited by both inputs.
+        iron_mine_level = next((int(row["level"]) for row in buildings if row["key"] == "iron_mine"), 0)
         furnace_level = next((int(row["level"]) for row in buildings if row["key"] == "iron_factory"), 0)
-        if furnace_level:
+        if furnace_level and iron_mine_level:
             furnace_stock = conn.execute(
                 "SELECT key,amount FROM kok_resources WHERE player_id=%s AND key=ANY(%s) FOR UPDATE",
                 (player["id"], ["raw_iron", "coal"]),
@@ -156,7 +157,10 @@ def settle_cycle(conn, cycle_start):
         forge_rows = conn.execute(
             "SELECT b.level,p.slot,p.product_key FROM kok_buildings b "
             "JOIN kok_blacksmith_products p ON p.player_id=b.player_id "
-            "WHERE b.player_id=%s AND b.key='blacksmith' AND b.level>0 ORDER BY p.slot",
+            "WHERE b.player_id=%s AND b.key='blacksmith' AND b.level>0 "
+            "AND EXISTS (SELECT 1 FROM kok_buildings m WHERE m.player_id=b.player_id AND m.key='iron_mine' AND m.level>0) "
+            "AND EXISTS (SELECT 1 FROM kok_buildings f WHERE f.player_id=b.player_id AND f.key='iron_factory' AND f.level>0) "
+            "ORDER BY p.slot",
             (player["id"],),
         ).fetchall()
         forge_recipes = {
