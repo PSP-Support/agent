@@ -1011,7 +1011,7 @@ def register(bot, owner_id):
                 if not p: raise ValueError("ابتدا قلمرو انتخاب کنید.")
                 current=c.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key=%s FOR UPDATE",(p["id"],name)).fetchone()
                 current_level=int(current["level"]) if current else 0
-                if name in {"bank","blacksmith"} and current_level >= 1:
+                if name == "bank" and current_level >= 1:
                     raise ValueError("این ساختمان فقط یک‌بار قابل ساخت است و امکان ساخت یا ارتقای مجدد ندارد.")
                 costs,product,output=BUILDINGS[name]
                 stock_rows=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s",(p["id"],)).fetchall()
