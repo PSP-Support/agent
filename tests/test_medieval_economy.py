@@ -10,18 +10,20 @@ class SixHourEconomyTests(unittest.TestCase):
         self.assertEqual(gold_coin_income(1000), 100)
         self.assertEqual(gold_coin_income(9), 0)
 
-    def test_cycle_is_aligned_to_six_hour_utc_windows(self):
+    def test_cycle_is_aligned_to_six_hour_iran_windows(self):
         value = datetime(2026, 12, 5, 14, 37, tzinfo=timezone.utc)
-        self.assertEqual(current_cycle(value), datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc))
+        self.assertEqual(current_cycle(value), datetime(2026, 12, 5, 14, 30, tzinfo=timezone.utc))
 
-    def test_cycle_normalizes_offset_aware_datetime_to_utc(self):
+    def test_cycle_normalizes_offset_aware_datetime_to_iran_windows(self):
         from datetime import timedelta
         value = datetime(2026, 12, 5, 16, 20, tzinfo=timezone(timedelta(hours=2)))
-        self.assertEqual(current_cycle(value), datetime(2026, 12, 5, 12, 0, tzinfo=timezone.utc))
+        self.assertEqual(current_cycle(value), datetime(2026, 12, 5, 8, 30, tzinfo=timezone.utc))
 
     def test_every_building_has_a_positive_daily_treasury_income(self):
         self.assertEqual(set(BUILDING_DAILY_INCOME), set(BUILDINGS))
-        self.assertTrue(all(700 <= value <= 12000 for value in BUILDING_DAILY_INCOME.values()))
+        self.assertTrue(all(value > 0 for value in BUILDING_DAILY_INCOME.values()))
+        self.assertEqual(BUILDING_DAILY_INCOME["bank"], 500000)
+        self.assertTrue(all(value <= 12000 for key, value in BUILDING_DAILY_INCOME.items() if key != "bank"))
 
     def test_report_contains_treasury_resources_units_buildings_and_next_payment(self):
         report = {
@@ -32,6 +34,8 @@ class SixHourEconomyTests(unittest.TestCase):
             "money_added": 1500,
             "money_after": 2500,
             "resources_added": {"food": 3000},
+            "resources_consumed": {"raw_iron": 1200, "coal": 300},
+            "equipment_added": {"sword": 10},
             "units_added": {"swordsmen": 500},
             "gold_coin_before": 50, "gold_coin_added": 15, "gold_coin_after": 65,
             "buildings": [{
@@ -49,7 +53,9 @@ class SixHourEconomyTests(unittest.TestCase):
         self.assertIn("خزانه: <b>+400</b>", message)
         self.assertIn("طلا: <b>+40</b>", message)
         self.assertIn("درآمد سکه طلا", message)
-        self.assertIn("18:00 UTC", message)
+        self.assertIn("21:30 به‌وقت ایران", message)
+        self.assertIn("مواد مصرف‌شده در زنجیره تولید", message)
+        self.assertIn("شمشیر", message)
 
 
     def test_public_effect_is_included_in_settlement_report(self):
