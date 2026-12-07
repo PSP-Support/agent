@@ -6,8 +6,8 @@ class StarterCatalogTests(unittest.TestCase):
         original = {"money", "gold", "iron", "stones", "wood", "food", "meat", "clothes"}
         self.assertTrue(original.issubset(RESOURCES))
         self.assertTrue(all(RESOURCES[key] == 2000 for key in original))
-        self.assertTrue({"coal", "silver", "jewelry", "tools", "gold_coin", "copper", "salt", "gems", "lead", "marble"}.issubset(RESOURCES))
-        self.assertTrue(all(RESOURCES[key] == 0 for key in ("coal", "silver", "jewelry", "tools", "gold_coin", "copper", "salt", "gems", "lead", "marble")))
+        self.assertTrue({"coal", "silver", "jewelry", "tools", "gold_coin", "copper", "salt", "gems", "lead", "marble", "raw_iron", "fasteners", "metal_parts"}.issubset(RESOURCES))
+        self.assertTrue(all(RESOURCES[key] == 0 for key in ("coal", "silver", "jewelry", "tools", "gold_coin", "copper", "salt", "gems", "lead", "marble", "raw_iron", "fasteners", "metal_parts")))
     def test_eleven_unit_types_start_at_fifteen_hundred(self):
         self.assertEqual(len(UNITS), 11)
         self.assertTrue(all(v == 1500 for v in UNITS.values()))
@@ -15,6 +15,10 @@ class StarterCatalogTests(unittest.TestCase):
         self.assertGreaterEqual(len(BUILDINGS), 30)
         self.assertTrue(all(cost and output > 0 and product for cost, product, output in BUILDINGS.values()))
         self.assertTrue({"iron_mine", "silver_mine", "copper_mine", "salt_mine", "gem_mine", "lead_mine", "stone_quarry", "marble_quarry"}.issubset(BUILDINGS))
+        self.assertEqual(BUILDINGS["iron_mine"][1], "raw_iron")
+        self.assertEqual(BUILDINGS["iron_factory"][1], "iron")
+        self.assertEqual(BUILDINGS["iron_factory"][2], 1000)
+        self.assertGreater(BUILDING_DAILY_INCOME["bank"], 100000)
 
 class AssetMeasurementTests(unittest.TestCase):
     def test_gold_coin_is_more_valuable_than_silver_coin(self):
@@ -29,7 +33,7 @@ class AssetMeasurementTests(unittest.TestCase):
     def test_resources_have_explicit_measurement_units(self):
         expected = {
             "money": "سکه نقره", "gold_coin": "سکه طلا", "gold": "گرم", "silver": "گرم",
-            "iron": "تن", "stones": "تن", "wood": "متر مربع",
+            "iron": "تن", "raw_iron": "تن", "stones": "تن", "wood": "متر مربع",
             "food": "تن", "meat": "تن", "coal": "تن",
             "clothes": "دست", "jewelry": "قطعه", "tools": "قطعه",
             "copper": "تن", "salt": "تن", "gems": "قیراط", "lead": "تن", "marble": "تن",
