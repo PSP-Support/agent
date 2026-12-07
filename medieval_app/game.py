@@ -1007,7 +1007,7 @@ def register(bot, owner_id):
             if name not in economic_buildings:
                 raise ValueError("این واحد در بخش توسعه اقتصادی قرار ندارد.")
             with connect() as c:
-                p=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+                p=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s FOR UPDATE",(q.from_user.id,)).fetchone()
                 if not p: raise ValueError("ابتدا قلمرو انتخاب کنید.")
                 current=c.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key=%s FOR UPDATE",(p["id"],name)).fetchone()
                 current_level=int(current["level"]) if current else 0
