@@ -17,7 +17,7 @@ UNIT_KEYS = {
     "small_ships", "medium_ships", "large_ships", "caravans",
 }
 RESOURCE_EMOJI = {
-    "money": "🥈", "gold_coin": "🪙", "gold": "🟡", "iron": "⛓️", "stones": "🪨",
+    "money": "🥈", "gold_coin": "🪙", "gold": "🟡", "raw_iron": "🪨", "iron": "⛓️", "stones": "🪨",
     "wood": "🪵", "food": "🌾", "meat": "🥩", "clothes": "🧵",
     "coal": "⚫", "silver": "⚪", "jewelry": "💎", "tools": "🔨", "fasteners": "🔩", "metal_parts": "⚙️",
     "copper": "🟠", "salt": "🧂", "gems": "💠", "lead": "⬛", "marble": "🏛️",
@@ -98,7 +98,7 @@ def settle_cycle(conn, cycle_start):
             cash_income += building_cash
             building_gold = gold_coin_income(building_cash)
             gold_building_income += building_gold
-            if product != "money" and name != "blacksmith":
+            if product != "money" and name not in {"blacksmith", "iron_factory"}:
                 target = units_added if product in UNIT_KEYS else resources_added
                 target[product] = target.get(product, 0) + amount
             else:
@@ -109,7 +109,50 @@ def settle_cycle(conn, cycle_start):
                 "gold_income": building_gold,
             })
 
-        # Configurable forge production: consume a full recipe or skip it.
+        # Credit primary extraction first so downstream processing can use this cycle's ore.
+        for key, amount in resources_added.items():
+            conn.execute(
+                """INSERT INTO kok_resources(player_id,key,amount) VALUES(%s,%s,%s)
+                   ON CONFLICT(player_id,key) DO UPDATE
+                   SET amount=kok_resources.amount+EXCLUDED.amount""",
+                (player["id"], key, amount),
+            )
+
+        production_consumed = {}
+        equipment_added = {}
+
+        # Ironworks: raw ore + coal -> refined iron. Capacity is limited by both inputs.
+        furnace_level = next((int(row["level"]) for row in buildings if row["key"] == "iron_factory"), 0)
+        if furnace_level:
+            furnace_stock = conn.execute(
+                "SELECT key,amount FROM kok_resources WHERE player_id=%s AND key=ANY(%s) FOR UPDATE",
+                (player["id"], ["raw_iron", "coal"]),
+            ).fetchall()
+            furnace_available = {row["key"]: int(row["amount"]) for row in furnace_stock}
+            furnace_batches = min(
+                furnace_level,
+                furnace_available.get("raw_iron", 0) // 1200,
+                furnace_available.get("coal", 0) // 300,
+            )
+            if furnace_batches:
+                ore_used, coal_used, iron_output = 1200 * furnace_batches, 300 * furnace_batches, 1000 * furnace_batches
+                conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key='raw_iron'", (ore_used, player["id"]))
+                conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key='coal'", (coal_used, player["id"]))
+                conn.execute(
+                    """INSERT INTO kok_resources(player_id,key,amount) VALUES(%s,'iron',%s)
+                       ON CONFLICT(player_id,key) DO UPDATE SET amount=kok_resources.amount+EXCLUDED.amount""",
+                    (player["id"], iron_output),
+                )
+                resources_added["iron"] = resources_added.get("iron", 0) + iron_output
+                production_consumed["raw_iron"] = production_consumed.get("raw_iron", 0) + ore_used
+                production_consumed["coal"] = production_consumed.get("coal", 0) + coal_used
+                for item in building_rows:
+                    if item["key"] == "iron_factory":
+                        item["amount"] = iron_output
+                        item["consumed"] = {"raw_iron": ore_used, "coal": coal_used}
+                        break
+
+        # Configurable forge: up to three selected products, each with its own inputs.
         forge_rows = conn.execute(
             "SELECT b.level,p.slot,p.product_key FROM kok_buildings b "
             "JOIN kok_blacksmith_products p ON p.player_id=b.player_id "
@@ -120,29 +163,43 @@ def settle_cycle(conn, cycle_start):
             "tools": ({"iron": 12, "wood": 3, "coal": 5}, 10),
             "fasteners": ({"iron": 12, "coal": 4}, 20),
             "metal_parts": ({"iron": 12, "copper": 8, "coal": 6}, 8),
+            "sword": ({"iron": 20, "wood": 5, "coal": 2}, 10),
         }
         for forge in forge_rows:
-            recipe, output = forge_recipes[forge["product_key"]]
-            batches = int(forge["level"])
+            product_key = forge["product_key"]
+            recipe, output = forge_recipes[product_key]
+            requested_batches = int(forge["level"])
             stocks = conn.execute(
                 "SELECT key,amount FROM kok_resources WHERE player_id=%s AND key=ANY(%s) FOR UPDATE",
                 (player["id"], list(recipe)),
             ).fetchall()
             available = {row["key"]: int(row["amount"]) for row in stocks}
-            if any(available.get(key, 0) < amount * batches for key, amount in recipe.items()):
+            batches = min([requested_batches] + [available.get(key, 0) // amount for key, amount in recipe.items()])
+            if batches < 1:
                 continue
             for key, amount in recipe.items():
-                conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key=%s",
-                             (amount * batches, player["id"], key))
+                used = amount * batches
+                conn.execute(
+                    "UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key=%s",
+                    (used, player["id"], key),
+                )
+                production_consumed[key] = production_consumed.get(key, 0) + used
             produced = output * batches
-            resources_added[forge["product_key"]] = resources_added.get(forge["product_key"], 0) + produced
-        for key, amount in resources_added.items():
-            conn.execute(
-                """INSERT INTO kok_resources(player_id,key,amount) VALUES(%s,%s,%s)
-                   ON CONFLICT(player_id,key) DO UPDATE
-                   SET amount=kok_resources.amount+EXCLUDED.amount""",
-                (player["id"], key, amount),
-            )
+            if product_key == "sword":
+                conn.execute(
+                    """INSERT INTO kok_equipment(player_id,key,amount) VALUES(%s,'sword',%s)
+                       ON CONFLICT(player_id,key) DO UPDATE SET amount=kok_equipment.amount+EXCLUDED.amount""",
+                    (player["id"], produced),
+                )
+                equipment_added["sword"] = equipment_added.get("sword", 0) + produced
+            else:
+                conn.execute(
+                    """INSERT INTO kok_resources(player_id,key,amount) VALUES(%s,%s,%s)
+                       ON CONFLICT(player_id,key) DO UPDATE SET amount=kok_resources.amount+EXCLUDED.amount""",
+                    (player["id"], product_key, produced),
+                )
+                resources_added[product_key] = resources_added.get(product_key, 0) + produced
+
         for key, amount in units_added.items():
             conn.execute(
                 """INSERT INTO kok_units(player_id,key,amount) VALUES(%s,%s,%s)
@@ -209,6 +266,8 @@ def settle_cycle(conn, cycle_start):
             "building_gold_income": gold_building_income,
             "tax_gold_income": tax_gold_income,
             "resources_added": resources_added,
+            "resources_consumed": production_consumed,
+            "equipment_added": equipment_added,
             "public_effect": public_effect,
             "units_added": units_added,
             "buildings": building_rows,
@@ -254,6 +313,11 @@ def _render_report(report):
             lines.append(f"• {RESOURCE_EMOJI.get(key, '📦')} <b>{html.escape(resource_label(key))}</b>: <b>+{amount:,}</b> <i>{html.escape(resource_unit(key))} · اهمیت {resource_importance(key)}٪</i>")
     else:
         lines.append("• در این دوره منبعی تولید نشد.")
+    consumed = report.get("resources_consumed", {})
+    if consumed:
+        lines.extend(["</blockquote>", "", "<b>🔥 مواد مصرف‌شده در زنجیره تولید</b>", "<blockquote>"])
+        for key, amount in sorted(consumed.items(), key=lambda item: resource_sort_key(item[0])):
+            lines.append(f"• {RESOURCE_EMOJI.get(key, '📦')} <b>{html.escape(resource_label(key))}</b>: <b>-{amount:,}</b> <i>{html.escape(resource_unit(key))}</i>")
     lines.extend(["</blockquote>", "", "<b>⚔️ نیروهای آموزش‌دیده / تجهیزات تولیدشده</b>", "<blockquote>"])
     units = report.get("units_added", {})
     if units:
@@ -261,6 +325,9 @@ def _render_report(report):
             lines.append(f"• {UNIT_EMOJI.get(key, '⚔️')} <b>{html.escape(unit_label(key))}</b>: <b>+{amount:,}</b> <i>{html.escape(unit_count_unit(key))}</i>")
     else:
         lines.append("• در این دوره نیروی تازه‌ای تولید نشد.")
+    equipment = report.get("equipment_added", {})
+    for key, amount in equipment.items():
+        lines.append(f"• {EQUIPMENT_EMOJI.get(key, '🛡️')} <b>{html.escape(EQUIPMENT_LABELS.get(key, key))}</b>: <b>+{amount:,}</b> <i>{html.escape(EQUIPMENT_UNITS.get(key, 'عدد'))}</i>")
     lines.extend(["</blockquote>", "", "<b>🏛 رضایت عمومی و وضعیت مردم</b>", "<blockquote>"])
     effect = report.get("public_effect", {})
     if effect:
@@ -294,6 +361,9 @@ def _render_report(report):
             details = [f"خزانه: <b>+{item.get('cash_income', 0):,}</b> <i>سکه نقره</i>", f"طلا: <b>+{item.get('gold_income', 0):,}</b> <i>سکه طلا</i>"]
             if item["amount"]:
                 details.append(f"<b>{html.escape(product_label)}</b>: <b>+{item['amount']:,}</b> <i>{html.escape(product_unit)}</i>")
+            if item.get("consumed"):
+                inputs = "، ".join(f"{resource_label(key)} {amount:,}" for key, amount in item["consumed"].items())
+                details.append(f"مواد ورودی: <b>{html.escape(inputs)}</b>")
             lines.append(f"• <b>{html.escape(building_label(item['key']))}</b> — <b>سطح {item['level']}</b> → " + " | ".join(details))
     else:
         lines.append("• هنوز ساختمان فعالی برای تولید ثبت نشده است.")
