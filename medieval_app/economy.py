@@ -98,7 +98,7 @@ def settle_cycle(conn, cycle_start):
             cash_income += building_cash
             building_gold = gold_coin_income(building_cash)
             gold_building_income += building_gold
-            if product != "money":
+            if product != "money" and name != "blacksmith":
                 target = units_added if product in UNIT_KEYS else resources_added
                 target[product] = target.get(product, 0) + amount
             else:
