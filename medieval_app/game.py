@@ -852,6 +852,10 @@ def register(bot, owner_id):
             level=int(row["level"]) if row else 0
             stock_rows=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s",(player["id"],)).fetchall()
             stock={x["key"]:int(x["amount"]) for x in stock_rows}
+            mine_row=c.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key='iron_mine'",(player["id"],)).fetchone()
+            furnace_row=c.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key='iron_factory'",(player["id"],)).fetchone()
+            mine_level=int(mine_row["level"]) if mine_row else 0
+            furnace_level=int(furnace_row["level"]) if furnace_row else 0
         is_unit=product in UNIT_EMOJIS
         product_name=unit_label(product) if is_unit else resource_label(product)
         product_emoji=UNIT_EMOJIS.get(product,"⚔️") if is_unit else RESOURCE_EMOJIS.get(product,"📦")
@@ -882,7 +886,11 @@ def register(bot, owner_id):
               f"{production_lines}\n\n"
               f"\n\n<b>🧾 منابع موردنیاز برای ایجاد / ارتقا</b>\n<blockquote>{cost_lines}</blockquote>")
         kb=types.InlineKeyboardMarkup(row_width=1)
-        if name == "bank" and level > 0:
+        if name == "iron_factory" and mine_level < 1:
+            kb.add(styled_button("🔒 ابتدا معدن آهن را بسازید",callback_data="build:view:iron_mine"))
+        elif name == "blacksmith" and furnace_level < 1:
+            kb.add(styled_button("🔒 ابتدا کوره آهن‌گدازی را بسازید",callback_data="build:view:iron_factory"))
+        elif name == "bank" and level > 0:
             kb.add(styled_button("✅ خزانه‌داری ساخته شده (فقط یک‌بار)",callback_data="build:view:bank"))
         else:
             kb.add(styled_button("⬆️ ارتقا / ساخت این ساختمان",callback_data="up:"+name))
@@ -1014,6 +1022,14 @@ def register(bot, owner_id):
             with connect() as c:
                 p=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s FOR UPDATE",(q.from_user.id,)).fetchone()
                 if not p: raise ValueError("ابتدا قلمرو انتخاب کنید.")
+                if name == "iron_factory":
+                    mine=c.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key='iron_mine' FOR UPDATE",(p["id"],)).fetchone()
+                    if not mine or int(mine["level"])<1:
+                        raise ValueError("برای ساخت کوره آهن‌گدازی، ابتدا باید معدن آهن را بسازید.")
+                if name == "blacksmith":
+                    furnace=c.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key='iron_factory' FOR UPDATE",(p["id"],)).fetchone()
+                    if not furnace or int(furnace["level"])<1:
+                        raise ValueError("برای ساخت کارگاه آهنگری، ابتدا باید کوره آهن‌گدازی را بسازید.")
                 current=c.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key=%s FOR UPDATE",(p["id"],name)).fetchone()
                 current_level=int(current["level"]) if current else 0
                 if name == "bank" and current_level >= 1:
