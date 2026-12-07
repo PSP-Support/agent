@@ -885,14 +885,14 @@ def register(bot, owner_id):
               f"💵 درآمد طلا در سطح فعلی: <b>+{gold_current:,}</b> <i>سکه طلا</i>"
               f"{production_lines}\n\n"
               f"\n\n<b>🧾 منابع موردنیاز برای ایجاد / ارتقا</b>\n<blockquote>{cost_lines}</blockquote>")
+        if name == "bank" and level > 0:
+            text += "\n\n✅ خزانه‌داری قبلاً ساخته شده و امکان ساخت یا ارتقای مجدد آن وجود ندارد."
         kb=types.InlineKeyboardMarkup(row_width=1)
         if name == "iron_factory" and mine_level < 1:
             kb.add(styled_button("🔒 ابتدا معدن آهن را بسازید",callback_data="build:view:iron_mine"))
         elif name == "blacksmith" and furnace_level < 1:
             kb.add(styled_button("🔒 ابتدا کوره آهن‌گدازی را بسازید",callback_data="build:view:iron_factory"))
-        elif name == "bank" and level > 0:
-            kb.add(styled_button("✅ خزانه‌داری ساخته شده (فقط یک‌بار)",callback_data="build:view:bank"))
-        else:
+        elif not (name == "bank" and level > 0):
             kb.add(styled_button("⬆️ ارتقا / ساخت این ساختمان",callback_data="up:"+name))
         if name == "blacksmith" and level > 0:
             kb.add(styled_button("⚙️ تنظیم محصولات آهنگری",callback_data="forge:home"))
@@ -1012,7 +1012,7 @@ def register(bot, owner_id):
         economic_buildings = {
             "stone_factory", "wood_factory", "iron_factory", "gold_mine",
             "farm", "animal_farm", "clothes_factory", "bank",
-            "coal_mine", "blacksmith", "goldsmith", "silversmith",
+            "coal_mine", "blacksmith",
             "iron_mine", "silver_mine", "copper_mine", "salt_mine",
             "gem_mine", "lead_mine", "stone_quarry", "marble_quarry",
         }
