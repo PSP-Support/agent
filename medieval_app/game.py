@@ -40,7 +40,7 @@ def publish_international(bot, message):
 RESOURCE_EMOJIS = {
     "money": "🥈", "gold_coin": "🪙", "gold": "🟡", "iron": "⛓️", "stones": "🪨",
     "wood": "🪵", "food": "🌾", "meat": "🥩", "clothes": "🧵",
-    "coal": "⚫", "silver": "⚪", "jewelry": "💎", "tools": "🔨", "copper": "🟠", "salt": "🧂", "gems": "💠", "lead": "⬛", "marble": "🏛️",
+    "coal": "⚫", "silver": "⚪", "jewelry": "💎", "tools": "🔨", "fasteners": "🔩", "metal_parts": "⚙️", "copper": "🟠", "salt": "🧂", "gems": "💠", "lead": "⬛", "marble": "🏛️",
 }
 BUILDING_EMOJIS = {
     "stone_factory":"🪨", "wood_factory":"🪵", "iron_factory":"⚒️",
@@ -797,7 +797,7 @@ def register(bot, owner_id):
         category=q.data.split(":",1)[1]
         groups = {
             "mines": ("gold_mine","silver_mine","iron_mine","copper_mine","coal_mine","salt_mine","gem_mine","lead_mine","stone_quarry","marble_quarry"),
-            "workshops": ("stone_factory","wood_factory","iron_factory","farm","animal_farm","clothes_factory","bank","blacksmith","goldsmith","silversmith"),
+            "workshops": ("stone_factory","wood_factory","iron_factory","farm","animal_farm","clothes_factory","bank","blacksmith"),
         }
         labels = {
             "gold_mine":"🪙 معدن طلا", "silver_mine":"🥈 معدن نقره",
@@ -809,7 +809,7 @@ def register(bot, owner_id):
             "iron_factory":"⚒️ کوره آهن‌گری", "farm":"🌾 مزرعه غلات",
             "animal_farm":"🐄 دامداری", "clothes_factory":"🧵 کارگاه پارچه‌بافی",
             "bank":"🏦 خزانه‌داری", "blacksmith":"🔨 کارگاه آهنگری",
-            "goldsmith":"💎 کارگاه زرگری", "silversmith":"🥈 کارگاه نقره‌گری",
+            
         }
         if category not in groups:
             bot.answer_callback_query(q.id,"دسته نامعتبر است.",show_alert=True)
@@ -837,7 +837,7 @@ def register(bot, owner_id):
         economic_buildings = {
             "stone_factory", "wood_factory", "iron_factory", "gold_mine",
             "farm", "animal_farm", "clothes_factory", "bank",
-            "coal_mine", "blacksmith", "goldsmith", "silversmith",
+            "coal_mine", "blacksmith",
             "iron_mine", "silver_mine", "copper_mine", "salt_mine",
             "gem_mine", "lead_mine", "stone_quarry", "marble_quarry",
         }
@@ -878,11 +878,117 @@ def register(bot, owner_id):
               f"{production_lines}\n\n"
               f"\n\n<b>🧾 منابع موردنیاز برای ایجاد / ارتقا</b>\n<blockquote>{cost_lines}</blockquote>")
         kb=types.InlineKeyboardMarkup(row_width=1)
-        kb.add(styled_button("⬆️ ارتقا / ساخت این ساختمان",callback_data="up:"+name))
+        if name == "bank" and level > 0:
+            kb.add(styled_button("✅ خزانه‌داری ساخته شده (فقط یک‌بار)",callback_data="build:view:bank"))
+        else:
+            kb.add(styled_button("⬆️ ارتقا / ساخت این ساختمان",callback_data="up:"+name))
+        if name == "blacksmith" and level > 0:
+            kb.add(styled_button("⚙️ تنظیم محصولات آهنگری",callback_data="forge:home"))
         is_mine=name in {"gold_mine","coal_mine","iron_mine","silver_mine","copper_mine","salt_mine","gem_mine","lead_mine","stone_quarry","marble_quarry"}
         kb.add(styled_button("🔙 بازگشت به "+("معادن" if is_mine else "کارگاه‌ها"),callback_data="economy:mines" if is_mine else "economy:workshops"))
         bot.answer_callback_query(q.id)
         bot.edit_message_text(text,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+
+
+    FORGE_PRODUCTS = {
+        "tools": ("🔨 ابزار آهنی", {"iron": 12, "wood": 3, "coal": 5}, 10),
+        "fasteners": ("🔩 پیچ، مهره و بست فلزی", {"iron": 12, "coal": 4}, 20),
+        "metal_parts": ("⚙️ قطعات فلزی صنعتی", {"iron": 12, "copper": 8, "coal": 6}, 8),
+    }
+
+    def show_forge(chat_id, message_id, user_id):
+        with connect() as conn:
+            player=conn.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(user_id,)).fetchone()
+            if not player:
+                bot.send_message(chat_id,"ابتدا قلمرو خود را ثبت کنید."); return
+            level_row=conn.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key='blacksmith'",(player["id"],)).fetchone()
+            level=int(level_row["level"]) if level_row else 0
+            selected=conn.execute("SELECT slot,product_key FROM kok_blacksmith_products WHERE player_id=%s ORDER BY slot",(player["id"],)).fetchall()
+        if level < 1:
+            bot.send_message(chat_id,"ابتدا کارگاه آهنگری را بسازید."); return
+        slots={int(x["slot"]):x["product_key"] for x in selected}
+        lines=["🔨 <b>تنظیم کارگاه آهنگری</b>",f"سطح کارگاه: <b>{level}</b>","در هر دوره ۶ ساعته، از هر محصول انتخاب‌شده به تعداد سطح کارگاه یک نوبت تولید می‌شود.",""]
+        kb=types.InlineKeyboardMarkup(row_width=1)
+        for slot in (1,2,3):
+            product=slots.get(slot)
+            label=FORGE_PRODUCTS[product][0] if product else "⏸️ غیرفعال"
+            lines.append(f"جایگاه {slot}: <b>{label}</b>")
+            kb.add(styled_button(f"⚙️ تنظیم جایگاه {slot}",callback_data=f"forge:slot:{slot}"))
+        kb.add(styled_button("🔙 بازگشت به کارگاه‌ها",callback_data="economy:workshops"))
+        text="\n".join(lines)
+        try: bot.edit_message_text(text,chat_id,message_id,reply_markup=kb,parse_mode="HTML")
+        except Exception: bot.send_message(chat_id,text,reply_markup=kb,parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data=="forge:home")
+    def forge_home(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id); return
+        bot.answer_callback_query(q.id)
+        show_forge(q.message.chat.id,q.message.message_id,q.from_user.id)
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("forge:slot:"))
+    def forge_slot(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id); return
+        try: slot=int(q.data.rsplit(":",1)[1])
+        except ValueError:
+            bot.answer_callback_query(q.id,"جایگاه نامعتبر است.",show_alert=True); return
+        if slot not in (1,2,3):
+            bot.answer_callback_query(q.id,"جایگاه نامعتبر است.",show_alert=True); return
+        with connect() as conn:
+            player=conn.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            owned=conn.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key='blacksmith'",(player["id"],)).fetchone() if player else None
+            chosen=conn.execute("SELECT product_key FROM kok_blacksmith_products WHERE player_id=%s AND slot=%s",(player["id"],slot)).fetchone() if player else None
+        if not owned or int(owned["level"])<1:
+            bot.answer_callback_query(q.id,"کارگاه آهنگری ساخته نشده است.",show_alert=True); return
+        kb=types.InlineKeyboardMarkup(row_width=1)
+        for key,(label,recipe,output) in FORGE_PRODUCTS.items():
+            kb.add(styled_button(f"{label} · تولید {output} عدد",callback_data=f"forge:set:{slot}:{key}"))
+        if chosen:
+            kb.add(styled_button("🗑️ خالی‌کردن این جایگاه",callback_data=f"forge:clear:{slot}"))
+        kb.add(styled_button("🔙 بازگشت به تنظیم آهنگری",callback_data="forge:home"))
+        bot.answer_callback_query(q.id)
+        bot.edit_message_text(f"جایگاه {slot} را برای تولید کدام محصول تنظیم می‌کنید؟",q.message.chat.id,q.message.message_id,reply_markup=kb)
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("forge:set:"))
+    def forge_set(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id); return
+        try:
+            _,_,slot,key=q.data.split(":")
+            slot=int(slot)
+        except ValueError:
+            bot.answer_callback_query(q.id,"درخواست نامعتبر است.",show_alert=True); return
+        if slot not in (1,2,3) or key not in FORGE_PRODUCTS:
+            bot.answer_callback_query(q.id,"محصول نامعتبر است.",show_alert=True); return
+        label,recipe,output=FORGE_PRODUCTS[key]
+        with connect() as conn:
+            player=conn.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            if not player:
+                bot.answer_callback_query(q.id,"قلمرو پیدا نشد.",show_alert=True); return
+            owned=conn.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key='blacksmith'",(player["id"],)).fetchone()
+            if not owned or int(owned["level"])<1:
+                bot.answer_callback_query(q.id,"کارگاه آهنگری ساخته نشده است.",show_alert=True); return
+            duplicate=conn.execute("SELECT slot FROM kok_blacksmith_products WHERE player_id=%s AND product_key=%s AND slot<>%s",(player["id"],key,slot)).fetchone()
+            if duplicate:
+                bot.answer_callback_query(q.id,"این محصول در جایگاه دیگری تنظیم شده است.",show_alert=True); return
+            conn.execute("INSERT INTO kok_blacksmith_products(player_id,slot,product_key) VALUES(%s,%s,%s) ON CONFLICT(player_id,slot) DO UPDATE SET product_key=EXCLUDED.product_key",(player["id"],slot,key))
+        cost_text="، ".join(f"{amount:,} {resource_label(res)}" for res,amount in recipe.items())
+        bot.answer_callback_query(q.id,"محصول این جایگاه ذخیره شد.")
+        bot.send_message(q.message.chat.id,f"✅ {label} برای جایگاه {slot} تنظیم شد.\nمواد اولیه هر نوبت: {cost_text}\nخروجی هر نوبت: {output:,} عدد")
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("forge:clear:"))
+    def forge_clear(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id); return
+        try: slot=int(q.data.rsplit(":",1)[1])
+        except ValueError:
+            bot.answer_callback_query(q.id,"جایگاه نامعتبر است.",show_alert=True); return
+        with connect() as conn:
+            player=conn.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            if player: conn.execute("DELETE FROM kok_blacksmith_products WHERE player_id=%s AND slot=%s",(player["id"],slot))
+        bot.answer_callback_query(q.id,"جایگاه خالی شد.")
+        show_forge(q.message.chat.id,q.message.message_id,q.from_user.id)
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("up:"))
     def upgrade(q):
@@ -903,6 +1009,10 @@ def register(bot, owner_id):
             with connect() as c:
                 p=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
                 if not p: raise ValueError("ابتدا قلمرو انتخاب کنید.")
+                current=c.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key=%s FOR UPDATE",(p["id"],name)).fetchone()
+                current_level=int(current["level"]) if current else 0
+                if name in {"bank","blacksmith"} and current_level >= 1:
+                    raise ValueError("این ساختمان فقط یک‌بار قابل ساخت است و امکان ساخت یا ارتقای مجدد ندارد.")
                 costs,product,output=BUILDINGS[name]
                 stock_rows=c.execute("SELECT key,amount FROM kok_resources WHERE player_id=%s",(p["id"],)).fetchall()
                 stock={x["key"]:int(x["amount"]) for x in stock_rows}
