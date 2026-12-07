@@ -115,7 +115,7 @@ def country_status_text(conn, player):
         lines.append("• هنوز ساختمان فعالی ساخته نشده است.")
     lines.extend(["", "<b>⚔️ نیروی انسانی و توان نظامی</b>"])
     if units:
-        lines.append(f"• 🪖 <b>مجموع نیروهای ثبت‌شده:</b> {sum(int(row['amount']) for row in units):,} نفر / واحد")
+        lines.append(f"• 🪖 <b>مجموع نیروهای نظامی و پشتیبانی:</b> {sum(int(row['amount']) for row in units):,} واحد")
         for row in units:
             lines.append(f"  ↳ {unit_line(row)}")
     else:
@@ -132,7 +132,7 @@ def country_status_text(conn, player):
         "ℹ️ درآمد مالیاتی بر اساس جمعیت و رضایت فعلی برآورد شده است.",
         "ℹ️ هزینه نگهداری ارتش، آمادگی رزمی، نشان‌ها و مأموریت‌ها در محاسبات فعلی بازی ثبت نمی‌شوند و برای جلوگیری از نمایش آمار ساختگی درج نشده‌اند.",
     ])
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 def styled_button(*args, **kwargs):
     """Apply Telegram's official inline-button palette by action semantics."""
