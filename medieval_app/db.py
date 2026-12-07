@@ -14,7 +14,9 @@ CREATE TABLE IF NOT EXISTS kok_resources(player_id BIGINT REFERENCES kok_players
 CREATE TABLE IF NOT EXISTS kok_units(player_id BIGINT REFERENCES kok_players(id) ON DELETE CASCADE, key TEXT NOT NULL, amount BIGINT NOT NULL DEFAULT 0 CHECK(amount>=0), PRIMARY KEY(player_id,key));
 CREATE TABLE IF NOT EXISTS kok_equipment(player_id BIGINT REFERENCES kok_players(id) ON DELETE CASCADE, key TEXT NOT NULL, amount BIGINT NOT NULL DEFAULT 0 CHECK(amount>=0), PRIMARY KEY(player_id,key));
 CREATE TABLE IF NOT EXISTS kok_buildings(player_id BIGINT REFERENCES kok_players(id) ON DELETE CASCADE, key TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 0 CHECK(level>=0), PRIMARY KEY(player_id,key));
-CREATE TABLE IF NOT EXISTS kok_blacksmith_products(player_id BIGINT NOT NULL REFERENCES kok_players(id) ON DELETE CASCADE, slot SMALLINT NOT NULL CHECK(slot BETWEEN 1 AND 3), product_key TEXT NOT NULL CHECK(product_key IN ('tools','fasteners','metal_parts')), PRIMARY KEY(player_id,slot), UNIQUE(player_id,product_key));
+CREATE TABLE IF NOT EXISTS kok_blacksmith_products(player_id BIGINT NOT NULL REFERENCES kok_players(id) ON DELETE CASCADE, slot SMALLINT NOT NULL CHECK(slot BETWEEN 1 AND 3), product_key TEXT NOT NULL CHECK(product_key IN ('tools','fasteners','metal_parts','sword')), PRIMARY KEY(player_id,slot), UNIQUE(player_id,product_key));
+ALTER TABLE kok_blacksmith_products DROP CONSTRAINT IF EXISTS kok_blacksmith_products_product_key_check;
+ALTER TABLE kok_blacksmith_products ADD CONSTRAINT kok_blacksmith_products_product_key_check CHECK(product_key IN ('tools','fasteners','metal_parts','sword'));
 CREATE TABLE IF NOT EXISTS kok_offers(id BIGSERIAL PRIMARY KEY, seller_id BIGINT REFERENCES kok_players(id), buyer_id BIGINT REFERENCES kok_players(id), resource TEXT NOT NULL, quantity BIGINT NOT NULL CHECK(quantity>0), price BIGINT NOT NULL CHECK(price>=0), status TEXT NOT NULL DEFAULT 'open', created_at TIMESTAMPTZ DEFAULT now());
 CREATE TABLE IF NOT EXISTS kok_trade_offers(id BIGSERIAL PRIMARY KEY, proposer_id BIGINT NOT NULL REFERENCES kok_players(id) ON DELETE CASCADE, target_id BIGINT NOT NULL REFERENCES kok_players(id) ON DELETE CASCADE, give_resource TEXT NOT NULL, give_quantity BIGINT NOT NULL CHECK(give_quantity>0), want_resource TEXT NOT NULL, want_quantity BIGINT NOT NULL CHECK(want_quantity>0), status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','accepted','rejected','cancelled','expired')), created_at TIMESTAMPTZ NOT NULL DEFAULT now(), decided_at TIMESTAMPTZ, CHECK(proposer_id<>target_id), CHECK(give_resource<>want_resource));
 CREATE INDEX IF NOT EXISTS kok_trade_offers_target_idx ON kok_trade_offers(target_id,status,created_at DESC);
@@ -29,11 +31,11 @@ CREATE INDEX IF NOT EXISTS kok_offers_status_idx ON kok_offers(status,created_at
 CREATE TABLE IF NOT EXISTS kok_settlement_runs(id BIGSERIAL PRIMARY KEY, player_id BIGINT NOT NULL REFERENCES kok_players(id) ON DELETE CASCADE, cycle_start TIMESTAMPTZ NOT NULL, report JSONB NOT NULL DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), delivered_at TIMESTAMPTZ, UNIQUE(player_id,cycle_start));
 CREATE INDEX IF NOT EXISTS kok_settlement_pending_idx ON kok_settlement_runs(delivered_at,cycle_start);
 """
-RESOURCES={"money":2000,"gold_coin":0,"food":2000,"wood":2000,"meat":2000,"iron":2000,"gold":2000,"silver":0,"stones":2000,"coal":0,"copper":0,"salt":0,"gems":0,"lead":0,"marble":0,"clothes":2000,"jewelry":0,"tools":0,"fasteners":0,"metal_parts":0}
+RESOURCES={"money":2000,"gold_coin":0,"food":2000,"wood":2000,"meat":2000,"raw_iron":0,"iron":2000,"gold":2000,"silver":0,"stones":2000,"coal":0,"copper":0,"salt":0,"gems":0,"lead":0,"marble":0,"clothes":2000,"jewelry":0,"tools":0,"fasteners":0,"metal_parts":0}
 UNITS={"swordsmen":1500,"gunmen":1500,"cavalry_swordsmen":1500,"cavalry_gunmen":1500,"special_guard":1500,"medium_cannons":1500,"large_cannons":1500,"small_ships":1500,"medium_ships":1500,"large_ships":1500,"caravans":1500}
 
 RESOURCE_LABELS = {
-    "money": "سکه نقره", "gold_coin": "سکه طلا", "gold": "طلای خام", "iron": "آهن",
+    "money": "سکه نقره", "gold_coin": "سکه طلا", "gold": "طلای خام", "raw_iron": "سنگ‌آهن خام", "iron": "آهن خالص",
     "stones": "سنگ", "wood": "چوب", "food": "غلات و آذوقه",
     "meat": "گوشت و دام", "clothes": "پارچه و پوشاک", "coal": "زغال‌سنگ",
     "silver": "نقره خام", "jewelry": "زیورآلات", "tools": "ابزار آهنی", "fasteners": "پیچ، مهره و بست فلزی", "metal_parts": "قطعات فلزی صنعتی", "copper": "مس", "salt": "نمک", "gems": "سنگ‌های قیمتی", "lead": "سرب", "marble": "مرمر",
@@ -96,7 +98,7 @@ UNIT_LABELS = {
 }
 BUILDING_LABELS = {
     "stone_factory": "کارگاه سنگ‌بری", "wood_factory": "کارگاه چوب‌بری",
-    "iron_factory": "کوره آهن‌گری", "gold_mine": "معدن طلا",
+    "iron_factory": "کوره آهن‌گدازی", "gold_mine": "معدن طلا",
     "farm": "مزرعه غلات", "animal_farm": "دامداری",
     "clothes_factory": "کارگاه پارچه‌بافی", "bank": "خزانه‌داری",
     "swordsmen_camp": "اردوگاه شمشیرزنان", "gunmen_camp": "اردوگاه تفنگ‌داران",
@@ -123,7 +125,7 @@ def building_label(key):
 RESOURCE_UNITS = {
     "money": "سکه نقره", "gold_coin": "سکه طلا", "gold": "گرم", "iron": "تن", "stones": "تن",
     "wood": "متر مربع", "food": "تن", "meat": "تن", "clothes": "دست",
-    "coal": "تن", "silver": "گرم", "jewelry": "قطعه", "tools": "قطعه", "fasteners": "قطعه", "metal_parts": "قطعه", "copper": "تن", "salt": "تن", "gems": "قیراط", "lead": "تن", "marble": "تن",
+    "coal": "تن", "raw_iron": "تن", "silver": "گرم", "jewelry": "قطعه", "tools": "قطعه", "fasteners": "قطعه", "metal_parts": "قطعه", "copper": "تن", "salt": "تن", "gems": "قیراط", "lead": "تن", "marble": "تن",
 }
 UNIT_COUNT_UNITS = {
     "swordsmen": "نفر", "gunmen": "نفر", "cavalry_swordsmen": "نفر",
@@ -138,11 +140,11 @@ def resource_unit(key):
 
 def unit_count_unit(key):
     return UNIT_COUNT_UNITS.get(key, "واحد")
-BUILDINGS={"stone_factory":({"wood":500,"money":500},"stones",1500),"wood_factory":({"stones":500,"money":500},"wood",1500),"iron_factory":({"stones":500,"money":500},"iron",1500),"gold_mine":({"wood":500,"stones":500,"money":500},"gold",1500),"farm":({"wood":500,"stones":500},"food",1500),"animal_farm":({"wood":500,"iron":500,"stones":500},"meat",1500),"clothes_factory":({"gold":500,"money":500,"stones":500},"clothes",1500),"bank":({"iron":20000,"wood":20000,"stones":30000,"gold":5000,"silver":8000,"coal":5000},"money",1500),"swordsmen_camp":({"money":500,"stones":500,"wood":500},"swordsmen",500),"gunmen_camp":({"money":500,"gold":500,"iron":500},"gunmen",500),"cavalry_swordsmen_camp":({"iron":500,"gold":250,"stones":500,"money":250},"cavalry_swordsmen",500),"cavalry_gunmen_camp":({"gold":800,"stones":800,"money":500},"cavalry_gunmen",500),"special_guard_camp":({"money":1000,"stones":1000,"wood":1000},"special_guard",500),"medium_cannon_factory":({"iron":500,"money":250,"wood":250},"medium_cannons",1500),"large_cannon_factory":({"iron":500,"stones":500,"money":250,"gold":200},"large_cannons",1500),"small_shipyard":({"iron":200,"wood":200,"money":200},"small_ships",500),"medium_shipyard":({"iron":500,"wood":500,"money":500},"medium_ships",500),"large_shipyard":({"iron":1000,"wood":1000,"money":1000},"large_ships",500),
+BUILDINGS={"stone_factory":({"wood":500,"money":500},"stones",1500),"wood_factory":({"stones":500,"money":500},"wood",1500),"iron_factory":({"stones":800,"wood":500,"money":900},"iron",1000),"gold_mine":({"wood":500,"stones":500,"money":500},"gold",1500),"farm":({"wood":500,"stones":500},"food",1500),"animal_farm":({"wood":500,"iron":500,"stones":500},"meat",1500),"clothes_factory":({"gold":500,"money":500,"stones":500},"clothes",1500),"bank":({"iron":20000,"wood":20000,"stones":30000,"gold":5000,"silver":8000,"coal":5000},"money",1500),"swordsmen_camp":({"money":500,"stones":500,"wood":500},"swordsmen",500),"gunmen_camp":({"money":500,"gold":500,"iron":500},"gunmen",500),"cavalry_swordsmen_camp":({"iron":500,"gold":250,"stones":500,"money":250},"cavalry_swordsmen",500),"cavalry_gunmen_camp":({"gold":800,"stones":800,"money":500},"cavalry_gunmen",500),"special_guard_camp":({"money":1000,"stones":1000,"wood":1000},"special_guard",500),"medium_cannon_factory":({"iron":500,"money":250,"wood":250},"medium_cannons",1500),"large_cannon_factory":({"iron":500,"stones":500,"money":250,"gold":200},"large_cannons",1500),"small_shipyard":({"iron":200,"wood":200,"money":200},"small_ships",500),"medium_shipyard":({"iron":500,"wood":500,"money":500},"medium_ships",500),"large_shipyard":({"iron":1000,"wood":1000,"money":1000},"large_ships",500),
 "coal_mine":({"wood":700,"iron":300,"money":800},"coal",1800),
 "blacksmith":({"iron":900,"coal":500,"money":900},"tools",900),
 "goldsmith":({"gold":700,"silver":300,"coal":250,"money":1200},"jewelry",450),
-"silversmith":({"silver":700,"coal":250,"money":900},"jewelry",350), "iron_mine":({"wood":500,"stones":700,"money":650},"iron",1300), "silver_mine":({"wood":700,"iron":350,"stones":500,"money":900},"silver",650), "copper_mine":({"wood":450,"iron":250,"stones":400,"money":550},"copper",1100), "salt_mine":({"wood":350,"stones":450,"money":400},"salt",1400), "gem_mine":({"wood":900,"iron":500,"stones":700,"money":1400},"gems",120), "lead_mine":({"wood":500,"iron":300,"stones":450,"money":600},"lead",900), "stone_quarry":({"wood":300,"money":350},"stones",2200), "marble_quarry":({"wood":600,"iron":250,"stones":300,"money":750},"marble",700)}
+"silversmith":({"silver":700,"coal":250,"money":900},"jewelry",350), "iron_mine":({"wood":500,"stones":700,"money":650},"raw_iron",1500), "silver_mine":({"wood":700,"iron":350,"stones":500,"money":900},"silver",650), "copper_mine":({"wood":450,"iron":250,"stones":400,"money":550},"copper",1100), "salt_mine":({"wood":350,"stones":450,"money":400},"salt",1400), "gem_mine":({"wood":900,"iron":500,"stones":700,"money":1400},"gems",120), "lead_mine":({"wood":500,"iron":300,"stones":450,"money":600},"lead",900), "stone_quarry":({"wood":300,"money":350},"stones",2200), "marble_quarry":({"wood":600,"iron":250,"stones":300,"money":750},"marble",700)}
 
 def connect():
     s=load(); kwargs={"row_factory":dict_row,"connect_timeout":10}
@@ -206,7 +208,7 @@ BUILDING_DAILY_INCOME = {
 # One gold coin is worth ten silver coins in the game economy.
 CURRENCY_RATES = {"money": 1, "gold_coin": 10}
 RESOURCE_IMPORTANCE = {
-    "money": 100, "gold_coin": 98, "food": 96, "iron": 92,
+    "money": 100, "gold_coin": 98, "food": 96, "iron": 92, "raw_iron": 91,
     "wood": 88, "meat": 84, "gold": 80, "silver": 78,
     "coal": 74, "stones": 70, "copper": 66, "salt": 62,
     "lead": 58, "marble": 54, "gems": 52, "clothes": 50,
