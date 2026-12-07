@@ -890,6 +890,8 @@ def register(bot, owner_id):
         kb=types.InlineKeyboardMarkup(row_width=1)
         if name == "iron_factory" and mine_level < 1:
             kb.add(styled_button("🔒 ابتدا معدن آهن را بسازید",callback_data="build:view:iron_mine"))
+        elif name == "blacksmith" and mine_level < 1:
+            kb.add(styled_button("🔒 ابتدا معدن آهن را بسازید",callback_data="build:view:iron_mine"))
         elif name == "blacksmith" and furnace_level < 1:
             kb.add(styled_button("🔒 ابتدا کوره آهن‌گدازی را بسازید",callback_data="build:view:iron_factory"))
         elif not (name == "bank" and level > 0):
@@ -1027,6 +1029,9 @@ def register(bot, owner_id):
                     if not mine or int(mine["level"])<1:
                         raise ValueError("برای ساخت کوره آهن‌گدازی، ابتدا باید معدن آهن را بسازید.")
                 if name == "blacksmith":
+                    mine=c.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key='iron_mine' FOR UPDATE",(p["id"],)).fetchone()
+                    if not mine or int(mine["level"])<1:
+                        raise ValueError("برای ساخت کارگاه آهنگری، ابتدا باید معدن آهن را بسازید.")
                     furnace=c.execute("SELECT level FROM kok_buildings WHERE player_id=%s AND key='iron_factory' FOR UPDATE",(p["id"],)).fetchone()
                     if not furnace or int(furnace["level"])<1:
                         raise ValueError("برای ساخت کارگاه آهنگری، ابتدا باید کوره آهن‌گدازی را بسازید.")
