@@ -127,7 +127,6 @@ const frameTelegramText = (text) => {
 const formatTelegramCard = (payload, textKey, entitiesKey) => {
   const text = payload?.[textKey];
   if (typeof text !== "string" || !text.trim()) return payload;
-  if (/<blockquote(?:\\s|>)/i.test(text)) return payload;
   const parseMode = String(payload.parse_mode || "").toLowerCase();
   if (parseMode === "html") {
     return { ...payload, [textKey]: frameTelegramText(text) };
