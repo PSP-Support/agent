@@ -508,7 +508,7 @@ async function edit(ctx, text, markup = main()) {
     if (!String(e).includes("message is not modified")) await say(ctx, text, markup);
   }
 }
-async function sendStatusReport(ctx, report) {
+async function sendStatusReport(ctx, report, replyMarkup = nation()) {
   const maxLength = 3500;
   const chunks = [];
   let chunk = "";
@@ -546,7 +546,7 @@ async function sendStatusReport(ctx, report) {
     });
   };
 
-  await sendRichReport(chunks[0], nation());
+  await sendRichReport(chunks[0], replyMarkup);
   for (let i = 1; i < chunks.length; i++) {
     await sendRichReport(chunks[i]);
   }
