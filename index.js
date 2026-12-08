@@ -528,9 +528,32 @@ async function sendStatusReport(ctx, report) {
   }
   if (chunk) chunks.push(chunk);
   if (!chunks.length) return;
-  await edit(ctx, chunks[0], nation());
+
+  // Send a fresh native Rich Message instead of editing the old plain-text menu.
+  // This guarantees Telegram receives the rich_message field on the report path.
+  const sendRichReport = (text, replyMarkup) => {
+    const safeHtml = text.replace(/<\/?blockquote(?:\s+[^>]*)?>/gi, "");
+    return ctx.api.sendRichMessage(ctx.chat.id, {
+      rich_message: {
+        html: `<table bordered><tr><td>${safeHtml}</td></tr></table>`,
+        is_rtl: true,
+      },
+      ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+    });
+  };
+
+  await sendRichReport(chunks[0], nation());
   for (let i = 1; i < chunks.length; i++) {
-    await ctx.reply(chunks[i], { parse_mode: "HTML" });
+    await sendRichReport(chunks[i]);
+  }
+
+  // Remove the previous callback-menu message only after the rich report is sent.
+  if (ctx.callbackQuery?.message) {
+    try {
+      await ctx.deleteMessage();
+    } catch (error) {
+      console.warn("Could not remove previous status menu:", error.message);
+    }
   }
 }
 const forceBases = {
