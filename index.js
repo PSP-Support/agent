@@ -3952,7 +3952,15 @@ bot.callbackQuery(/^ledger$/, async (ctx) => {
     r.rows.length
       ? "<blockquote><b>📒 دفتر کل خزانه</b>\n━━━━━━━━━━━━━━━━━━\n" +
           r.rows
-            .map((x) => "🧾 <b>" + x.description + "</b>\nتغییر موجودی: " + money(x.amount) + "\nمانده پس از عملیات: " + money(x.balance))
+            .map(
+              (x) =>
+                "🧾 <b>" +
+                x.description +
+                "</b>\nتغییر موجودی: " +
+                money(x.amount) +
+                "\nمانده پس از عملیات: " +
+                money(x.balance),
+            )
             .join("\n\n━━━━━━━━━━━━━━━━━━\n\n") +
           "\n━━━━━━━━━━━━━━━━━━</blockquote>"
       : "<blockquote>📒 دفتر حساب خالی است.</blockquote>",
