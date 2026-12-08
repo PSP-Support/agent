@@ -37,22 +37,29 @@ header(){
   d="$(df -P "$APP_DIR" | awk 'NR==2 {gsub(/%/,"",$5);print $5}')"
   c="$(top -bn1 2>/dev/null | awk -F'[, ]+' '/Cpu\(s\)/ {for(i=1;i<=NF;i++)if($i=="id"){printf "%d",100-$(i-1);exit}}')"
   l="$(awk '{print $1}' /proc/loadavg)"; ip="$(hostname -I | awk '{print $1}')"
-  printf '%s╭──────────── KING OF KINGS ────────────╮%s\n' "$C" "$Z"
-  printf '│       SERVER CONTROL CENTER           │\n'
+  printf '%s╭───────────────────────────────────────╮%s\n' "$C" "$Z"
+  printf '│             KING OF KINGS             │\n'
+  printf '│          SERVER CONTROL CENTER        │\n'
   printf '├───────────────────────────────────────┤\n'
-  printf '│ BOT/PANEL  %-12s DATABASE %-8s│\n' "$(state bot)" "$(state db)"
-  printf '│ NGINX      %-12s TELEGRAM %-8s│\n' "$(sysstate nginx)" "UNKNOWN"
+  printf '│ BOT/PANEL: %-10s DATABASE: %-8s│\n' "$(state bot)" "$(state db)"
+  printf '│ NGINX:     %-10s TELEGRAM: UNKNOWN  │\n' "$(sysstate nginx)"
   printf '├───────────────────────────────────────┤\n'
-  printf '│ RAM %s%%  DISK %s%%  CPU %s%% LOAD %s │\n' "${m:-?}" "${d:-?}" "${c:-?}" "${l:-?}"
-  printf '│ IP: %-33s│\n' "${ip:-?}"
+  printf '│ RAM: %-3s%%  DISK: %-3s%%  CPU: %-3s%%    │\n' "${m:-?}" "${d:-?}" "${c:-?}"
+  printf '│ LOAD: %-6s  IP: %-22s│\n' "${l:-?}" "${ip:-?}"
   printf '├───────────────────────────────────────┤\n'
-  printf '│ [1] Start Services  [2] Restart Services │\n'
-  printf '│ [3] Stop Services        [4] Update main │\n'
-  printf '│ [5] Check Updates    [6] Database Backup    │\n'
-  printf '│ [7] Restore Backup         [8] Backup History    │\n'
-  printf '│ [9] View Logs      [10] Health Check    │\n'
-  printf '│ [11] Server Info        [12] Project Settings  │\n'
-  printf '│ [0] Exit                                  │\n'
+  printf '│ [1]  Start Services                   │\n'
+  printf '│ [2]  Restart Services                 │\n'
+  printf '│ [3]  Stop Services                    │\n'
+  printf '│ [4]  Update main                      │\n'
+  printf '│ [5]  Check Updates                    │\n'
+  printf '│ [6]  Database Backup                  │\n'
+  printf '│ [7]  Restore Backup                   │\n'
+  printf '│ [8]  Backup History                   │\n'
+  printf '│ [9]  View Logs                        │\n'
+  printf '│ [10] Health Check                     │\n'
+  printf '│ [11] Server Info                      │\n'
+  printf '│ [12] Project Settings                 │\n'
+  printf '│ [0]  Exit                             │\n'
   printf '╰───────────────────────────────────────╯\n'
 }
 update(){
