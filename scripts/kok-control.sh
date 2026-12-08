@@ -23,6 +23,52 @@ backup(){
     chmod 600 "$f"; ok "Safety backup saved: $f"
   else rm -f "$f"; err "Safety backup failed."; return 1; fi
 }
+send_backup_telegram(){
+  local file="$1" name
+  name="$(basename "$file")"
+  echo "Sending backup to the Telegram owner account..."
+  if docker compose exec -T bot python3 - "$name" <<'PYTELEGRAM'
+import json, os, pathlib, sys, urllib.request, uuid
+name = pathlib.Path(sys.argv[1]).name
+path = pathlib.Path("/backups") / name
+token = (os.getenv("BOT_TOKEN") or "").strip()
+chat_id = (os.getenv("OWNER_TELEGRAM_ID") or "").strip()
+if not token or not chat_id:
+    raise SystemExit("BOT_TOKEN or OWNER_TELEGRAM_ID is not configured in the bot container.")
+if not path.is_file():
+    raise SystemExit("Backup file is not available in the bot container.")
+size = path.stat().st_size
+if size > 50 * 1024 * 1024:
+    raise SystemExit("Backup exceeds Telegram Bot API document size limit (50 MB). Local backup was retained.")
+boundary = "----KOKBackup" + uuid.uuid4().hex
+caption = "King of Kings database backup: " + name
+parts = []
+def field(key, value):
+    parts.append((f"--{boundary}\r\nContent-Disposition: form-data; name=\"{key}\"\r\n\r\n{value}\r\n").encode())
+field("chat_id", chat_id)
+field("caption", caption)
+parts.append((f"--{boundary}\r\nContent-Disposition: form-data; name=\"document\"; filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n").encode())
+parts.append(path.read_bytes())
+parts.append(f"\r\n--{boundary}--\r\n".encode())
+body = b"".join(parts)
+request = urllib.request.Request(
+    f"https://api.telegram.org/bot{token}/sendDocument",
+    data=body,
+    headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+    method="POST",
+)
+with urllib.request.urlopen(request, timeout=120) as response:
+    result = json.loads(response.read().decode("utf-8"))
+if not result.get("ok"):
+    raise SystemExit("Telegram rejected the backup document.")
+print("Backup delivered to Telegram successfully.")
+PYTELEGRAM
+  then
+    ok "Telegram delivery completed."
+  else
+    err "Telegram delivery failed. The local backup is safe in the backup directory."
+  fi
+}
 backup_menu(){
   local choice stamp f tmp
   mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
@@ -53,6 +99,7 @@ PYJSON
       if docker compose exec -T db pg_dump -U shah -d shah -Fc >"$f" && [[ -s "$f" ]]; then chmod 600 "$f"; ok "Custom backup saved: $f"; else rm -f "$f"; err "Custom backup failed."; return 1; fi;;
     *) err "Invalid backup format."; return 1;;
   esac
+  send_backup_telegram "$f"
 }
 health(){
   echo; printf "Bot/Panel: "; state bot; echo
