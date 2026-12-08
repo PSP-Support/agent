@@ -532,7 +532,10 @@ async function sendStatusReport(ctx, report) {
   // Send a fresh native Rich Message instead of editing the old plain-text menu.
   // This guarantees Telegram receives the rich_message field on the report path.
   const sendRichReport = (text, replyMarkup) => {
-    const safeHtml = text.replace(/<\/?blockquote(?:\s+[^>]*)?>/gi, "");
+    // Rich HTML table cells accept inline formatting; preserve report line breaks explicitly.
+    const safeHtml = text
+      .replace(/<\/?blockquote(?:\s+[^>]*)?>/gi, "")
+      .replace(/\r?\n/g, "<br/>");
     return ctx.api.callApi("sendRichMessage", {
       chat_id: ctx.chat.id,
       rich_message: {
@@ -1116,7 +1119,7 @@ bot.command("status", async (ctx) => {
     return;
   }
   const p = await ready(ctx);
-  if (p) await say(ctx, await status(p), nation());
+  if (p) await sendStatusReport(ctx, await status(p));
 });
 bot.command("help", async (ctx) => {
   await say(
@@ -1951,7 +1954,7 @@ bot.on("message:text", async (ctx) => {
       return;
     }
     if (k === "status") {
-      await ctx.reply(await status(p), { parse_mode: "HTML", reply_markup: nationReply() });
+      await sendStatusReport(ctx, await status(p), nationReply());
       return;
     }
     if (k === "money") {
