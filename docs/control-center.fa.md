@@ -9,7 +9,7 @@
 ```bash
 cd /opt/king-of-kings
 sudo git pull --ff-only origin main
-sudo install -m 0755 scripts/kok-control.sh /usr/local/bin/kok-control
+sudo install -m 0755 scripts/kok-control.sh /usr/local/bin/sudo kok-control
 ```
 
 سپس از هر مسیر اجرا کنید:
