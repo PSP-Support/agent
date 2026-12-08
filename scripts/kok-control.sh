@@ -13,7 +13,9 @@ confirm(){ local a; read -r -p "$1 (y/N): " a; [[ "$a" == y || "$a" == Y ]]; }
 ok(){ printf '%s●%s %s\n' "$G" "$Z" "$1"; }
 err(){ printf '%s●%s %s\n' "$R" "$Z" "$1"; }
 state(){ local s; s="$(docker compose ps --format '{{.Service}} {{.State}}' 2>/dev/null | awk -v n="$1" '$1==n {print $2;exit}')"; [[ "$s" == running ]] && printf '%sRUNNING%s' "$G" "$Z" || printf '%sSTOPPED%s' "$R" "$Z"; }
+state_plain(){ local s; s="$(docker compose ps --format '{{.Service}} {{.State}}' 2>/dev/null | awk -v n="$1" '$1==n {print $2;exit}')"; [[ "$s" == running ]] && printf 'RUNNING' || printf 'STOPPED'; }
 sysstate(){ systemctl is-active --quiet "$1" 2>/dev/null && printf '%sACTIVE%s' "$G" "$Z" || printf '%sINACTIVE%s' "$R" "$Z"; }
+sysstate_plain(){ systemctl is-active --quiet "$1" 2>/dev/null && printf 'ACTIVE' || printf 'INACTIVE'; }
 backup(){
   mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
   local f="$BACKUP_DIR/kok-full-$(date -u +%Y%m%d-%H%M%S).dump"
@@ -68,14 +70,14 @@ header(){
   c="$(top -bn1 2>/dev/null | awk -F'[, ]+' '/Cpu\(s\)/ {for(i=1;i<=NF;i++)if($i=="id"){printf "%d",100-$(i-1);exit}}')"
   l="$(awk '{print $1}' /proc/loadavg)"; ip="$(hostname -I | awk '{print $1}')"
   printf '%s╭───────────────────────────────────────╮%s\n' "$C" "$Z"
-  printf '│             KING OF KINGS             │\n'
-  printf '│          SERVER CONTROL CENTER        │\n'
+  printf '│            KING OF KINGS             │\n'
+  printf '│        SERVER CONTROL CENTER        │\n'
   printf '├───────────────────────────────────────┤\n'
-  printf '│ BOT/PANEL: %-10s DATABASE: %-8s│\n' "$(state bot)" "$(state db)"
-  printf '│ NGINX:     %-10s TELEGRAM: UNKNOWN  │\n' "$(sysstate nginx)"
+  printf '│ %-35s │\n' "BOT: $(state_plain bot)  DB: $(state_plain db)"
+  printf '│ %-35s │\n' "NGINX: $(sysstate_plain nginx)  TG: UNKNOWN"
   printf '├───────────────────────────────────────┤\n'
-  printf '│ RAM: %-3s%%  DISK: %-3s%%  CPU: %-3s%%    │\n' "${m:-?}" "${d:-?}" "${c:-?}"
-  printf '│ LOAD: %-6s  IP: %-22s│\n' "${l:-?}" "${ip:-?}"
+  printf '│ %-35s │\n' "RAM: ${m:-?}%  DISK: ${d:-?}%  CPU: ${c:-?}%"
+  printf '│ %-35s │\n' "LOAD: ${l:-?}  IP: ${ip:-?}"
   printf '├───────────────────────────────────────┤\n'
   printf '│ [1]  Start Services                   │\n'
   printf '│ [2]  Restart Services                 │\n'
