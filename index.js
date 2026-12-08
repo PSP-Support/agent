@@ -164,17 +164,17 @@ const entitiesToRichHtml = (text, entities) => {
 
 const normalizeRichHtml = (value) =>
   String(value)
-    .replace(/<br\\s*\\/?\\s*>/gi, "\\n")
-    .replace(/<\\/(?:p|div|h[1-6]|li|blockquote|ul|ol|pre)>/gi, "\\n")
-    .replace(/<(?:p|div|h[1-6])(?:\\s+[^>]*)?>/gi, "")
-    .replace(/<li(?:\\s+[^>]*)?>/gi, "• ")
-    .replace(/<\\/?(?:ul|ol)(?:\\s+[^>]*)?>/gi, "")
-    .replace(/<hr\\s*\\/?\\s*>/gi, "\\n──────────\\n")
-    .replace(/<blockquote(?:\\s+[^>]*)?>/gi, "")
-    .replace(/<span\\s+class=["']tg-spoiler["']\\s*>/gi, "<tg-spoiler>")
-    .replace(/<\\/span>/gi, "</tg-spoiler>")
-    .replace(/<pre(?:\\s+[^>]*)?>/gi, "")
-    .replace(/<\\/pre>/gi, "");
+    .replace(/<br\s*\/?\s*>/gi, "\n")
+    .replace(/<\/(?:p|div|h[1-6]|li|blockquote|ul|ol|pre)>/gi, "\n")
+    .replace(/<(?:p|div|h[1-6])(?:\s+[^>]*)?>/gi, "")
+    .replace(/<li(?:\s+[^>]*)?>/gi, "• ")
+    .replace(/<\/?(?:ul|ol)(?:\s+[^>]*)?>/gi, "")
+    .replace(/<hr\s*\/?\s*>/gi, "\n──────────\n")
+    .replace(/<blockquote(?:\s+[^>]*)?>/gi, "")
+    .replace(/<span\s+class=["']tg-spoiler["']\s*>/gi, "<tg-spoiler>")
+    .replace(/<\/span>/gi, "</tg-spoiler>")
+    .replace(/<pre(?:\s+[^>]*)?>/gi, "")
+    .replace(/<\/pre>/gi, "");
 
 const toRichMessage = (payload, textKey, entitiesKey) => {
   const text = payload?.[textKey];
