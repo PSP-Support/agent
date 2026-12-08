@@ -104,6 +104,39 @@ const backupOptions = {
 if (!backupOptions.passphrase && !isTest)
   console.warn("BACKUP_PASSPHRASE is empty; backup files will not be encrypted.");
 bot.use(createCallbackGuard());
+// Give player and in-bot administration messages a consistent Telegram card treatment.
+// HTML messages use Telegram's blockquote tag; plain-text messages use a blockquote entity.
+bot.use(async (ctx, next) => {
+  const formatCard = (text, options = {}) => {
+    if (typeof text !== "string" || !text.trim()) return { text, options };
+    if (/<blockquote(?:\\s|>)/i.test(text)) return { text, options };
+    if (options.parse_mode === "HTML") {
+      return { text: "<blockquote>" + text + "</blockquote>", options };
+    }
+    if (options.parse_mode) return { text, options };
+    return {
+      text,
+      options: {
+        ...options,
+        entities: [
+          ...(Array.isArray(options.entities) ? options.entities : []),
+          { type: "blockquote", offset: 0, length: text.length },
+        ],
+      },
+    };
+  };
+  const reply = ctx.reply.bind(ctx);
+  ctx.reply = (text, options = {}) => {
+    const formatted = formatCard(text, options);
+    return reply(formatted.text, formatted.options);
+  };
+  const editMessageText = ctx.editMessageText.bind(ctx);
+  ctx.editMessageText = (text, options = {}) => {
+    const formatted = formatCard(text, options);
+    return editMessageText(formatted.text, formatted.options);
+  };
+  await next();
+});
 // Enforce admin roles centrally so legacy callback buttons cannot bypass the permission matrix.
 bot.use(async (ctx, next) => {
   const data = String(ctx.callbackQuery?.data || "");
