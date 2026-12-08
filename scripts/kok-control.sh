@@ -71,13 +71,13 @@ header(){
   l="$(awk '{print $1}' /proc/loadavg)"; ip="$(hostname -I | awk '{print $1}')"
   printf '%s╭───────────────────────────────────────╮%s\n' "$C" "$Z"
   printf '│             KING OF KINGS             │\n'
-  printf '│        SERVER CONTROL CENTER        │\n'
+  printf '│         SERVER CONTROL CENTER         │\n'
   printf '├───────────────────────────────────────┤\n'
   printf '│ %-37s │' "BOT: $(state_plain bot)  DB: $(state_plain db)"
-  printf '│ %-35s │\n' "NGINX: $(sysstate_plain nginx)  TG: UNKNOWN"
+  printf '│ %-37s │\n' "NGINX: $(sysstate_plain nginx)  TG: UNKNOWN"
   printf '├───────────────────────────────────────┤\n'
-  printf '│ %-35s │\n' "RAM: ${m:-?}%  DISK: ${d:-?}%  CPU: ${c:-?}%"
-  printf '│ %-35s │\n' "LOAD: ${l:-?}  IP: ${ip:-?}"
+  printf '│ %-37s │\n' "RAM: ${m:-?}%  DISK: ${d:-?}%  CPU: ${c:-?}%"
+  printf '│ %-37s │\n' "LOAD: ${l:-?}  IP: ${ip:-?}"
   printf '├───────────────────────────────────────┤\n'
   printf '│ [1]  Start Services                   │\n'
   printf '│ [2]  Restart Services                 │\n'
