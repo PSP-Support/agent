@@ -129,16 +129,21 @@ bot.api.config.use((prev, method, payload, signal) => {
   if (method === "sendMessage" || method === "editMessageText") {
     nextPayload = formatTelegramCard(payload, "text", "entities");
   } else if (
-    ["sendPhoto", "sendVideo", "sendAnimation", "sendDocument", "sendAudio",
-      "sendVoice", "editMessageCaption"].includes(method)
+    [
+      "sendPhoto",
+      "sendVideo",
+      "sendAnimation",
+      "sendDocument",
+      "sendAudio",
+      "sendVoice",
+      "editMessageCaption",
+    ].includes(method)
   ) {
     nextPayload = formatTelegramCard(payload, "caption", "caption_entities");
   } else if (method === "sendMediaGroup" && Array.isArray(payload.media)) {
     nextPayload = {
       ...payload,
-      media: payload.media.map((item) =>
-        formatTelegramCard(item, "caption", "caption_entities"),
-      ),
+      media: payload.media.map((item) => formatTelegramCard(item, "caption", "caption_entities")),
     };
   }
   return prev(method, nextPayload, signal);
