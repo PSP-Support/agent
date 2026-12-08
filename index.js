@@ -1922,7 +1922,7 @@ bot.on("message:text", async (ctx) => {
     if (k === "money") {
       const d = calcEconomy(p, economyScale);
       await ctx.reply(
-        `<b>💰 خزانه و دفتر حساب</b>\nمانده: ${money(p.treasury)}\nدرآمد روزانه: ${money(d.income)}\nهزینه‌ی روزانه: ${money(d.expense)}`,
+        `<blockquote><b>💰 خزانه‌داری امپراتوری</b>\n━━━━━━━━━━━━━━━━━━\n💰 <b>موجودی خزانه</b>\n${money(p.treasury)}\n\n📈 <b>درآمد روزانه</b>\n${money(d.income)}\n━━━━━━━━━━━━━━━━━━\n📊 <b>وضعیت مالی</b>\nهزینه نقدی روزانه ثابت اعمال نمی‌شود.</blockquote>`,
         { parse_mode: "HTML", reply_markup: nationReply() },
       );
       await ctx.reply("دفتر حساب:", {
@@ -2876,7 +2876,7 @@ bot.callbackQuery(
     if (s === "money")
       return edit(
         ctx,
-        `<b>💰 خزانه و دفتر حساب</b>\nمانده: ${money(p.treasury)}\nدرآمد روزانه‌ی قابل دریافت: ${money(d.income)}\n\n💡 هزینه‌ی نقدی روزانه وجود ندارد؛ خزانه برای ارتقای کشور، ساخت سازه‌ها و خرید استفاده می‌شود. منابع در هر نوبت بر اساس جمعیت و دارایی‌ها مصرف می‌شوند.`,
+        `<blockquote><b>💰 خزانه‌داری امپراتوری</b>\n━━━━━━━━━━━━━━━━━━\n💰 <b>موجودی خزانه</b>\n${money(p.treasury)}\n\n📈 <b>درآمد روزانه قابل دریافت</b>\n${money(d.income)}\n━━━━━━━━━━━━━━━━━━\n🏛️ <b>کاربرد خزانه</b>\nساخت‌وساز، توسعه کشور و خرید منابع\n\nℹ️ هزینه نقدی روزانه ثابت اعمال نمی‌شود؛ منابع بر اساس جمعیت و دارایی‌ها مصرف می‌شوند.</blockquote>`,
         playerK([
           [{ text: "📒 دفتر حساب", callback_data: "ledger" }],
           [{ text: "🏗️ ارتقای کشور", callback_data: "shop" }],
@@ -3950,11 +3950,12 @@ bot.callbackQuery(/^ledger$/, async (ctx) => {
   await edit(
     ctx,
     r.rows.length
-      ? "<b>📒 دفتر حساب</b>\n\n" +
+      ? "<blockquote><b>📒 دفتر کل خزانه</b>\n━━━━━━━━━━━━━━━━━━\n" +
           r.rows
-            .map((x) => x.description + "\n" + money(x.amount) + " | مانده " + money(x.balance))
-            .join("\n\n")
-      : "دفتر حساب خالی است.",
+            .map((x) => "🧾 <b>" + x.description + "</b>\nتغییر موجودی: " + money(x.amount) + "\nمانده پس از عملیات: " + money(x.balance))
+            .join("\n\n━━━━━━━━━━━━━━━━━━\n\n") +
+          "\n━━━━━━━━━━━━━━━━━━</blockquote>"
+      : "<blockquote>📒 دفتر حساب خالی است.</blockquote>",
     back(),
   );
 });
