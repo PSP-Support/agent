@@ -32,10 +32,10 @@ backup_menu(){
   case "$choice" in
     1)
       f="$BACKUP_DIR/kok-full-$stamp.sql"
-      if docker compose exec -T db pg_dump -U shah -d shah --no-owner --no-privileges >"$f" && [[ -s "$f" ]]; then chmod 600 "$f"; ok "SQL backup saved: $f"; else rm -f "$f"; err "SQL backup failed."; return 1; fi;;
+      if docker compose exec -T db pg_dump -U shah -d shah --clean --if-exists --no-owner --no-privileges >"$f" && [[ -s "$f" ]]; then chmod 600 "$f"; ok "SQL backup saved: $f"; else rm -f "$f"; err "SQL backup failed."; return 1; fi;;
     2)
       tmp="$(mktemp "$BACKUP_DIR/kok-json-XXXXXX.sql")"; f="$BACKUP_DIR/kok-full-$stamp.json"
-      if docker compose exec -T db pg_dump -U shah -d shah --no-owner --no-privileges >"$tmp" && [[ -s "$tmp" ]]; then
+      if docker compose exec -T db pg_dump -U shah -d shah --clean --if-exists --no-owner --no-privileges >"$tmp" && [[ -s "$tmp" ]]; then
         python3 - "$tmp" "$f" <<'PYJSON'
 import base64, json, pathlib, sys
 from datetime import datetime, timezone
