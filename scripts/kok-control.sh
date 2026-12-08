@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
-APP_DIR="\${KOK_APP_DIR:-/opt/king-of-kings}"
-BACKUP_DIR="\${KOK_BACKUP_DIR:-$APP_DIR/backups}"
+APP_DIR="${KOK_APP_DIR:-/opt/king-of-kings}"
+BACKUP_DIR="${KOK_BACKUP_DIR:-$APP_DIR/backups}"
 BRANCH=main
 C=$'\033[1;36m'; G=$'\033[1;32m'; R=$'\033[1;31m'; Y=$'\033[1;33m'; Z=$'\033[0m'
 cd "$APP_DIR" 2>/dev/null || { echo "مسیر پروژه پیدا نشد: $APP_DIR"; exit 1; }
@@ -43,8 +43,8 @@ header(){
   printf '│ BOT/PANEL  %-12s DATABASE %-8s│\n' "$(state bot)" "$(state db)"
   printf '│ NGINX      %-12s TELEGRAM %-8s│\n' "$(sysstate nginx)" "نامشخص"
   printf '├───────────────────────────────────────┤\n'
-  printf '│ RAM %s%%  DISK %s%%  CPU %s%% LOAD %s │\n' "\${m:-?}" "\${d:-?}" "\${c:-?}" "\${l:-?}"
-  printf '│ IP: %-33s│\n' "\${ip:-?}"
+  printf '│ RAM %s%%  DISK %s%%  CPU %s%% LOAD %s │\n' "${m:-?}" "${d:-?}" "${c:-?}" "${l:-?}"
+  printf '│ IP: %-33s│\n' "${ip:-?}"
   printf '├───────────────────────────────────────┤\n'
   printf '│ [1] راه‌اندازی سرویس‌ها  [2] راه‌اندازی مجدد │\n'
   printf '│ [3] توقف سرویس‌ها        [4] به‌روزرسانی main │\n'
