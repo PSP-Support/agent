@@ -533,7 +533,8 @@ async function sendStatusReport(ctx, report) {
   // This guarantees Telegram receives the rich_message field on the report path.
   const sendRichReport = (text, replyMarkup) => {
     const safeHtml = text.replace(/<\/?blockquote(?:\s+[^>]*)?>/gi, "");
-    return ctx.api.sendRichMessage(ctx.chat.id, {
+    return ctx.api.callApi("sendRichMessage", {
+      chat_id: ctx.chat.id,
       rich_message: {
         html: `<table bordered><tr><td>${safeHtml}</td></tr></table>`,
         is_rtl: true,
