@@ -104,62 +104,63 @@ const backupOptions = {
 if (!backupOptions.passphrase && !isTest)
   console.warn("BACKUP_PASSPHRASE is empty; backup files will not be encrypted.");
 bot.use(createCallbackGuard());
-// Apply one shared card treatment at the Telegram API layer so callback handlers,
-// feature modules, direct bot.api calls, replies, and message edits use the same style.
-// Telegram supports blockquote entities/tags, not custom colored rounded cards.
-const frameTelegramText = (text) => {
-  if (typeof text !== "string" || !text.trim()) return text;
-  // Keep the frame compact for mobile Telegram clients. The border is textual,
-  // because Telegram Bot API does not expose a native rectangular message frame.
-  const lines = text.split("\\n");
-  const visibleLength = (line) =>
-    Array.from(line.replace(/<[^>]*>/g, "").replace(/&(?:amp|lt|gt|quot|#39);/g, "x")).length;
-  const width = Math.min(34, Math.max(12, ...lines.map(visibleLength)));
-  const top = "┌" + "─".repeat(width + 2) + "┐";
-  const bottom = "└" + "─".repeat(width + 2) + "┘";
-  const framed = lines.map((line) => {
-    const length = visibleLength(line);
-    const padding = Math.max(0, width - length);
-    return "│ " + line + " ".repeat(padding) + " │";
-  });
-  return [top, ...framed, bottom].join("\\n");
-};
-const formatTelegramCard = (payload, textKey, entitiesKey) => {
+// Use Telegram's native Rich Messages for bordered message cards.
+// The API transformer keeps existing grammY handlers and keyboards intact while
+// routing eligible text sends/edits through Bot API 10.1+.
+const escapeRichHtml = (value) =>
+  String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+
+const toRichMessage = (payload, textKey, entitiesKey) => {
   const text = payload?.[textKey];
-  if (typeof text !== "string" || !text.trim()) return payload;
+  if (typeof text !== "string" || !text.trim()) return null;
+
   const parseMode = String(payload.parse_mode || "").toLowerCase();
-  if (parseMode === "html") {
-    return { ...payload, [textKey]: frameTelegramText(text) };
-  }
-  // Existing formatting entities use UTF-16 offsets. Do not shift them and
-  // risk corrupting bold/links/mentions; only frame plain messages without entities.
   const entities = Array.isArray(payload[entitiesKey]) ? payload[entitiesKey] : [];
-  if (parseMode || entities.length) return payload;
-  return { ...payload, [textKey]: frameTelegramText(text) };
+
+  // Preserve entity offsets and Markdown semantics rather than silently changing
+  // messages whose formatting cannot safely be translated to Rich HTML.
+  if (entities.length || (parseMode && parseMode !== "html")) return null;
+
+  const content = parseMode === "html" ? text : escapeRichHtml(text);
+  return {
+    html: `<table bordered><tr><td>${content}</td></tr></table>`,
+    is_rtl: true,
+  };
 };
+
 bot.api.config.use((prev, method, payload, signal) => {
-  let nextPayload = payload;
-  if (method === "sendMessage" || method === "editMessageText") {
-    nextPayload = formatTelegramCard(payload, "text", "entities");
-  } else if (
-    [
-      "sendPhoto",
-      "sendVideo",
-      "sendAnimation",
-      "sendDocument",
-      "sendAudio",
-      "sendVoice",
-      "editMessageCaption",
-    ].includes(method)
-  ) {
-    nextPayload = formatTelegramCard(payload, "caption", "caption_entities");
-  } else if (method === "sendMediaGroup" && Array.isArray(payload.media)) {
-    nextPayload = {
-      ...payload,
-      media: payload.media.map((item) => formatTelegramCard(item, "caption", "caption_entities")),
-    };
+  if (method === "sendMessage") {
+    const richMessage = toRichMessage(payload, "text", "entities");
+    if (richMessage) {
+      const {
+        text,
+        parse_mode,
+        entities,
+        disable_web_page_preview,
+        ...options
+      } = payload;
+      return prev(
+        "sendRichMessage",
+        { ...options, rich_message: richMessage },
+        signal,
+      );
+    }
+  } else if (method === "editMessageText") {
+    const richMessage = toRichMessage(payload, "text", "entities");
+    if (richMessage) {
+      const { text, parse_mode, entities, ...options } = payload;
+      return prev(
+        "editMessageText",
+        { ...options, rich_message: richMessage },
+        signal,
+      );
+    }
   }
-  return prev(method, nextPayload, signal);
+
+  return prev(method, payload, signal);
 });
 // Enforce admin roles centrally so legacy callback buttons cannot bypass the permission matrix.
 bot.use(async (ctx, next) => {
