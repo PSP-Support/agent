@@ -66,7 +66,7 @@ fi
 if [[ -z "$PUBLIC_IP" ]]; then PUBLIC_IP="127.0.0.1"; fi
 
 umask 077
-cat > "$APP_DIR/.env" <<ENV
+$SUDO tee "$APP_DIR/.env" >/dev/null <<ENV
 APP_ENV=production
 BOT_TOKEN=$BOT_TOKEN
 OWNER_TELEGRAM_ID=$OWNER_ID
@@ -81,7 +81,7 @@ BACKUP_KEEP=8
 DATABASE_SSL=false
 PORT=3000
 ENV
-chmod 600 "$APP_DIR/.env"
+$SUDO chmod 600 "$APP_DIR/.env"
 unset BOT_TOKEN DB_PASSWORD SESSION_SECRET BACKUP_PASSPHRASE
 
 say "آماده‌سازی Nginx برای دسترسی وب"
