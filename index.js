@@ -1922,7 +1922,7 @@ bot.on("message:text", async (ctx) => {
     if (k === "money") {
       const d = calcEconomy(p, economyScale);
       await ctx.reply(
-        `<blockquote><b>💰 خزانه‌داری امپراتوری</b>\n━━━━━━━━━━━━━━━━━━\n💰 <b>موجودی خزانه</b>\n${money(p.treasury)}\n\n📈 <b>درآمد روزانه</b>\n${money(d.income)}\n━━━━━━━━━━━━━━━━━━\n📊 <b>وضعیت مالی</b>\nهزینه نقدی روزانه ثابت اعمال نمی‌شود.</blockquote>`,
+        `<blockquote><b>💰 خزانه‌داری امپراتوری</b>\n━━━━━━━━━━━━━━━━━━━━\n🏦 <b>موجودی فعلی خزانه</b>\n${money(p.treasury)}\n\n📈 <b>درآمد روزانه قابل دریافت</b>\n${money(d.income)}\n━━━━━━━━━━━━━━━━━━━━\n🏛️ <b>موارد مصرف خزانه</b>\n• ساخت و توسعه ساختمان‌ها\n• ارتقای زیرساخت و کشور\n• خرید منابع و تجهیزات\n\nℹ️ هزینه نقدی روزانه ثابت وجود ندارد؛ مصرف منابع بر اساس جمعیت و دارایی‌ها محاسبه می‌شود.</blockquote>`,
         { parse_mode: "HTML", reply_markup: nationReply() },
       );
       await ctx.reply("دفتر حساب:", {
