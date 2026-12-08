@@ -107,31 +107,36 @@ bot.use(createCallbackGuard());
 // Apply one shared card treatment at the Telegram API layer so callback handlers,
 // feature modules, direct bot.api calls, replies, and message edits use the same style.
 // Telegram supports blockquote entities/tags, not custom colored rounded cards.
+const frameTelegramText = (text) => {
+  if (typeof text !== "string" || !text.trim()) return text;
+  // Keep the frame compact for mobile Telegram clients. The border is textual,
+  // because Telegram Bot API does not expose a native rectangular message frame.
+  const lines = text.split("\\n");
+  const visibleLength = (line) =>
+    Array.from(line.replace(/<[^>]*>/g, "").replace(/&(?:amp|lt|gt|quot|#39);/g, "x")).length;
+  const width = Math.min(34, Math.max(12, ...lines.map(visibleLength)));
+  const top = "┌" + "─".repeat(width + 2) + "┐";
+  const bottom = "└" + "─".repeat(width + 2) + "┘";
+  const framed = lines.map((line) => {
+    const length = visibleLength(line);
+    const padding = Math.max(0, width - length);
+    return "│ " + line + " ".repeat(padding) + " │";
+  });
+  return [top, ...framed, bottom].join("\\n");
+};
 const formatTelegramCard = (payload, textKey, entitiesKey) => {
   const text = payload?.[textKey];
   if (typeof text !== "string" || !text.trim()) return payload;
   if (/<blockquote(?:\\s|>)/i.test(text)) return payload;
   const parseMode = String(payload.parse_mode || "").toLowerCase();
   if (parseMode === "html") {
-    return { ...payload, [textKey]: "<blockquote>" + text + "</blockquote>" };
+    return { ...payload, [textKey]: frameTelegramText(text) };
   }
-  // Existing Markdown parse modes cannot be combined with Telegram entities.
-  // Keep their formatting intact rather than corrupting the message.
-  if (parseMode) return payload;
+  // Existing formatting entities use UTF-16 offsets. Do not shift them and
+  // risk corrupting bold/links/mentions; only frame plain messages without entities.
   const entities = Array.isArray(payload[entitiesKey]) ? payload[entitiesKey] : [];
-  // The context middleware may already have applied this entity to reply/edit calls.
-  // Avoid overlapping duplicate blockquotes, which Telegram rejects as invalid entities.
-  const alreadyQuoted = entities.some(
-    (entity) =>
-      entity?.type === "blockquote" &&
-      Number(entity.offset) === 0 &&
-      Number(entity.length) === text.length,
-  );
-  if (alreadyQuoted) return payload;
-  return {
-    ...payload,
-    [entitiesKey]: [...entities, { type: "blockquote", offset: 0, length: text.length }],
-  };
+  if (parseMode || entities.length) return payload;
+  return { ...payload, [textKey]: frameTelegramText(text) };
 };
 bot.api.config.use((prev, method, payload, signal) => {
   let nextPayload = payload;
