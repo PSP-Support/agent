@@ -119,6 +119,15 @@ const formatTelegramCard = (payload, textKey, entitiesKey) => {
   // Keep their formatting intact rather than corrupting the message.
   if (parseMode) return payload;
   const entities = Array.isArray(payload[entitiesKey]) ? payload[entitiesKey] : [];
+  // The context middleware may already have applied this entity to reply/edit calls.
+  // Avoid overlapping duplicate blockquotes, which Telegram rejects as invalid entities.
+  const alreadyQuoted = entities.some(
+    (entity) =>
+      entity?.type === "blockquote" &&
+      Number(entity.offset) === 0 &&
+      Number(entity.length) === text.length,
+  );
+  if (alreadyQuoted) return payload;
   return {
     ...payload,
     [entitiesKey]: [...entities, { type: "blockquote", offset: 0, length: text.length }],
