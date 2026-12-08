@@ -70,8 +70,8 @@ header(){
   c="$(top -bn1 2>/dev/null | awk -F'[, ]+' '/Cpu\(s\)/ {for(i=1;i<=NF;i++)if($i=="id"){printf "%d",100-$(i-1);exit}}')"
   l="$(awk '{print $1}' /proc/loadavg)"; ip="$(hostname -I | awk '{print $1}')"
   printf '%s╭───────────────────────────────────────╮%s\n' "$C" "$Z"
-  printf '│             KING OF KINGS             │\n'
-  printf '│         SERVER CONTROL CENTER         │\n'
+  printf '│              BOT CONTROL              │\n'
+  printf '│      KING OF KINGS SERVER CENTER      │\n'
   printf '├───────────────────────────────────────┤\n'
   printf '│ %-37s │\n' "BOT: $(state_plain bot)  DB: $(state_plain db)"
   printf '│ %-37s │\n' "NGINX: $(sysstate_plain nginx)  TG: UNKNOWN"
