@@ -533,9 +533,7 @@ async function sendStatusReport(ctx, report, replyMarkup = nation()) {
   // This guarantees Telegram receives the rich_message field on the report path.
   const sendRichReport = (text, replyMarkup) => {
     // Rich HTML table cells accept inline formatting; preserve report line breaks explicitly.
-    const safeHtml = text
-      .replace(/<\/?blockquote(?:\s+[^>]*)?>/gi, "")
-      .replace(/\r?\n/g, "<br/>");
+    const safeHtml = text.replace(/<\/?blockquote(?:\s+[^>]*)?>/gi, "").replace(/\r?\n/g, "<br/>");
     return ctx.api.callApi("sendRichMessage", {
       chat_id: ctx.chat.id,
       rich_message: {
