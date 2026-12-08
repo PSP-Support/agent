@@ -9,13 +9,13 @@
 ```bash
 cd /opt/king-of-kings
 sudo git pull --ff-only origin main
-sudo install -m 0755 scripts/kok-control.sh /usr/local/bin/sudo kok-control
+sudo install -m 0755 scripts/kok-control.sh /usr/local/bin/kok-control
 ```
 
 سپس از هر مسیر اجرا کنید:
 
 ```bash
-kok-control
+sudo kok-control
 ```
 
 اگر پروژه در مسیر دیگری نصب شده است:
@@ -27,7 +27,7 @@ sudo KOK_APP_DIR=/مسیر/پروژه install -m 0755 scripts/kok-control.sh /us
 و برای اجرا با مسیر سفارشی:
 
 ```bash
-KOK_APP_DIR=/مسیر/پروژه kok-control
+sudo env KOK_APP_DIR=/مسیر/پروژه kok-control
 ```
 
 ## امکانات
