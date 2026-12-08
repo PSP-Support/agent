@@ -108,7 +108,11 @@ bot.use(createCallbackGuard());
 // The API transformer keeps existing grammY handlers and keyboards intact while
 // routing eligible text sends/edits through Bot API 10.1+.
 const escapeRichHtml = (value) =>
-  String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 
 const richEntityTags = {
   bold: ["<b>", "</b>"],
@@ -130,7 +134,14 @@ const entitiesToRichHtml = (text, entities) => {
   for (const entity of entities) {
     const start = Number(entity.offset);
     const end = start + Number(entity.length);
-    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > text.length || end <= start) continue;
+    if (
+      !Number.isInteger(start) ||
+      !Number.isInteger(end) ||
+      start < 0 ||
+      end > text.length ||
+      end <= start
+    )
+      continue;
     let open = "";
     let close = "";
     const tags = richEntityTags[entity.type];
@@ -153,9 +164,13 @@ const entitiesToRichHtml = (text, entities) => {
   let output = "";
   for (let i = 0; i <= text.length; i++) {
     const at = events.get(i) || [];
-    for (const event of at.filter((item) => item.kind === "close").sort((a, b) => a.length - b.length))
+    for (const event of at
+      .filter((item) => item.kind === "close")
+      .sort((a, b) => a.length - b.length))
       output += event.html;
-    for (const event of at.filter((item) => item.kind === "open").sort((a, b) => b.length - a.length))
+    for (const event of at
+      .filter((item) => item.kind === "open")
+      .sort((a, b) => b.length - a.length))
       output += event.html;
     if (i < text.length) output += escapeRichHtml(text[i]);
   }
@@ -191,7 +206,7 @@ const toRichMessage = (payload, textKey, entitiesKey) => {
       : escapeRichHtml(text);
 
   return {
-    html: '<table bordered compact><tr><td>' + content + "</td></tr></table>",
+    html: "<table bordered compact><tr><td>" + content + "</td></tr></table>",
     is_rtl: true,
   };
 };
@@ -201,27 +216,31 @@ bot.api.config.use((prev, method, payload, signal) => {
     const richMessage = toRichMessage(payload, "text", "entities");
     if (richMessage) {
       const { text, parse_mode, entities, disable_web_page_preview, ...options } = payload;
-      return prev("sendRichMessage", { ...options, rich_message: richMessage }, signal).catch((error) => {
-        console.error("Rich message send failed:", {
-          method,
-          chatId: payload.chat_id,
-          description: error?.description || error?.message || String(error),
-        });
-        throw error;
-      });
+      return prev("sendRichMessage", { ...options, rich_message: richMessage }, signal).catch(
+        (error) => {
+          console.error("Rich message send failed:", {
+            method,
+            chatId: payload.chat_id,
+            description: error?.description || error?.message || String(error),
+          });
+          throw error;
+        },
+      );
     }
   } else if (method === "editMessageText") {
     const richMessage = toRichMessage(payload, "text", "entities");
     if (richMessage) {
       const { text, parse_mode, entities, ...options } = payload;
-      return prev("editMessageText", { ...options, rich_message: richMessage }, signal).catch((error) => {
-        console.error("Rich message edit failed:", {
-          method,
-          chatId: payload.chat_id,
-          description: error?.description || error?.message || String(error),
-        });
-        throw error;
-      });
+      return prev("editMessageText", { ...options, rich_message: richMessage }, signal).catch(
+        (error) => {
+          console.error("Rich message edit failed:", {
+            method,
+            chatId: payload.chat_id,
+            description: error?.description || error?.message || String(error),
+          });
+          throw error;
+        },
+      );
     }
   }
 
