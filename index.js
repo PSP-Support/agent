@@ -109,7 +109,7 @@ bot.use(createCallbackGuard());
 bot.use(async (ctx, next) => {
   const formatCard = (text, options = {}) => {
     if (typeof text !== "string" || !text.trim()) return { text, options };
-    if (/<blockquote(?:\\s|>)/i.test(text)) return { text, options };
+    if (/<blockquote(?:\s|>)/i.test(text)) return { text, options };
     if (options.parse_mode === "HTML") {
       return { text: "<blockquote>" + text + "</blockquote>", options };
     }
