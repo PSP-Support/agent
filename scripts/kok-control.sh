@@ -73,7 +73,7 @@ header(){
   printf '│             KING OF KINGS             │\n'
   printf '│         SERVER CONTROL CENTER         │\n'
   printf '├───────────────────────────────────────┤\n'
-  printf '│ %-37s │' "BOT: $(state_plain bot)  DB: $(state_plain db)"
+  printf '│ %-37s │\n' "BOT: $(state_plain bot)  DB: $(state_plain db)"
   printf '│ %-37s │\n' "NGINX: $(sysstate_plain nginx)  TG: UNKNOWN"
   printf '├───────────────────────────────────────┤\n'
   printf '│ %-37s │\n' "RAM: ${m:-?}%  DISK: ${d:-?}%  CPU: ${c:-?}%"
