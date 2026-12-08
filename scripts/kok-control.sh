@@ -13,7 +13,7 @@ confirm(){ local a; read -r -p "$1 (y/N): " a; [[ "$a" == y || "$a" == Y ]]; }
 ok(){ printf '%s●%s %s\n' "$G" "$Z" "$1"; }
 err(){ printf '%s●%s %s\n' "$R" "$Z" "$1"; }
 state(){ local s; s="$(docker compose ps --format '{{.Service}} {{.State}}' 2>/dev/null | awk -v n="$1" '$1==n {print $2;exit}')"; [[ "$s" == running ]] && printf '%sRUNNING%s' "$G" "$Z" || printf '%sSTOPPED%s' "$R" "$Z"; }
-sysstate(){ systemctl is-active --quiet "$1" 2>/dev/null && printf '%sACTIVE%s' "$G" "$Z" || printf '%sغیرACTIVE%s' "$R" "$Z"; }
+sysstate(){ systemctl is-active --quiet "$1" 2>/dev/null && printf '%sACTIVE%s' "$G" "$Z" || printf '%sINACTIVE%s' "$R" "$Z"; }
 backup(){
   mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
   local f="$BACKUP_DIR/kok-full-$(date -u +%Y%m%d-%H%M%S).dump"
@@ -48,7 +48,7 @@ header(){
   printf '├───────────────────────────────────────┤\n'
   printf '│ [1] Start Services  [2] Restart Services │\n'
   printf '│ [3] Stop Services        [4] Update main │\n'
-  printf '│ [5] بررسی Update    [6] Database Backup    │\n'
+  printf '│ [5] Check Updates    [6] Database Backup    │\n'
   printf '│ [7] Restore Backup         [8] Backup History    │\n'
   printf '│ [9] View Logs      [10] Health Check    │\n'
   printf '│ [11] Server Info        [12] Project Settings  │\n'
@@ -56,7 +56,7 @@ header(){
   printf '╰───────────────────────────────────────╯\n'
 }
 update(){
-  confirm "ابتدا بکاپ بگیرم و سپس main را Update کنم؟" || return
+  confirm "Create a backup before updating main?" || return
   backup || return
   [[ -z "$(git status --porcelain)" ]] || { err "Local Git changes detected; update aborted."; return; }
   [[ "$(git branch --show-current)" == main ]] || { err "Current branch is not main."; return; }
