@@ -18,9 +18,39 @@ backup(){
   mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
   local f="$BACKUP_DIR/kok-full-$(date -u +%Y%m%d-%H%M%S).dump"
   if docker compose exec -T db pg_dump -U shah -d shah -Fc >"$f" && [[ -s "$f" ]]; then
-    chmod 600 "$f"; ok "Backup saved: $f"
-    find "$BACKUP_DIR" -maxdepth 1 -type f -name 'kok-full-*.dump' -printf '%T@ %p\n' | sort -nr | tail -n +9 | cut -d' ' -f2- | while IFS= read -r old; do [[ -n "$old" ]] && rm -f -- "$old"; done
-  else rm -f "$f"; err "Backup failed."; return 1; fi
+    chmod 600 "$f"; ok "Safety backup saved: $f"
+  else rm -f "$f"; err "Safety backup failed."; return 1; fi
+}
+backup_menu(){
+  local choice stamp f tmp
+  mkdir -p "$BACKUP_DIR"; chmod 700 "$BACKUP_DIR"
+  echo "[1] PostgreSQL SQL"
+  echo "[2] JSON package (SQL payload)"
+  echo "[3] PostgreSQL Custom"
+  read -r -p "Backup format: " choice
+  stamp="$(date -u +%Y%m%d-%H%M%S)"
+  case "$choice" in
+    1)
+      f="$BACKUP_DIR/kok-full-$stamp.sql"
+      if docker compose exec -T db pg_dump -U shah -d shah --no-owner --no-privileges >"$f" && [[ -s "$f" ]]; then chmod 600 "$f"; ok "SQL backup saved: $f"; else rm -f "$f"; err "SQL backup failed."; return 1; fi;;
+    2)
+      tmp="$(mktemp "$BACKUP_DIR/kok-json-XXXXXX.sql")"; f="$BACKUP_DIR/kok-full-$stamp.json"
+      if docker compose exec -T db pg_dump -U shah -d shah --no-owner --no-privileges >"$tmp" && [[ -s "$tmp" ]]; then
+        python3 - "$tmp" "$f" <<'PYJSON'
+import base64, json, pathlib, sys
+from datetime import datetime, timezone
+sql = pathlib.Path(sys.argv[1]).read_bytes()
+payload = {"format":"king-of-kings-postgresql-json-v1","description":"JSON package containing a base64-encoded PostgreSQL plain SQL dump","created_utc":datetime.now(timezone.utc).isoformat(),"database":"shah","sql_base64":base64.b64encode(sql).decode("ascii")}
+pathlib.Path(sys.argv[2]).write_text(json.dumps(payload, indent=2), encoding="utf-8")
+PYJSON
+        chmod 600 "$f"; ok "JSON backup package saved: $f"
+      else rm -f "$f"; err "JSON backup failed."; rm -f "$tmp"; return 1; fi
+      rm -f "$tmp";;
+    3)
+      f="$BACKUP_DIR/kok-full-$stamp.dump"
+      if docker compose exec -T db pg_dump -U shah -d shah -Fc >"$f" && [[ -s "$f" ]]; then chmod 600 "$f"; ok "Custom backup saved: $f"; else rm -f "$f"; err "Custom backup failed."; return 1; fi;;
+    *) err "Invalid backup format."; return 1;;
+  esac
 }
 health(){
   echo; printf "Bot/Panel: "; state bot; echo
@@ -71,14 +101,37 @@ update(){
   docker compose config >/dev/null && docker compose up -d --build
 }
 restore(){
-  local f
-  read -r -p "Full path to kok-full-*.dump file: " f
-  [[ -f "$f" && "$f" == *.dump ]] || { err "Backup file is invalid."; return; }
-  confirm "This will replace current database data. Continue?" || return
-  backup || return
-  docker compose stop bot || return
-  if cat "$f" | docker compose exec -T db pg_restore -U shah -d shah --clean --if-exists --no-owner --exit-on-error; then ok "Database restore completed."; else err "Restore failed; safety backup was retained."; fi
+  local f ext tmp sqlfile
+  read -r -p "Full path to .sql, .dump, or .json backup: " f
+  [[ -f "$f" ]] || { err "Backup file does not exist."; return; }
+  ext="${f##*.}"
+  case "$ext" in sql|dump|json) ;; *) err "Unsupported backup format."; return;; esac
+  tmp=""
+  if [[ "$ext" == json ]]; then
+    tmp="$(mktemp "$BACKUP_DIR/restore-XXXXXX.sql")"
+    if ! python3 - "$f" "$tmp" <<'PYRESTORE'
+import base64, json, pathlib, sys
+obj=json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+if obj.get("format") != "king-of-kings-postgresql-json-v1":
+    raise SystemExit("Unsupported JSON backup package.")
+data=base64.b64decode(obj["sql_base64"], validate=True)
+if b"PostgreSQL database dump" not in data[:4096]:
+    raise SystemExit("JSON payload is not a PostgreSQL SQL dump.")
+pathlib.Path(sys.argv[2]).write_bytes(data)
+PYRESTORE
+    then rm -f "$tmp"; err "JSON backup validation failed."; return; fi
+  fi
+  confirm "This will replace current database data. Continue?" || { [[ -n "$tmp" ]] && rm -f "$tmp"; return; }
+  backup || { [[ -n "$tmp" ]] && rm -f "$tmp"; return; }
+  docker compose stop bot || { [[ -n "$tmp" ]] && rm -f "$tmp"; return; }
+  if [[ "$ext" == dump ]]; then
+    if docker compose exec -T db pg_restore -U shah -d shah --clean --if-exists --no-owner --exit-on-error <"$f"; then ok "Custom database restore completed."; else err "Restore failed; safety backup was retained."; fi
+  else
+    sqlfile="$f"; [[ -n "$tmp" ]] && sqlfile="$tmp"
+    if docker compose exec -T db psql -v ON_ERROR_STOP=1 -U shah -d shah <"$sqlfile"; then ok "SQL database restore completed."; else err "Restore failed; safety backup was retained."; fi
+  fi
   docker compose start bot || true
+  [[ -n "$tmp" ]] && rm -f "$tmp"
 }
 while true; do
  header
@@ -89,7 +142,7 @@ while true; do
   3) if confirm "Stop the bot and panel services?"; then docker compose stop; fi; pause;;
   4) update; pause;;
   5) git fetch origin main; echo "Local: $(git rev-parse --short HEAD)"; echo "Remote: $(git rev-parse --short origin/main)"; echo "Commits behind: $(git rev-list --count HEAD..origin/main) commit"; pause;;
-  6) backup; pause;;
+  6) backup_menu; pause;;
   7) restore; pause;;
   8) find "$BACKUP_DIR" -maxdepth 1 -type f -printf '%TY-%Tm-%Td %TH:%TM  %s bytes  %p\n' 2>/dev/null | sort -r | head -n 30; pause;;
   9) echo "[1] Bot/Panel [2] Database [3] All [4] Nginx"; read -r -p "Select: " x; case "$x" in 1) docker compose logs --tail=120 -f bot;; 2) docker compose logs --tail=120 -f db;; 3) docker compose logs --tail=120 -f;; 4) journalctl -u nginx -n 120 -f;; esac;;
