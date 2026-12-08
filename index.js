@@ -104,38 +104,44 @@ const backupOptions = {
 if (!backupOptions.passphrase && !isTest)
   console.warn("BACKUP_PASSPHRASE is empty; backup files will not be encrypted.");
 bot.use(createCallbackGuard());
-// Give player and in-bot administration messages a consistent Telegram card treatment.
-// HTML messages use Telegram's blockquote tag; plain-text messages use a blockquote entity.
-bot.use(async (ctx, next) => {
-  const formatCard = (text, options = {}) => {
-    if (typeof text !== "string" || !text.trim()) return { text, options };
-    if (/<blockquote(?:\s|>)/i.test(text)) return { text, options };
-    if (options.parse_mode === "HTML") {
-      return { text: "<blockquote>" + text + "</blockquote>", options };
-    }
-    if (options.parse_mode) return { text, options };
-    return {
-      text,
-      options: {
-        ...options,
-        entities: [
-          ...(Array.isArray(options.entities) ? options.entities : []),
-          { type: "blockquote", offset: 0, length: text.length },
-        ],
-      },
+// Apply one shared card treatment at the Telegram API layer so callback handlers,
+// feature modules, direct bot.api calls, replies, and message edits use the same style.
+// Telegram supports blockquote entities/tags, not custom colored rounded cards.
+const formatTelegramCard = (payload, textKey, entitiesKey) => {
+  const text = payload?.[textKey];
+  if (typeof text !== "string" || !text.trim()) return payload;
+  if (/<blockquote(?:\\s|>)/i.test(text)) return payload;
+  const parseMode = String(payload.parse_mode || "").toLowerCase();
+  if (parseMode === "html") {
+    return { ...payload, [textKey]: "<blockquote>" + text + "</blockquote>" };
+  }
+  // Existing Markdown parse modes cannot be combined with Telegram entities.
+  // Keep their formatting intact rather than corrupting the message.
+  if (parseMode) return payload;
+  const entities = Array.isArray(payload[entitiesKey]) ? payload[entitiesKey] : [];
+  return {
+    ...payload,
+    [entitiesKey]: [...entities, { type: "blockquote", offset: 0, length: text.length }],
+  };
+};
+bot.api.config.use((prev, method, payload, signal) => {
+  let nextPayload = payload;
+  if (method === "sendMessage" || method === "editMessageText") {
+    nextPayload = formatTelegramCard(payload, "text", "entities");
+  } else if (
+    ["sendPhoto", "sendVideo", "sendAnimation", "sendDocument", "sendAudio",
+      "sendVoice", "editMessageCaption"].includes(method)
+  ) {
+    nextPayload = formatTelegramCard(payload, "caption", "caption_entities");
+  } else if (method === "sendMediaGroup" && Array.isArray(payload.media)) {
+    nextPayload = {
+      ...payload,
+      media: payload.media.map((item) =>
+        formatTelegramCard(item, "caption", "caption_entities"),
+      ),
     };
-  };
-  const reply = ctx.reply.bind(ctx);
-  ctx.reply = (text, options = {}) => {
-    const formatted = formatCard(text, options);
-    return reply(formatted.text, formatted.options);
-  };
-  const editMessageText = ctx.editMessageText.bind(ctx);
-  ctx.editMessageText = (text, options = {}) => {
-    const formatted = formatCard(text, options);
-    return editMessageText(formatted.text, formatted.options);
-  };
-  await next();
+  }
+  return prev(method, nextPayload, signal);
 });
 // Enforce admin roles centrally so legacy callback buttons cannot bypass the permission matrix.
 bot.use(async (ctx, next) => {
