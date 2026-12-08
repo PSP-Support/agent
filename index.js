@@ -108,7 +108,73 @@ bot.use(createCallbackGuard());
 // The API transformer keeps existing grammY handlers and keyboards intact while
 // routing eligible text sends/edits through Bot API 10.1+.
 const escapeRichHtml = (value) =>
-  String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const richEntityTags = {
+  bold: ["<b>", "</b>"],
+  italic: ["<i>", "</i>"],
+  underline: ["<u>", "</u>"],
+  strikethrough: ["<s>", "</s>"],
+  spoiler: ["<tg-spoiler>", "</tg-spoiler>"],
+  code: ["<code>", "</code>"],
+  pre: ["<code>", "</code>"],
+};
+
+const entitiesToRichHtml = (text, entities) => {
+  if (!Array.isArray(entities) || !entities.length) return escapeRichHtml(text);
+  const events = new Map();
+  const add = (offset, event) => {
+    if (!events.has(offset)) events.set(offset, []);
+    events.get(offset).push(event);
+  };
+  for (const entity of entities) {
+    const start = Number(entity.offset);
+    const end = start + Number(entity.length);
+    if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > text.length || end <= start) continue;
+    let open = "";
+    let close = "";
+    const tags = richEntityTags[entity.type];
+    if (tags) [open, close] = tags;
+    else if (entity.type === "text_link" && entity.url) {
+      open = '<a href="' + escapeRichHtml(entity.url) + '">';
+      close = "</a>";
+    } else if (entity.type === "text_mention" && entity.user?.id) {
+      open = '<a href="tg://user?id=' + escapeRichHtml(entity.user.id) + '">';
+      close = "</a>";
+    } else if (entity.type === "custom_emoji" && entity.custom_emoji_id) {
+      open = '<tg-emoji emoji-id="' + escapeRichHtml(entity.custom_emoji_id) + '">';
+      close = "</tg-emoji>";
+    }
+    if (open) {
+      add(start, { kind: "open", html: open, length: end - start });
+      add(end, { kind: "close", html: close, length: end - start });
+    }
+  }
+  let output = "";
+  for (let i = 0; i <= text.length; i++) {
+    const at = events.get(i) || [];
+    for (const event of at.filter((item) => item.kind === "close").sort((a, b) => a.length - b.length))
+      output += event.html;
+    for (const event of at.filter((item) => item.kind === "open").sort((a, b) => b.length - a.length))
+      output += event.html;
+    if (i < text.length) output += escapeRichHtml(text[i]);
+  }
+  return output;
+};
+
+const normalizeRichHtml = (value) =>
+  String(value)
+    .replace(/<br\\s*\\/?\\s*>/gi, "\\n")
+    .replace(/<\\/(?:p|div|h[1-6]|li|blockquote|ul|ol|pre)>/gi, "\\n")
+    .replace(/<(?:p|div|h[1-6])(?:\\s+[^>]*)?>/gi, "")
+    .replace(/<li(?:\\s+[^>]*)?>/gi, "• ")
+    .replace(/<\\/?(?:ul|ol)(?:\\s+[^>]*)?>/gi, "")
+    .replace(/<hr\\s*\\/?\\s*>/gi, "\\n──────────\\n")
+    .replace(/<blockquote(?:\\s+[^>]*)?>/gi, "")
+    .replace(/<span\\s+class=["']tg-spoiler["']\\s*>/gi, "<tg-spoiler>")
+    .replace(/<\\/span>/gi, "</tg-spoiler>")
+    .replace(/<pre(?:\\s+[^>]*)?>/gi, "")
+    .replace(/<\\/pre>/gi, "");
 
 const toRichMessage = (payload, textKey, entitiesKey) => {
   const text = payload?.[textKey];
@@ -116,17 +182,16 @@ const toRichMessage = (payload, textKey, entitiesKey) => {
 
   const parseMode = String(payload.parse_mode || "").toLowerCase();
   const entities = Array.isArray(payload[entitiesKey]) ? payload[entitiesKey] : [];
+  if (parseMode && parseMode !== "html" && !entities.length) return null;
 
-  // Preserve entity offsets and Markdown semantics rather than silently changing
-  // messages whose formatting cannot safely be translated to Rich HTML.
-  if (entities.length || (parseMode && parseMode !== "html")) return null;
+  const content = entities.length
+    ? entitiesToRichHtml(text, entities)
+    : parseMode === "html"
+      ? normalizeRichHtml(text)
+      : escapeRichHtml(text);
 
-  const formatted = parseMode === "html" ? text : escapeRichHtml(text);
-  // Block quotations are block-level elements and cannot be nested inside a
-  // table cell (whose content is RichText); retain their text inside the card.
-  const content = formatted.replace(/<\/?blockquote(?:\s+[^>]*)?>/gi, "");
   return {
-    html: `<table bordered><tr><td>${content}</td></tr></table>`,
+    html: '<table bordered compact><tr><td>' + content + "</td></tr></table>",
     is_rtl: true,
   };
 };
@@ -136,13 +201,27 @@ bot.api.config.use((prev, method, payload, signal) => {
     const richMessage = toRichMessage(payload, "text", "entities");
     if (richMessage) {
       const { text, parse_mode, entities, disable_web_page_preview, ...options } = payload;
-      return prev("sendRichMessage", { ...options, rich_message: richMessage }, signal);
+      return prev("sendRichMessage", { ...options, rich_message: richMessage }, signal).catch((error) => {
+        console.error("Rich message send failed:", {
+          method,
+          chatId: payload.chat_id,
+          description: error?.description || error?.message || String(error),
+        });
+        throw error;
+      });
     }
   } else if (method === "editMessageText") {
     const richMessage = toRichMessage(payload, "text", "entities");
     if (richMessage) {
       const { text, parse_mode, entities, ...options } = payload;
-      return prev("editMessageText", { ...options, rich_message: richMessage }, signal);
+      return prev("editMessageText", { ...options, rich_message: richMessage }, signal).catch((error) => {
+        console.error("Rich message edit failed:", {
+          method,
+          chatId: payload.chat_id,
+          description: error?.description || error?.message || String(error),
+        });
+        throw error;
+      });
     }
   }
 
