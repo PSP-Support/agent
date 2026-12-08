@@ -614,7 +614,7 @@ async function sendStatusReport(ctx, report, replyMarkup = nation()) {
     // Rich HTML table cells accept inline formatting; preserve report line breaks explicitly.
     // Keep literal newlines as text. Rich table cells accept inline formatting only;
     // inserting <br/> here creates a block element inside a cell and can break rendering.
-    const safeHtml = text.replace(/<\/?blockquote(?:\s+[^>]*)?>/gi, "");
+    const safeHtml = normalizeRichHtml(text);
     return ctx.api.callApi("sendRichMessage", {
       chat_id: ctx.chat.id,
       rich_message: {
