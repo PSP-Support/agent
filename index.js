@@ -124,7 +124,7 @@ const toRichMessage = (payload, textKey, entitiesKey) => {
   const formatted = parseMode === "html" ? text : escapeRichHtml(text);
   // Block quotations are block-level elements and cannot be nested inside a
   // table cell (whose content is RichText); retain their text inside the card.
-  const content = formatted.replace(/<\\/?blockquote(?:\\s+[^>]*)?>/gi, "");
+  const content = formatted.replace(/<\/?blockquote(?:\s+[^>]*)?>/gi, "");
   return {
     html: `<table bordered><tr><td>${content}</td></tr></table>`,
     is_rtl: true,
