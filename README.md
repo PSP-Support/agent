@@ -11,7 +11,7 @@
 - پنل: `https://YOUR-DOMAIN/login`
 - سلامت سرویس: `/health`
 
-## متغیرهای محیطی
+## استقرار روی سرور لینوکسی\n\nراهنمای نصب Docker Compose، PostgreSQL، تنظیم دامنه و HTTPS با Nginx در [docs/deploy-linux.md](docs/deploy-linux.md) قرار دارد.\n\n## متغیرهای محیطی
 
 نام متغیرهای فعلی حفظ شده‌اند: `BOT_TOKEN`, `DATABASE_URL`, `OWNER_TELEGRAM_ID`, `PORT`, `DATABASE_SSL`, `WEB_ADMIN_SESSION_SECRET`, `APP_ENV`. در محیط آزمایش مستقل: `TEST_BOT_TOKEN`, `TEST_DATABASE_URL`, `TEST_OWNER_TELEGRAM_ID` با `APP_ENV=test`. کلید نشست باید حداقل ۳۲ نویسه تصادفی باشد. توکن‌ها را در Git ذخیره نکنید.
 
