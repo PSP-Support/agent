@@ -121,7 +121,10 @@ const toRichMessage = (payload, textKey, entitiesKey) => {
   // messages whose formatting cannot safely be translated to Rich HTML.
   if (entities.length || (parseMode && parseMode !== "html")) return null;
 
-  const content = parseMode === "html" ? text : escapeRichHtml(text);
+  const formatted = parseMode === "html" ? text : escapeRichHtml(text);
+  // Block quotations are block-level elements and cannot be nested inside a
+  // table cell (whose content is RichText); retain their text inside the card.
+  const content = formatted.replace(/<\\/?blockquote(?:\\s+[^>]*)?>/gi, "");
   return {
     html: `<table bordered><tr><td>${content}</td></tr></table>`,
     is_rtl: true,
