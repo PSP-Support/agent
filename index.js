@@ -108,10 +108,7 @@ bot.use(createCallbackGuard());
 // The API transformer keeps existing grammY handlers and keyboards intact while
 // routing eligible text sends/edits through Bot API 10.1+.
 const escapeRichHtml = (value) =>
-  String(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  String(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 const toRichMessage = (payload, textKey, entitiesKey) => {
   const text = payload?.[textKey];
@@ -135,28 +132,14 @@ bot.api.config.use((prev, method, payload, signal) => {
   if (method === "sendMessage") {
     const richMessage = toRichMessage(payload, "text", "entities");
     if (richMessage) {
-      const {
-        text,
-        parse_mode,
-        entities,
-        disable_web_page_preview,
-        ...options
-      } = payload;
-      return prev(
-        "sendRichMessage",
-        { ...options, rich_message: richMessage },
-        signal,
-      );
+      const { text, parse_mode, entities, disable_web_page_preview, ...options } = payload;
+      return prev("sendRichMessage", { ...options, rich_message: richMessage }, signal);
     }
   } else if (method === "editMessageText") {
     const richMessage = toRichMessage(payload, "text", "entities");
     if (richMessage) {
       const { text, parse_mode, entities, ...options } = payload;
-      return prev(
-        "editMessageText",
-        { ...options, rich_message: richMessage },
-        signal,
-      );
+      return prev("editMessageText", { ...options, rich_message: richMessage }, signal);
     }
   }
 
