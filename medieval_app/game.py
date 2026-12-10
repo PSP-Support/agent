@@ -249,7 +249,8 @@ def register(bot, owner_id):
         main_items = [
             ("🏰 قلمرو من","realm"),("📊 خزانه و دارایی","stats"),
             ("🏭 توسعه اقتصادی","economy"),("⚔️ سپاه","army"),
-            ("🤝 دیپلماسی","diplomacy"),("💱 بازار و تجارت","market")
+            ("⚔️ عملیات نظامی","operations"),("🕊️ دیپلماسی","diplomacy"),
+            ("💱 بازار و تجارت","market")
         ]
         for i in range(0, len(main_items), 2):
             pair = main_items[i:i+2]
@@ -721,17 +722,32 @@ def register(bot, owner_id):
                 kb.add(styled_button("🛠️ تولید تجهیزات سپاه",callback_data="equipment:home:army"))
                 kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
                 bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
+            elif key=="operations":
+                others=c.execute("SELECT id,realm FROM kok_players WHERE id<>%s ORDER BY realm LIMIT 30",(pid,)).fetchall()
+                active_rows=c.execute("SELECT from_player,to_player FROM kok_relations WHERE kind='war' AND status='active' AND (from_player=%s OR to_player=%s)",(pid,pid)).fetchall()
+                active_targets={int(x["to_player"] if int(x["from_player"])==int(pid) else x["from_player"]) for x in active_rows}
+                kb=types.InlineKeyboardMarkup(row_width=1)
+                for x in others:
+                    is_active=int(x["id"]) in active_targets
+                    label=("🕊️ درخواست پایان جنگ · " if is_active else "⚔️ اعلام جنگ · ")+x["realm"]
+                    action="peace" if is_active else "war"
+                    kb.add(styled_button(label,callback_data=f"{action}:{x['id']}"))
+                kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
+                active_count=len(active_targets)
+                txt=("⚔️ <b>عملیات نظامی</b>\\n\\n"
+                     "در این بخش فقط اقدامات نظامی و وضعیت جنگ‌ها مدیریت می‌شود.\\n"
+                     f"🔥 جنگ‌های فعال با قلمروهای دیگر: <b>{active_count}</b>\\n\\n"
+                     "برای آغاز درگیری، قلمرو هدف را انتخاب کنید. پایان جنگ نیز از همین بخش ثبت می‌شود.")
+                bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="diplomacy":
                 others=c.execute("SELECT id,realm FROM kok_players WHERE id<>%s ORDER BY realm LIMIT 30",(pid,)).fetchall()
-                kb=types.InlineKeyboardMarkup(row_width=2)
+                kb=types.InlineKeyboardMarkup(row_width=1)
                 for x in others:
-                    active=c.execute("SELECT id FROM kok_relations WHERE kind='war' AND status='active' AND ((from_player=%s AND to_player=%s) OR (from_player=%s AND to_player=%s)) LIMIT 1",(pid,x["id"],x["id"],pid)).fetchone()
-                    war_button=styled_button("🕊 صلح · "+x["realm"],callback_data=f"peace:{x['id']}") if active else styled_button("⚔️ جنگ · "+x["realm"],callback_data=f"war:{x['id']}")
-                    kb.row(styled_button("🤝 پیمان · "+x["realm"],callback_data=f"ally:{x['id']}"),war_button)
+                    kb.add(styled_button("🤝 درخواست پیمان · "+x["realm"],callback_data=f"ally:{x['id']}"))
                     kb.add(styled_button("📨 پیام خصوصی · "+x["realm"],callback_data=f"msg:private:{x['id']}"))
                 kb.add(styled_button("📢 پیام بین‌المللی",callback_data="msg:international"))
-                kb.add(styled_button("🔙 بازگشت",callback_data="home"))
-                bot.edit_message_text("🤝 <b>دیپلماسی قلمروها</b>\nاعلام جنگ، رضایت عمومی هر دو قلمرو را در دوره‌های مالی کاهش می‌دهد.\n\n📨 برای ارسال پیام محرمانه، دکمه پیام کنار قلمرو مقصد را بزنید. پیام بین‌المللی در کانال مشترک بازی منتشر می‌شود.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
+                kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
+                bot.edit_message_text("🕊️ <b>دیپلماسی قلمروها</b>\\n\\nدر این بخش پیمان‌ها، توافق‌های سیاسی و پیام‌های دیپلماتیک مدیریت می‌شوند.\\nاعلان جنگ و پایان جنگ در بخش جداگانه «عملیات نظامی» قرار دارد.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="market":
                 trade_rows=c.execute("""SELECT t.id,t.proposer_id,t.target_id,t.give_resource,t.give_quantity,t.want_resource,t.want_quantity,t.status,
                     a.realm proposer_realm,b.realm target_realm
