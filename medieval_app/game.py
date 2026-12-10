@@ -729,14 +729,14 @@ def register(bot, owner_id):
                 kb=types.InlineKeyboardMarkup(row_width=1)
                 for x in others:
                     is_active=int(x["id"]) in active_targets
-                    label=("🕊️ درخواست پایان جنگ · " if is_active else "⚔️ اعلام جنگ · ")+x["realm"]
+                    label=("🕊️ اعلام صلح · " if is_active else "⚔️ اعلام جنگ · ")+x["realm"]
                     action="peace" if is_active else "war"
                     kb.add(styled_button(label,callback_data=f"{action}:{x['id']}"))
                 kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
                 active_count=len(active_targets)
-                txt=("⚔️ <b>عملیات نظامی</b>\\n\\n"
-                     "در این بخش فقط اقدامات نظامی و وضعیت جنگ‌ها مدیریت می‌شود.\\n"
-                     f"🔥 جنگ‌های فعال با قلمروهای دیگر: <b>{active_count}</b>\\n\\n"
+                txt=("⚔️ <b>عملیات نظامی</b>\n\n"
+                     "در این بخش فقط اقدامات نظامی و وضعیت جنگ‌ها مدیریت می‌شود.\n"
+                     f"🔥 جنگ‌های فعال با قلمروهای دیگر: <b>{active_count}</b>\n\n"
                      "برای آغاز درگیری، قلمرو هدف را انتخاب کنید. پایان جنگ نیز از همین بخش ثبت می‌شود.")
                 bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="diplomacy":
@@ -747,7 +747,7 @@ def register(bot, owner_id):
                     kb.add(styled_button("📨 پیام خصوصی · "+x["realm"],callback_data=f"msg:private:{x['id']}"))
                 kb.add(styled_button("📢 پیام بین‌المللی",callback_data="msg:international"))
                 kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
-                bot.edit_message_text("🕊️ <b>دیپلماسی قلمروها</b>\\n\\nدر این بخش پیمان‌ها، توافق‌های سیاسی و پیام‌های دیپلماتیک مدیریت می‌شوند.\\nاعلان جنگ و پایان جنگ در بخش جداگانه «عملیات نظامی» قرار دارد.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
+                bot.edit_message_text("🕊️ <b>دیپلماسی قلمروها</b>\n\nدر این بخش پیمان‌ها، توافق‌های سیاسی و پیام‌های دیپلماتیک مدیریت می‌شوند.\nاعلان جنگ و پایان جنگ در بخش جداگانه «عملیات نظامی» قرار دارد.",q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="market":
                 trade_rows=c.execute("""SELECT t.id,t.proposer_id,t.target_id,t.give_resource,t.give_quantity,t.want_resource,t.want_quantity,t.status,
                     a.realm proposer_realm,b.realm target_realm
