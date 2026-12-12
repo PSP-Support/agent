@@ -137,12 +137,7 @@ def launch_campaign(conn, campaign_id, attacker_id, percent):
                          (amount, attacker_id, key))
     conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key='food'",
                  (food_need, attacker_id))
-    days = travel_days(
-        str(conn.execute("SELECT realm FROM kok_players WHERE id=%s", (attacker_id,)).fetchone()["realm"]),
-        campaign["target_realm_id"], campaign["area_key"]
-    )
-    # Realm ids, not display names, are needed for route estimates. Fall back to a
-    # conservative in-game travel period when the realm id cannot be resolved.
+    # Resolve the source realm to its stable catalogue ID for a coarse travel estimate.
     from .realms import REALMS
     source = conn.execute("SELECT realm FROM kok_players WHERE id=%s", (attacker_id,)).fetchone()["realm"]
     source_id = next((r["id"] for r in REALMS if r["name"] == source), None)
@@ -167,6 +162,8 @@ def set_defense(conn, campaign_id, defender_id, percent):
         raise ValueError("این عملیات برای قلمرو شما نیست.")
     if campaign["status"] != "marching":
         raise ValueError("زمان تعیین آرایش دفاعی به پایان رسیده است.")
+    if campaign["defense_units"]:
+        raise ValueError("آرایش دفاعی این لشگرکشی قبلاً ثبت شده و قابل تکرار نیست.")
     rows = conn.execute(
         "SELECT key,amount FROM kok_units WHERE player_id=%s FOR UPDATE", (defender_id,)
     ).fetchall()
@@ -190,6 +187,52 @@ def _power(units, equipment, morale, terrain_bonus):
     equip = sum(int(v) * EQUIPMENT_WEIGHT.get(k, .05) for k, v in equipment.items())
     return max(0.0, (base + equip) * (0.75 + max(0, min(100, morale)) / 200) * terrain_bonus), count
 
+
+def process_route_milestones(conn):
+    """Emit at most one public narrative beat per threshold and campaign."""
+    rows = conn.execute(
+        """SELECT c.id,c.attacker_id,c.defender_id,c.departed_at,c.eta,c.public_milestone,
+        a.realm attacker_realm,d.realm defender_realm,a.telegram_id attacker_tg,d.telegram_id defender_tg,
+        CASE WHEN c.eta<=c.departed_at THEN 1.0 ELSE
+          EXTRACT(EPOCH FROM (now()-c.departed_at))/EXTRACT(EPOCH FROM (c.eta-c.departed_at))
+        END progress
+        FROM kok_war_campaigns c JOIN kok_players a ON a.id=c.attacker_id
+        JOIN kok_players d ON d.id=c.defender_id
+        WHERE c.status='marching' AND c.departed_at IS NOT NULL AND c.eta>now()
+        AND c.public_milestone<3 ORDER BY c.departed_at LIMIT 50"""
+    ).fetchall()
+    beats = [
+        ("quarter", "🌫️ دیده‌بانان گزارش می‌دهند که سپاه از نخستین گذرگاه‌ها عبور کرده است؛ مسیر دشوارتر از انتظار است."),
+        ("half", "🌧️ باران و گل‌ولای حرکت کاروان آذوقه را کند کرده است؛ فرماندهان برای حفظ نظم سپاه تلاش می‌کنند."),
+        ("three_quarters", "🔥 پیشاهنگان به حوالی ناحیه هدف رسیده‌اند؛ نگهبانان مرزی آماده رویارویی می‌شوند."),
+    ]
+    events = []
+    for row in rows:
+        progress = float(row["progress"] or 0)
+        milestone = int(row["public_milestone"])
+        if progress < (milestone + 1) * .25:
+            continue
+        key, story = beats[milestone]
+        message = (
+            f"📜 <b>گزارش مسیر لشگرکشی #{row['id']}</b>\n"
+            f"🏰 {row['attacker_realm']} به سوی قلمرو {row['defender_realm']}\n{story}"
+        )
+        updated = conn.execute(
+            """UPDATE kok_war_campaigns SET public_milestone=%s,updated_at=now()
+            WHERE id=%s AND public_milestone=%s RETURNING id""",
+            (milestone+1,row["id"],milestone)
+        ).fetchone()
+        if not updated:
+            continue
+        conn.execute(
+            """INSERT INTO kok_war_events(campaign_id,event_key,message)
+            VALUES(%s,%s,%s) ON CONFLICT DO NOTHING""",
+            (row["id"],key,message)
+        )
+        events.append({"campaign_id":int(row["id"]),"attacker_tg":int(row["attacker_tg"]),
+                       "defender_tg":int(row["defender_tg"]),"message":message})
+    return events
+
 def process_due(conn):
     """Resolve arrived armies once, with row locks and idempotent event records."""
     due = conn.execute(
@@ -198,7 +241,7 @@ def process_due(conn):
         FROM kok_war_campaigns c JOIN kok_players a ON a.id=c.attacker_id
         JOIN kok_players d ON d.id=c.defender_id
         WHERE c.status='marching' AND c.eta<=now()
-        ORDER BY c.eta FOR UPDATE OF c SKIP LOCKED LIMIT 20"""
+        ORDER BY c.eta LIMIT 20 FOR UPDATE OF c SKIP LOCKED"""
     ).fetchall()
     results = []
     for c in due:
