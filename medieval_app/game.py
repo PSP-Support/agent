@@ -713,6 +713,14 @@ def register(bot, owner_id):
                 realm_id=next((rid for rid,info in REALM_BY_ID.items() if info["name"]==p["realm"]),None)
                 realm_info=REALM_BY_ID.get(realm_id,{})
                 areas=areas_for(realm_id) if realm_id else []
+                controls={}
+                if realm_id:
+                    control_rows=c.execute(
+                        """SELECT w.area_key,p.realm FROM kok_war_area_control w
+                        LEFT JOIN kok_players p ON p.id=w.owner_player_id WHERE w.realm_id=%s""",
+                        (realm_id,)
+                    ).fetchall()
+                    controls={row["area_key"]:row["realm"] or "بدون مالک ثبت‌شده" for row in control_rows}
                 lines=[
                     "🗺️ <b>اطلاعات قلمرو من</b>",
                     f"🏰 قلمرو: <b>{html.escape(p['realm'])}</b>",
@@ -723,7 +731,9 @@ def register(bot, owner_id):
                 for area in areas:
                     terrain=TERRAIN_LABELS.get(area["terrain"],"ترکیبی")
                     capital_note=(" · پیرامون پایتخت" if area["capital"] else "")
-                    lines.append(f"• {html.escape(area['name'])} — {html.escape(terrain)}{capital_note}")
+                    area_key=area["id"].split(":")[-1]
+                    owner_note=(" · کنترل فعلی: "+html.escape(controls[area_key])) if area_key in controls else " · کنترل اولیه: قلمرو اصلی"
+                    lines.append(f"• {html.escape(area['name'])} — {html.escape(terrain)}{capital_note}{owner_note}")
                 lines.extend([
                     "",
                     "⚠️ <b>دقت داده‌ها:</b> این نواحی، تقسیم‌بندی عملیاتی تقریبی برای گیم‌پلی هستند و مرز اداری قطعی سال ۱۴۰۰ محسوب نمی‌شوند.",
@@ -757,6 +767,7 @@ def register(bot, owner_id):
                 others=c.execute("SELECT id,realm FROM kok_players WHERE id<>%s ORDER BY realm LIMIT 30",(pid,)).fetchall()
                 active_rows=c.execute("SELECT from_player,to_player FROM kok_relations WHERE kind='war' AND status='active' AND (from_player=%s OR to_player=%s)",(pid,pid)).fetchall()
                 active_targets={int(x["to_player"] if int(x["from_player"])==int(pid) else x["from_player"]) for x in active_rows}
+                campaign_rows=active_campaigns(c,int(pid))
                 kb=types.InlineKeyboardMarkup(row_width=1)
                 for x in others:
                     is_active=int(x["id"]) in active_targets
@@ -767,10 +778,16 @@ def register(bot, owner_id):
                         kb.add(styled_button("🗺️ انتخاب ناحیه برای لشگرکشی · "+x["realm"],callback_data=f"campaign:choose:{x['id']}"))
                 kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
                 active_count=len(active_targets)
-                txt=("⚔️ <b>عملیات نظامی</b>\n\n"
-                     "در این بخش فقط اقدامات نظامی و وضعیت جنگ‌ها مدیریت می‌شود.\n"
-                     f"🔥 جنگ‌های فعال با قلمروهای دیگر: <b>{active_count}</b>\n\n"
-                     "برای آغاز درگیری، قلمرو هدف را انتخاب کنید. پایان جنگ نیز از همین بخش ثبت می‌شود.")
+                campaign_summary="\n".join(
+                    f"• لشگرکشی #{x['id']} · {html.escape(x['attacker_realm'])} ← {html.escape(x['defender_realm'])} · وضعیت: {'در حال حرکت' if x['status']=='marching' else 'در انتظار اعزام'}"
+                    for x in campaign_rows
+                ) or "لشگرکشی فعالی ثبت نشده است."
+                txt=("⚔️ <b>عملیات نظامی و لشگرکشی</b>\n\n"
+                     "۱) اعلام جنگ\n۲) انتخاب ناحیه هدف\n۳) تعیین درصد اعزام نیرو و تجهیزات\n"
+                     "۴) حرکت سپاه و فرصت آرایش دفاعی مدافع\n۵) محاسبه نبرد پس از رسیدن سپاه\n\n"
+                     f"🔥 جنگ‌های فعال: <b>{active_count}</b>\n"
+                     f"🚩 <b>لشگرکشی‌های فعال</b>\n{campaign_summary}\n\n"
+                     "زمان سفر برآورد درون‌بازی است؛ داده‌های نواحی فعلی تقریبی‌اند.")
                 bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="diplomacy":
                 others=c.execute("SELECT id,realm FROM kok_players WHERE id<>%s ORDER BY realm LIMIT 30",(pid,)).fetchall()
