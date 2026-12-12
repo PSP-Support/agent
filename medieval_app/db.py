@@ -153,8 +153,10 @@ def connect():
     return psycopg.connect(s.database_url,**kwargs)
 
 def initialize():
+    from .warfare import initialize_schema as initialize_warfare_schema
     with connect() as c:
         c.execute(DDL)
+        initialize_warfare_schema(c)
         for key in RESOURCES:
             c.execute(
                 "INSERT INTO kok_resources(player_id,key,amount) "
