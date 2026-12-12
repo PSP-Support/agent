@@ -9,7 +9,8 @@ from waitress import serve
 
 from .config import load
 from .db import initialize, connect
-from .game import register
+from .game import register, publish_international
+from .warfare import process_due, process_route_milestones
 from .admin import create_app
 from .economy import scheduler_loop
 
@@ -66,6 +67,29 @@ def notify_version_change(bot):
         logging.exception("Could not send private deployment notice to owner %s", owner_id)
 
 
+
+def warfare_scheduler_loop(bot, stop_event):
+    """Advance march narratives and resolve due battles from PostgreSQL."""
+    while not stop_event.is_set():
+        try:
+            with connect() as conn:
+                route_events = process_route_milestones(conn)
+                battle_results = process_due(conn)
+            for event in route_events:
+                publish_international(bot, event["message"])
+            for result in battle_results:
+                publish_international(bot, "🏁 <b>گزارش نهایی نبرد</b>\\n" + result["message"])
+                for telegram_id in (result["attacker_tg"], result["defender_tg"]):
+                    try:
+                        bot.send_message(telegram_id, result["message"], parse_mode="HTML")
+                    except Exception:
+                        logging.exception("Could not privately deliver battle result for campaign %s",
+                                          result["campaign_id"])
+        except Exception:
+            logging.exception("Warfare scheduler iteration failed")
+        stop_event.wait(30)
+
+
 def main():
     logging.basicConfig(
         level=logging.INFO,
@@ -102,6 +126,14 @@ def main():
             name="six-hour-economy",
         )
         economy_thread.start()
+
+        warfare_thread = threading.Thread(
+            target=warfare_scheduler_loop,
+            args=(bot, stop_event),
+            daemon=True,
+            name="warfare-scheduler",
+        )
+        warfare_thread.start()
         notify_version_change(bot)
 
         logging.info("Starting web server on 0.0.0.0:%s", settings.port)
