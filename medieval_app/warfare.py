@@ -1,0 +1,271 @@
+"""Persistent, transaction-safe campaign and battle engine for King of Kings.
+
+Travel times and territorial sectors are explicitly game-scale estimates. This module
+never represents generated sectors as authoritative historical borders.
+"""
+import json
+import math
+import random
+from datetime import timedelta
+
+from .territories import travel_days
+
+COMBAT_UNITS = (
+    "swordsmen", "gunmen", "cavalry_swordsmen", "cavalry_gunmen",
+    "special_guard", "medium_cannons", "large_cannons",
+)
+UNIT_WEIGHT = {
+    "swordsmen": 1.0, "gunmen": 1.1, "cavalry_swordsmen": 1.5,
+    "cavalry_gunmen": 1.6, "special_guard": 1.8,
+    "medium_cannons": 3.2, "large_cannons": 4.5,
+}
+EQUIPMENT_WEIGHT = {
+    "sword": .10, "spear": .08, "shield": .12, "bow": .12,
+    "arrows": .04, "armor": .20, "helmet": .08, "saddle": .10,
+    "lance": .12, "crossbow": .18, "siege_ram": .30, "catapult": .35,
+}
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS kok_war_campaigns (
+ id BIGSERIAL PRIMARY KEY,
+ attacker_id BIGINT NOT NULL REFERENCES kok_players(id) ON DELETE CASCADE,
+ defender_id BIGINT NOT NULL REFERENCES kok_players(id) ON DELETE CASCADE,
+ target_realm_id TEXT NOT NULL,
+ area_key TEXT NOT NULL,
+ status TEXT NOT NULL DEFAULT 'preparing'
+   CHECK(status IN ('preparing','marching','resolved','cancelled')),
+ units JSONB NOT NULL DEFAULT '{}'::jsonb,
+ equipment JSONB NOT NULL DEFAULT '{}'::jsonb,
+ defense_units JSONB NOT NULL DEFAULT '{}'::jsonb,
+ food_sent BIGINT NOT NULL DEFAULT 0 CHECK(food_sent>=0),
+ departed_at TIMESTAMPTZ,
+ eta TIMESTAMPTZ,
+ resolved_at TIMESTAMPTZ,
+ result JSONB NOT NULL DEFAULT '{}'::jsonb,
+ public_milestone SMALLINT NOT NULL DEFAULT 0 CHECK(public_milestone BETWEEN 0 AND 3),
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ CHECK(attacker_id<>defender_id)
+);
+CREATE INDEX IF NOT EXISTS kok_war_campaigns_due_idx
+ ON kok_war_campaigns(status,eta) WHERE status='marching';
+CREATE INDEX IF NOT EXISTS kok_war_campaigns_players_idx
+ ON kok_war_campaigns(attacker_id,defender_id,status,created_at DESC);
+CREATE TABLE IF NOT EXISTS kok_war_area_control (
+ realm_id TEXT NOT NULL,
+ area_key TEXT NOT NULL,
+ owner_player_id BIGINT REFERENCES kok_players(id) ON DELETE SET NULL,
+ captured_at TIMESTAMPTZ,
+ campaign_id BIGINT REFERENCES kok_war_campaigns(id) ON DELETE SET NULL,
+ PRIMARY KEY(realm_id,area_key)
+);
+CREATE TABLE IF NOT EXISTS kok_war_events (
+ id BIGSERIAL PRIMARY KEY,
+ campaign_id BIGINT NOT NULL REFERENCES kok_war_campaigns(id) ON DELETE CASCADE,
+ event_key TEXT NOT NULL,
+ message TEXT NOT NULL,
+ created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+ published_at TIMESTAMPTZ,
+ UNIQUE(campaign_id,event_key)
+);
+"""
+
+def initialize_schema(conn):
+    conn.execute(SCHEMA)
+
+def create_campaign(conn, attacker_id, defender_id, target_realm_id, area_key):
+    war = conn.execute(
+        """SELECT 1 FROM kok_relations WHERE kind='war' AND status='active'
+        AND ((from_player=%s AND to_player=%s) OR (from_player=%s AND to_player=%s))
+        LIMIT 1""", (attacker_id, defender_id, defender_id, attacker_id)
+    ).fetchone()
+    if not war:
+        raise ValueError("ابتدا باید به این قلمرو اعلام جنگ کنید.")
+    active = conn.execute(
+        """SELECT id FROM kok_war_campaigns WHERE status IN ('preparing','marching')
+        AND ((attacker_id=%s AND defender_id=%s) OR (attacker_id=%s AND defender_id=%s))
+        LIMIT 1""", (attacker_id, defender_id, defender_id, attacker_id)
+    ).fetchone()
+    if active:
+        raise ValueError("میان این دو قلمرو یک لشگرکشی فعال وجود دارد.")
+    row = conn.execute(
+        """INSERT INTO kok_war_campaigns(attacker_id,defender_id,target_realm_id,area_key)
+        VALUES(%s,%s,%s,%s) RETURNING id""",
+        (attacker_id, defender_id, target_realm_id, area_key)
+    ).fetchone()
+    return int(row["id"])
+
+def launch_campaign(conn, campaign_id, attacker_id, percent):
+    if percent not in (25, 50, 100):
+        raise ValueError("درصد اعزام معتبر نیست.")
+    campaign = conn.execute(
+        "SELECT * FROM kok_war_campaigns WHERE id=%s FOR UPDATE",
+        (campaign_id,)
+    ).fetchone()
+    if not campaign or int(campaign["attacker_id"]) != int(attacker_id):
+        raise ValueError("این لشگرکشی متعلق به شما نیست.")
+    if campaign["status"] != "preparing":
+        raise ValueError("این لشگرکشی قبلاً تعیین تکلیف شده است.")
+    stocks = conn.execute(
+        "SELECT key,amount FROM kok_units WHERE player_id=%s FOR UPDATE",
+        (attacker_id,)
+    ).fetchall()
+    available = {r["key"]: int(r["amount"]) for r in stocks}
+    units = {k: (available.get(k, 0) * percent // 100) for k in COMBAT_UNITS}
+    total = sum(units.values())
+    if total < 1:
+        raise ValueError("نیروی رزمی کافی برای اعزام ندارید.")
+    food_need = max(1, math.ceil(total * 0.1))
+    food = conn.execute(
+        "SELECT amount FROM kok_resources WHERE player_id=%s AND key='food' FOR UPDATE",
+        (attacker_id,)
+    ).fetchone()
+    if not food or int(food["amount"]) < food_need:
+        raise ValueError(f"آذوقه کافی ندارید؛ حداقل {food_need:,} واحد غذا لازم است.")
+    equipment_rows = conn.execute(
+        "SELECT key,amount FROM kok_equipment WHERE player_id=%s FOR UPDATE",
+        (attacker_id,)
+    ).fetchall()
+    equipment = {r["key"]: int(r["amount"]) * percent // 100 for r in equipment_rows if int(r["amount"]) > 0}
+    for key, amount in units.items():
+        if amount:
+            conn.execute("UPDATE kok_units SET amount=amount-%s WHERE player_id=%s AND key=%s",
+                         (amount, attacker_id, key))
+    for key, amount in equipment.items():
+        if amount:
+            conn.execute("UPDATE kok_equipment SET amount=amount-%s WHERE player_id=%s AND key=%s",
+                         (amount, attacker_id, key))
+    conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key='food'",
+                 (food_need, attacker_id))
+    days = travel_days(
+        str(conn.execute("SELECT realm FROM kok_players WHERE id=%s", (attacker_id,)).fetchone()["realm"]),
+        campaign["target_realm_id"], campaign["area_key"]
+    )
+    # Realm ids, not display names, are needed for route estimates. Fall back to a
+    # conservative in-game travel period when the realm id cannot be resolved.
+    from .realms import REALMS
+    source = conn.execute("SELECT realm FROM kok_players WHERE id=%s", (attacker_id,)).fetchone()["realm"]
+    source_id = next((r["id"] for r in REALMS if r["name"] == source), None)
+    if source_id:
+        days = travel_days(source_id, campaign["target_realm_id"], campaign["area_key"])
+    days = max(1, int(days))
+    conn.execute(
+        """UPDATE kok_war_campaigns SET status='marching',units=%s::jsonb,equipment=%s::jsonb,
+        food_sent=%s,departed_at=now(),eta=now()+(%s * interval '1 day'),updated_at=now()
+        WHERE id=%s""",
+        (json.dumps(units), json.dumps(equipment), food_need, days, campaign_id)
+    )
+    return {"days": days, "units": units, "equipment": equipment, "food": food_need}
+
+def set_defense(conn, campaign_id, defender_id, percent):
+    if percent not in (25, 50, 100):
+        raise ValueError("درصد دفاع معتبر نیست.")
+    campaign = conn.execute(
+        "SELECT * FROM kok_war_campaigns WHERE id=%s FOR UPDATE", (campaign_id,)
+    ).fetchone()
+    if not campaign or int(campaign["defender_id"]) != int(defender_id):
+        raise ValueError("این عملیات برای قلمرو شما نیست.")
+    if campaign["status"] != "marching":
+        raise ValueError("زمان تعیین آرایش دفاعی به پایان رسیده است.")
+    rows = conn.execute(
+        "SELECT key,amount FROM kok_units WHERE player_id=%s FOR UPDATE", (defender_id,)
+    ).fetchall()
+    stock = {r["key"]: int(r["amount"]) for r in rows}
+    defense = {k: stock.get(k, 0) * percent // 100 for k in COMBAT_UNITS}
+    if sum(defense.values()) < 1:
+        raise ValueError("نیروی رزمی برای دفاع ندارید.")
+    for key, amount in defense.items():
+        if amount:
+            conn.execute("UPDATE kok_units SET amount=amount-%s WHERE player_id=%s AND key=%s",
+                         (amount, defender_id, key))
+    conn.execute(
+        "UPDATE kok_war_campaigns SET defense_units=%s::jsonb,updated_at=now() WHERE id=%s",
+        (json.dumps(defense), campaign_id)
+    )
+    return defense
+
+def _power(units, equipment, morale, terrain_bonus):
+    count = sum(int(v) for v in units.values())
+    base = sum(int(v) * UNIT_WEIGHT.get(k, 1.0) for k, v in units.items())
+    equip = sum(int(v) * EQUIPMENT_WEIGHT.get(k, .05) for k, v in equipment.items())
+    return max(0.0, (base + equip) * (0.75 + max(0, min(100, morale)) / 200) * terrain_bonus), count
+
+def process_due(conn):
+    """Resolve arrived armies once, with row locks and idempotent event records."""
+    due = conn.execute(
+        """SELECT c.*,a.public_morale attacker_morale,d.public_morale defender_morale,
+        a.realm attacker_realm,d.realm defender_realm,a.telegram_id attacker_tg,d.telegram_id defender_tg
+        FROM kok_war_campaigns c JOIN kok_players a ON a.id=c.attacker_id
+        JOIN kok_players d ON d.id=c.defender_id
+        WHERE c.status='marching' AND c.eta<=now()
+        ORDER BY c.eta FOR UPDATE OF c SKIP LOCKED LIMIT 20"""
+    ).fetchall()
+    results = []
+    for c in due:
+        attack_units = dict(c["units"] or {})
+        defense_units = dict(c["defense_units"] or {})
+        attack_equip = dict(c["equipment"] or {})
+        a_power, a_count = _power(attack_units, attack_equip, int(c["attacker_morale"]), 1.0)
+        d_power, d_count = _power(defense_units, {}, int(c["defender_morale"]), 1.25)
+        rng = random.Random(int(c["id"]))
+        a_power *= rng.uniform(.88, 1.12)
+        d_power *= rng.uniform(.88, 1.12)
+        attacker_wins = a_power > d_power
+        a_loss_rate = min(.85, max(.05, (d_power / max(1.0, a_power + d_power)) * .8))
+        d_loss_rate = min(.85, max(.05, (a_power / max(1.0, a_power + d_power)) * .8))
+        a_losses = {k: min(int(v), int(int(v) * a_loss_rate)) for k, v in attack_units.items()}
+        d_losses = {k: min(int(v), int(int(v) * d_loss_rate)) for k, v in defense_units.items()}
+        a_survivors = {k: int(v)-a_losses[k] for k,v in attack_units.items()}
+        d_survivors = {k: int(v)-d_losses[k] for k,v in defense_units.items()}
+        for key, amount in a_survivors.items():
+            if amount: conn.execute("UPDATE kok_units SET amount=amount+%s WHERE player_id=%s AND key=%s", (amount,c["attacker_id"],key))
+        for key, amount in d_survivors.items():
+            if amount: conn.execute("UPDATE kok_units SET amount=amount+%s WHERE player_id=%s AND key=%s", (amount,c["defender_id"],key))
+        morale_a = max(0, min(100, int(c["attacker_morale"]) + (-5 if attacker_wins else -12)))
+        morale_d = max(0, min(100, int(c["defender_morale"]) + (-12 if attacker_wins else -5)))
+        conn.execute("UPDATE kok_players SET public_morale=%s WHERE id=%s", (morale_a,c["attacker_id"]))
+        conn.execute("UPDATE kok_players SET public_morale=%s WHERE id=%s", (morale_d,c["defender_id"]))
+        if attacker_wins:
+            conn.execute(
+                """INSERT INTO kok_war_area_control(realm_id,area_key,owner_player_id,captured_at,campaign_id)
+                VALUES(%s,%s,%s,now(),%s)
+                ON CONFLICT(realm_id,area_key) DO UPDATE SET owner_player_id=EXCLUDED.owner_player_id,
+                captured_at=now(),campaign_id=EXCLUDED.campaign_id""",
+                (c["target_realm_id"],c["area_key"],c["attacker_id"],c["id"])
+            )
+        result = {
+            "winner":"attacker" if attacker_wins else "defender",
+            "attacker_power":round(a_power,2),"defender_power":round(d_power,2),
+            "attacker_losses":a_losses,"defender_losses":d_losses,
+            "attacker_survivors":a_survivors,"defender_survivors":d_survivors,
+            "area_captured":bool(attacker_wins),"attacker_morale":morale_a,"defender_morale":morale_d,
+            "food_shortage":False,
+            "note":"مدل نبرد نسخه نخست بازی است؛ ضرایب زمین و قدرت، قواعد گیم‌پلی‌اند نه بازسازی علمی نبرد تاریخی."
+        }
+        conn.execute(
+            "UPDATE kok_war_campaigns SET status='resolved',result=%s::jsonb,resolved_at=now(),updated_at=now() WHERE id=%s",
+            (json.dumps(result),c["id"])
+        )
+        message = (
+            f"⚔️ نتیجه نبرد میان {c['attacker_realm']} و {c['defender_realm']}\n"
+            f"ناحیه: {c['area_key']}\n"
+            f"پیروز: {'مهاجم' if attacker_wins else 'مدافع'}\n"
+            f"تلفات مهاجم: {sum(a_losses.values()):,} · تلفات مدافع: {sum(d_losses.values()):,}\n"
+            f"وضعیت ناحیه: {'تصرف شد' if attacker_wins else 'دفاع موفق'}"
+        )
+        conn.execute(
+            """INSERT INTO kok_war_events(campaign_id,event_key,message)
+            VALUES(%s,'battle_result',%s) ON CONFLICT DO NOTHING""", (c["id"],message)
+        )
+        results.append({"campaign_id":int(c["id"]),"attacker_tg":int(c["attacker_tg"]),
+                        "defender_tg":int(c["defender_tg"]),"message":message,"result":result})
+    return results
+
+def active_campaigns(conn, player_id):
+    return conn.execute(
+        """SELECT c.*,a.realm attacker_realm,d.realm defender_realm
+        FROM kok_war_campaigns c JOIN kok_players a ON a.id=c.attacker_id
+        JOIN kok_players d ON d.id=c.defender_id
+        WHERE (c.attacker_id=%s OR c.defender_id=%s) AND c.status IN ('preparing','marching')
+        ORDER BY c.created_at DESC LIMIT 10""", (player_id,player_id)
+    ).fetchall()
