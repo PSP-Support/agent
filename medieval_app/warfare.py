@@ -76,6 +76,8 @@ def initialize_schema(conn):
     conn.execute(SCHEMA)
 
 def create_campaign(conn, attacker_id, defender_id, target_realm_id, area_key):
+    low, high = sorted((int(attacker_id), int(defender_id)))
+    conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"war:{low}:{high}",))
     war = conn.execute(
         """SELECT 1 FROM kok_relations WHERE kind='war' AND status='active'
         AND ((from_player=%s AND to_player=%s) OR (from_player=%s AND to_player=%s))
@@ -204,7 +206,7 @@ def process_route_milestones(conn):
         FROM kok_war_campaigns c JOIN kok_players a ON a.id=c.attacker_id
         JOIN kok_players d ON d.id=c.defender_id
         WHERE c.status='marching' AND c.departed_at IS NOT NULL AND c.eta>now()
-        AND c.public_milestone<3 ORDER BY c.departed_at LIMIT 50"""
+        AND c.public_milestone<3 ORDER BY c.departed_at LIMIT 50 FOR UPDATE OF c SKIP LOCKED"""
     ).fetchall()
     beats = [
         ("quarter", "🌫️ دیده‌بانان از گذرگاه‌های دشوار و کندی حرکت پیشاهنگان خبر می‌دهند."),
