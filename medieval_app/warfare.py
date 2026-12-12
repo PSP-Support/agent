@@ -115,13 +115,20 @@ def launch_campaign(conn, campaign_id, attacker_id, percent):
     total = sum(units.values())
     if total < 1:
         raise ValueError("نیروی رزمی کافی برای اعزام ندارید.")
-    food_need = max(1, math.ceil(total * 0.1))
+    # Coarse route duration is based on the realm catalogue and target sector.
+    from .realms import REALMS
+    source = conn.execute("SELECT realm FROM kok_players WHERE id=%s", (attacker_id,)).fetchone()["realm"]
+    source_id = next((r["id"] for r in REALMS if r["name"] == source), None)
+    days = travel_days(source_id, campaign["target_realm_id"], campaign["area_key"]) if source_id else 7
+    days = max(1, int(days))
+    # One ration unit per 100 soldiers per in-game day.
+    food_need = max(1, math.ceil(total * 0.01 * days))
     food = conn.execute(
         "SELECT amount FROM kok_resources WHERE player_id=%s AND key='food' FOR UPDATE",
         (attacker_id,)
     ).fetchone()
     if not food or int(food["amount"]) < food_need:
-        raise ValueError(f"آذوقه کافی ندارید؛ حداقل {food_need:,} واحد غذا لازم است.")
+        raise ValueError(f"آذوقه کافی برای مسیر ندارید؛ برای {days} روز حداقل {food_need:,} واحد غذا لازم است.")
     equipment_rows = conn.execute(
         "SELECT key,amount FROM kok_equipment WHERE player_id=%s FOR UPDATE",
         (attacker_id,)
@@ -137,13 +144,6 @@ def launch_campaign(conn, campaign_id, attacker_id, percent):
                          (amount, attacker_id, key))
     conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key='food'",
                  (food_need, attacker_id))
-    # Resolve the source realm to its stable catalogue ID for a coarse travel estimate.
-    from .realms import REALMS
-    source = conn.execute("SELECT realm FROM kok_players WHERE id=%s", (attacker_id,)).fetchone()["realm"]
-    source_id = next((r["id"] for r in REALMS if r["name"] == source), None)
-    if source_id:
-        days = travel_days(source_id, campaign["target_realm_id"], campaign["area_key"])
-    days = max(1, int(days))
     conn.execute(
         """UPDATE kok_war_campaigns SET status='marching',units=%s::jsonb,equipment=%s::jsonb,
         food_sent=%s,departed_at=now(),eta=now()+(%s * interval '1 day'),updated_at=now()
@@ -248,8 +248,25 @@ def process_due(conn):
         attack_units = dict(c["units"] or {})
         defense_units = dict(c["defense_units"] or {})
         attack_equip = dict(c["equipment"] or {})
-        a_power, a_count = _power(attack_units, attack_equip, int(c["attacker_morale"]), 1.0)
-        d_power, d_count = _power(defense_units, {}, int(c["defender_morale"]), 1.25)
+        a_count = sum(int(v) for v in attack_units.values())
+        d_count = sum(int(v) for v in defense_units.values())
+        travel_days_count = max(1, math.ceil((c["eta"]-c["departed_at"]).total_seconds()/86400))
+        attacker_food_need = max(1, math.ceil(a_count * .01 * travel_days_count))
+        attacker_shortage = max(0, attacker_food_need-int(c["food_sent"] or 0))
+        defender_food = conn.execute(
+            "SELECT amount FROM kok_resources WHERE player_id=%s AND key='food' FOR UPDATE",
+            (c["defender_id"],)
+        ).fetchone()
+        defender_food_need = max(1, math.ceil(d_count*.01))
+        defender_food_available = int(defender_food["amount"]) if defender_food else 0
+        defender_shortage = max(0, defender_food_need-defender_food_available)
+        if defender_food and defender_food_available:
+            conn.execute("UPDATE kok_resources SET amount=GREATEST(0,amount-%s) WHERE player_id=%s AND key='food'",
+                         (min(defender_food_need,defender_food_available),c["defender_id"]))
+        attacker_morale_effective = max(0,int(c["attacker_morale"])-(8 if attacker_shortage else 0))
+        defender_morale_effective = max(0,int(c["defender_morale"])-(8 if defender_shortage else 0))
+        a_power, _ = _power(attack_units, attack_equip, attacker_morale_effective, 1.0)
+        d_power, _ = _power(defense_units, {}, defender_morale_effective, 1.25)
         rng = random.Random(int(c["id"]))
         a_power *= rng.uniform(.88, 1.12)
         d_power *= rng.uniform(.88, 1.12)
@@ -264,8 +281,8 @@ def process_due(conn):
             if amount: conn.execute("UPDATE kok_units SET amount=amount+%s WHERE player_id=%s AND key=%s", (amount,c["attacker_id"],key))
         for key, amount in d_survivors.items():
             if amount: conn.execute("UPDATE kok_units SET amount=amount+%s WHERE player_id=%s AND key=%s", (amount,c["defender_id"],key))
-        morale_a = max(0, min(100, int(c["attacker_morale"]) + (-5 if attacker_wins else -12)))
-        morale_d = max(0, min(100, int(c["defender_morale"]) + (-12 if attacker_wins else -5)))
+        morale_a = max(0, min(100, attacker_morale_effective + (-5 if attacker_wins else -12)))
+        morale_d = max(0, min(100, defender_morale_effective + (-12 if attacker_wins else -5)))
         conn.execute("UPDATE kok_players SET public_morale=%s WHERE id=%s", (morale_a,c["attacker_id"]))
         conn.execute("UPDATE kok_players SET public_morale=%s WHERE id=%s", (morale_d,c["defender_id"]))
         if attacker_wins:
@@ -276,13 +293,28 @@ def process_due(conn):
                 captured_at=now(),campaign_id=EXCLUDED.campaign_id""",
                 (c["target_realm_id"],c["area_key"],c["attacker_id"],c["id"])
             )
+        loot = {"money":0,"food":0}
+        if attacker_wins:
+            for resource_key in ("money","food"):
+                stock = conn.execute(
+                    "SELECT amount FROM kok_resources WHERE player_id=%s AND key=%s FOR UPDATE",
+                    (c["defender_id"],resource_key)
+                ).fetchone()
+                available = int(stock["amount"]) if stock else 0
+                amount = max(0,available//20)
+                if amount:
+                    conn.execute("UPDATE kok_resources SET amount=amount-%s WHERE player_id=%s AND key=%s",
+                                 (amount,c["defender_id"],resource_key))
+                    conn.execute("UPDATE kok_resources SET amount=amount+%s WHERE player_id=%s AND key=%s",
+                                 (amount,c["attacker_id"],resource_key))
+                    loot[resource_key]=amount
         result = {
             "winner":"attacker" if attacker_wins else "defender",
             "attacker_power":round(a_power,2),"defender_power":round(d_power,2),
             "attacker_losses":a_losses,"defender_losses":d_losses,
             "attacker_survivors":a_survivors,"defender_survivors":d_survivors,
             "area_captured":bool(attacker_wins),"attacker_morale":morale_a,"defender_morale":morale_d,
-            "food_shortage":False,
+            "food_shortage":{"attacker":attacker_shortage,"defender":defender_shortage},\n            "loot":loot,
             "note":"مدل نبرد نسخه نخست بازی است؛ ضرایب زمین و قدرت، قواعد گیم‌پلی‌اند نه بازسازی علمی نبرد تاریخی."
         }
         conn.execute(
