@@ -78,7 +78,7 @@ def warfare_scheduler_loop(bot, stop_event):
             for event in route_events:
                 publish_international(bot, event["message"])
             for result in battle_results:
-                publish_international(bot, "🏁 <b>گزارش نهایی نبرد</b>\\n" + result["message"])
+                publish_international(bot, "🏁 <b>گزارش نهایی نبرد</b>\n" + result["message"])
                 for telegram_id in (result["attacker_tg"], result["defender_tg"]):
                     try:
                         bot.send_message(telegram_id, result["message"], parse_mode="HTML")
