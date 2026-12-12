@@ -320,14 +320,24 @@ def process_due(conn):
         morale_d = max(0, min(100, defender_morale_effective + (-12 if attacker_wins else -5)))
         conn.execute("UPDATE kok_players SET public_morale=%s WHERE id=%s", (morale_a,c["attacker_id"]))
         conn.execute("UPDATE kok_players SET public_morale=%s WHERE id=%s", (morale_d,c["defender_id"]))
+        area_owner = c["attacker_id"] if attacker_wins else c["defender_id"]
+        conn.execute(
+            """INSERT INTO kok_war_area_control(realm_id,area_key,owner_player_id,captured_at,campaign_id)
+            VALUES(%s,%s,%s,now(),%s)
+            ON CONFLICT(realm_id,area_key) DO UPDATE SET owner_player_id=EXCLUDED.owner_player_id,
+            captured_at=now(),campaign_id=EXCLUDED.campaign_id""",
+            (c["target_realm_id"],c["area_key"],area_owner,c["id"])
+        )
+        population_damage = 0
         if attacker_wins:
-            conn.execute(
-                """INSERT INTO kok_war_area_control(realm_id,area_key,owner_player_id,captured_at,campaign_id)
-                VALUES(%s,%s,%s,now(),%s)
-                ON CONFLICT(realm_id,area_key) DO UPDATE SET owner_player_id=EXCLUDED.owner_player_id,
-                captured_at=now(),campaign_id=EXCLUDED.campaign_id""",
-                (c["target_realm_id"],c["area_key"],c["attacker_id"],c["id"])
-            )
+            defender_population = conn.execute(
+                "SELECT population FROM kok_players WHERE id=%s FOR UPDATE",
+                (c["defender_id"],)
+            ).fetchone()
+            population_damage = max(1,int(defender_population["population"])//2000) if defender_population else 0
+            if population_damage:
+                conn.execute("UPDATE kok_players SET population=GREATEST(0,population-%s) WHERE id=%s",
+                             (population_damage,c["defender_id"]))
         # Equipment is damaged in battle, but part of the expedition kit is recovered.
         equipment_recovered = {}
         recovery_rate = .60 if attacker_wins else .75
@@ -358,7 +368,7 @@ def process_due(conn):
             "attacker_losses":a_losses,"defender_losses":d_losses,
             "attacker_survivors":a_survivors,"defender_survivors":d_survivors,
             "area_captured":bool(attacker_wins),"attacker_morale":morale_a,"defender_morale":morale_d,
-            "defense_front":c["defense_front"],"terrain":terrain,
+            "defense_front":c["defense_front"],"terrain":terrain,"population_damage":population_damage,
             "food_shortage":{"attacker":attacker_shortage,"defender":defender_shortage},
             "loot":loot,
             "equipment_recovered":equipment_recovered,
