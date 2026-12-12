@@ -8,7 +8,7 @@ import math
 import random
 from datetime import timedelta
 
-from .territories import travel_days
+from .territories import travel_days, areas_for
 
 COMBAT_UNITS = (
     "swordsmen", "gunmen", "cavalry_swordsmen", "cavalry_gunmen",
@@ -271,7 +271,12 @@ def process_due(conn):
         defender_morale_effective = max(0,int(c["defender_morale"])-(8 if defender_shortage else 0))
         a_power, _ = _power(attack_units, attack_equip, attacker_morale_effective, 1.0)
         front_bonus = {"core":1.25,"north":1.12,"south":1.08,"east":1.10,"west":1.10}.get(c["defense_front"],1.0)
-        d_power, _ = _power(defense_units, {}, defender_morale_effective, front_bonus)
+        target_area = next((area for area in areas_for(c["target_realm_id"])
+                            if area["id"] == f"{c['target_realm_id']}:{c['area_key']}"), None)
+        terrain = target_area["terrain"] if target_area else "mixed"
+        terrain_bonus = {"plains":1.0,"mountain":1.22,"forest":1.12,"desert":.92,
+                         "coastal":1.05,"mixed":1.04}.get(terrain,1.0)
+        d_power, _ = _power(defense_units, {}, defender_morale_effective, front_bonus*terrain_bonus)
         rng = random.Random(int(c["id"]))
         a_power *= rng.uniform(.88, 1.12)
         d_power *= rng.uniform(.88, 1.12)
@@ -327,7 +332,7 @@ def process_due(conn):
             "attacker_power":round(a_power,2),"defender_power":round(d_power,2),
             "attacker_losses":a_losses,"defender_losses":d_losses,
             "attacker_survivors":a_survivors,"defender_survivors":d_survivors,
-            "area_captured":bool(attacker_wins),"attacker_morale":morale_a,"defender_morale":morale_d,
+            "area_captured":bool(attacker_wins),"attacker_morale":morale_a,"defender_morale":morale_d,\n            "defense_front":c["defense_front"],"terrain":terrain,
             "food_shortage":{"attacker":attacker_shortage,"defender":defender_shortage},
             "loot":loot,
             "equipment_recovered":equipment_recovered,
