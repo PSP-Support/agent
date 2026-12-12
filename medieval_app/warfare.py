@@ -257,10 +257,10 @@ def process_due(conn):
             "SELECT amount FROM kok_resources WHERE player_id=%s AND key='food' FOR UPDATE",
             (c["defender_id"],)
         ).fetchone()
-        defender_food_need = max(1, math.ceil(d_count*.01))
+        defender_food_need = max(0, math.ceil(d_count*.01))
         defender_food_available = int(defender_food["amount"]) if defender_food else 0
         defender_shortage = max(0, defender_food_need-defender_food_available)
-        if defender_food and defender_food_available:
+        if d_count and defender_food and defender_food_available:
             conn.execute("UPDATE kok_resources SET amount=GREATEST(0,amount-%s) WHERE player_id=%s AND key='food'",
                          (min(defender_food_need,defender_food_available),c["defender_id"]))
         attacker_morale_effective = max(0,int(c["attacker_morale"])-(8 if attacker_shortage else 0))
@@ -314,7 +314,8 @@ def process_due(conn):
             "attacker_losses":a_losses,"defender_losses":d_losses,
             "attacker_survivors":a_survivors,"defender_survivors":d_survivors,
             "area_captured":bool(attacker_wins),"attacker_morale":morale_a,"defender_morale":morale_d,
-            "food_shortage":{"attacker":attacker_shortage,"defender":defender_shortage},\n            "loot":loot,
+            "food_shortage":{"attacker":attacker_shortage,"defender":defender_shortage},
+            "loot":loot,
             "note":"مدل نبرد نسخه نخست بازی است؛ ضرایب زمین و قدرت، قواعد گیم‌پلی‌اند نه بازسازی علمی نبرد تاریخی."
         }
         conn.execute(
