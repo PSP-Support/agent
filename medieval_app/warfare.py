@@ -298,6 +298,15 @@ def process_due(conn):
                 captured_at=now(),campaign_id=EXCLUDED.campaign_id""",
                 (c["target_realm_id"],c["area_key"],c["attacker_id"],c["id"])
             )
+        # Equipment is damaged in battle, but part of the expedition kit is recovered.
+        equipment_recovered = {}
+        recovery_rate = .60 if attacker_wins else .75
+        for key, amount in attack_equip.items():
+            recovered = max(0, int(int(amount) * recovery_rate))
+            if recovered:
+                conn.execute("UPDATE kok_equipment SET amount=amount+%s WHERE player_id=%s AND key=%s",
+                             (recovered,c["attacker_id"],key))
+            equipment_recovered[key] = recovered
         loot = {"money":0,"food":0}
         if attacker_wins:
             for resource_key in ("money","food"):
@@ -320,7 +329,7 @@ def process_due(conn):
             "attacker_survivors":a_survivors,"defender_survivors":d_survivors,
             "area_captured":bool(attacker_wins),"attacker_morale":morale_a,"defender_morale":morale_d,
             "food_shortage":{"attacker":attacker_shortage,"defender":defender_shortage},
-            "loot":loot,
+            "loot":loot,\n            "equipment_recovered":equipment_recovered,
             "note":"مدل نبرد نسخه نخست بازی است؛ ضرایب زمین و قدرت، قواعد گیم‌پلی‌اند نه بازسازی علمی نبرد تاریخی."
         }
         conn.execute(
