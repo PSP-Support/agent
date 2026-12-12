@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS kok_war_campaigns (
  units JSONB NOT NULL DEFAULT '{}'::jsonb,
  equipment JSONB NOT NULL DEFAULT '{}'::jsonb,
  defense_units JSONB NOT NULL DEFAULT '{}'::jsonb,
+ defense_front TEXT NOT NULL DEFAULT 'core',
  food_sent BIGINT NOT NULL DEFAULT 0 CHECK(food_sent>=0),
  departed_at TIMESTAMPTZ,
  eta TIMESTAMPTZ,
@@ -47,6 +48,7 @@ CREATE TABLE IF NOT EXISTS kok_war_campaigns (
  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
  CHECK(attacker_id<>defender_id)
 );
+ALTER TABLE kok_war_campaigns ADD COLUMN IF NOT EXISTS defense_front TEXT NOT NULL DEFAULT 'core';
 CREATE INDEX IF NOT EXISTS kok_war_campaigns_due_idx
  ON kok_war_campaigns(status,eta) WHERE status='marching';
 CREATE INDEX IF NOT EXISTS kok_war_campaigns_players_idx
@@ -152,9 +154,11 @@ def launch_campaign(conn, campaign_id, attacker_id, percent):
     )
     return {"days": days, "units": units, "equipment": equipment, "food": food_need}
 
-def set_defense(conn, campaign_id, defender_id, percent):
+def set_defense(conn, campaign_id, defender_id, percent, front='core'):
     if percent not in (25, 50, 100):
         raise ValueError("درصد دفاع معتبر نیست.")
+    if front not in ("core", "north", "south", "east", "west"):
+        raise ValueError("موضع دفاعی معتبر نیست.")
     campaign = conn.execute(
         "SELECT * FROM kok_war_campaigns WHERE id=%s FOR UPDATE", (campaign_id,)
     ).fetchone()
@@ -176,8 +180,8 @@ def set_defense(conn, campaign_id, defender_id, percent):
             conn.execute("UPDATE kok_units SET amount=amount-%s WHERE player_id=%s AND key=%s",
                          (amount, defender_id, key))
     conn.execute(
-        "UPDATE kok_war_campaigns SET defense_units=%s::jsonb,updated_at=now() WHERE id=%s",
-        (json.dumps(defense), campaign_id)
+        "UPDATE kok_war_campaigns SET defense_units=%s::jsonb,defense_front=%s,updated_at=now() WHERE id=%s",
+        (json.dumps(defense), front, campaign_id)
     )
     return defense
 
@@ -266,7 +270,8 @@ def process_due(conn):
         attacker_morale_effective = max(0,int(c["attacker_morale"])-(8 if attacker_shortage else 0))
         defender_morale_effective = max(0,int(c["defender_morale"])-(8 if defender_shortage else 0))
         a_power, _ = _power(attack_units, attack_equip, attacker_morale_effective, 1.0)
-        d_power, _ = _power(defense_units, {}, defender_morale_effective, 1.25)
+        front_bonus = {"core":1.25,"north":1.12,"south":1.08,"east":1.10,"west":1.10}.get(c["defense_front"],1.0)
+        d_power, _ = _power(defense_units, {}, defender_morale_effective, front_bonus)
         rng = random.Random(int(c["id"]))
         a_power *= rng.uniform(.88, 1.12)
         d_power *= rng.uniform(.88, 1.12)
@@ -336,6 +341,33 @@ def process_due(conn):
         results.append({"campaign_id":int(c["id"]),"attacker_tg":int(c["attacker_tg"]),
                         "defender_tg":int(c["defender_tg"]),"message":message,"result":result})
     return results
+
+
+def cancel_campaigns_for_peace(conn, player_a, player_b):
+    """Cancel all unfinished campaigns between two rulers and restore committed assets."""
+    rows = conn.execute(
+        """SELECT * FROM kok_war_campaigns WHERE status IN ('preparing','marching')
+        AND ((attacker_id=%s AND defender_id=%s) OR (attacker_id=%s AND defender_id=%s))
+        FOR UPDATE""", (player_a,player_b,player_b,player_a)
+    ).fetchall()
+    for row in rows:
+        for key, amount in dict(row["units"] or {}).items():
+            if int(amount):
+                conn.execute("UPDATE kok_units SET amount=amount+%s WHERE player_id=%s AND key=%s",
+                             (int(amount),row["attacker_id"],key))
+        for key, amount in dict(row["equipment"] or {}).items():
+            if int(amount):
+                conn.execute("UPDATE kok_equipment SET amount=amount+%s WHERE player_id=%s AND key=%s",
+                             (int(amount),row["attacker_id"],key))
+        for key, amount in dict(row["defense_units"] or {}).items():
+            if int(amount):
+                conn.execute("UPDATE kok_units SET amount=amount+%s WHERE player_id=%s AND key=%s",
+                             (int(amount),row["defender_id"],key))
+        conn.execute(
+            "UPDATE kok_war_campaigns SET status='cancelled',updated_at=now() WHERE id=%s",
+            (row["id"],)
+        )
+    return len(rows)
 
 def active_campaigns(conn, player_id):
     return conn.execute(
