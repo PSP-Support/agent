@@ -10,6 +10,7 @@ from .backup import create_backup, backup_directory, save_backup
 from .public_order import calculate_public_effect
 
 from .realms import REALMS, REALM_BY_ID, CONTINENTS, CONTINENT_BY_ID, regions_for, realms_for, REGION_NAMES, RULER_SUGGESTIONS
+from .territories import areas_for, TERRAIN_LABELS
 
 SEARCH_WAITING = set()
 _BACKUP_SCHEDULER_STARTED = False
@@ -249,7 +250,7 @@ def register(bot, owner_id):
         main_items = [
             ("🏰 قلمرو من","realm"),("📊 خزانه و دارایی","stats"),
             ("🏭 توسعه اقتصادی","economy"),("⚔️ سپاه","army"),
-            ("⚔️ عملیات نظامی","operations"),("🕊️ دیپلماسی","diplomacy"),
+            ("🕊️ دیپلماسی","diplomacy"),
             ("💱 بازار و تجارت","market")
         ]
         for i in range(0, len(main_items), 2):
@@ -694,14 +695,43 @@ def register(bot, owner_id):
             if key == "stats":
                 txt=country_status_text(c,p)
             elif key=="realm":
+                kb=types.InlineKeyboardMarkup(row_width=1)
+                kb.add(styled_button("🗺️ اطلاعات قلمرو من؛ نواحی و مرزبندی",callback_data="g:territories"))
+                kb.add(styled_button("⚔️ عملیات نظامی و لشگرکشی",callback_data="g:operations"))
+                kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
                 txt=(
                     "<b>🏰 شناسنامه قلمرو</b>\n\n"
                     f"🏳️ <b>نام کشور:</b> {html.escape(p['realm'])}\n"
                     f"👑 <b>فرمانروا:</b> {html.escape(p['display_name'])}\n"
                     f"👥 <b>جمعیت کشور:</b> {int(p['population']):,} نفر\n"
                     f"🏛 <b>رضایت عمومی:</b> {int(p['public_morale'])}٪\n\n"
-                    "<i>برای مشاهده خزانه، منابع، درآمدها، ساختمان‌ها و توان نظامی، به بخش «خزانه و دارایی» بروید.</i>"
+                    "<i>از گزینه‌های زیر برای مشاهده اطلاعات جغرافیایی یا ورود به عملیات نظامی استفاده کنید.</i>"
                 )
+                bot.edit_message_text(txt,q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
+            elif key=="territories":
+                realm_id=next((rid for rid,info in REALM_BY_ID.items() if info["name"]==p["realm"]),None)
+                realm_info=REALM_BY_ID.get(realm_id,{})
+                areas=areas_for(realm_id) if realm_id else []
+                lines=[
+                    "🗺️ <b>اطلاعات قلمرو من</b>",
+                    f"🏰 قلمرو: <b>{html.escape(p['realm'])}</b>",
+                    f"🏛️ پایتخت تاریخی ثبت‌شده: <b>{html.escape(realm_info.get('capital','نامشخص'))}</b>",
+                    "",
+                    "<b>نواحی عملیاتی تقریبی</b>",
+                ]
+                for area in areas:
+                    terrain=TERRAIN_LABELS.get(area["terrain"],"ترکیبی")
+                    capital_note=(" · پیرامون پایتخت" if area["capital"] else "")
+                    lines.append(f"• {html.escape(area['name'])} — {html.escape(terrain)}{capital_note}")
+                lines.extend([
+                    "",
+                    "⚠️ <b>دقت داده‌ها:</b> این نواحی، تقسیم‌بندی عملیاتی تقریبی برای گیم‌پلی هستند و مرز اداری قطعی سال ۱۴۰۰ محسوب نمی‌شوند.",
+                    "همسایگی و مسیرهای واقعی باید جداگانه با داده جغرافیایی تکمیل شوند؛ در حال حاضر مسیر یا مرز قطعی برای این نواحی ادعا نمی‌شود.",
+                ])
+                kb=types.InlineKeyboardMarkup(row_width=1)
+                kb.add(styled_button("⚔️ عملیات نظامی و لشگرکشی",callback_data="g:operations"))
+                kb.add(styled_button("🔙 بازگشت به قلمرو من",callback_data="g:realm"))
+                bot.edit_message_text("\n".join(lines),q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML"); return
             elif key=="economy":
                 kb=types.InlineKeyboardMarkup(row_width=2)
                 kb.add(styled_button("⛏️ معادن",callback_data="economy:mines"))
