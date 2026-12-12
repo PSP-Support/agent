@@ -11,6 +11,7 @@ from .public_order import calculate_public_effect
 
 from .realms import REALMS, REALM_BY_ID, CONTINENTS, CONTINENT_BY_ID, regions_for, realms_for, REGION_NAMES, RULER_SUGGESTIONS
 from .territories import areas_for, TERRAIN_LABELS
+from .warfare import create_campaign, launch_campaign, set_defense, active_campaigns
 
 SEARCH_WAITING = set()
 _BACKUP_SCHEDULER_STARTED = False
@@ -762,6 +763,8 @@ def register(bot, owner_id):
                     label=("🕊️ اعلام صلح · " if is_active else "⚔️ اعلام جنگ · ")+x["realm"]
                     action="peace" if is_active else "war"
                     kb.add(styled_button(label,callback_data=f"{action}:{x['id']}"))
+                    if is_active:
+                        kb.add(styled_button("🗺️ انتخاب ناحیه برای لشگرکشی · "+x["realm"],callback_data=f"campaign:choose:{x['id']}"))
                 kb.add(styled_button("🔙 بازگشت به منوی اصلی",callback_data="home"))
                 active_count=len(active_targets)
                 txt=("⚔️ <b>عملیات نظامی</b>\n\n"
@@ -1492,6 +1495,123 @@ def register(bot, owner_id):
             else:
                 bot.send_message(m.chat.id, "❌ انتشار پیام انجام نشد. تنظیم کانال و دسترسی انتشار ربات را در پنل بررسی کنید.")
 
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("campaign:choose:"))
+    def choose_campaign_area(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id); return
+        target=int(q.data.split(":")[2])
+        with connect() as c:
+            player=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            target_player=c.execute("SELECT id,realm FROM kok_players WHERE id=%s",(target,)).fetchone()
+        if not player or not target_player:
+            bot.answer_callback_query(q.id,"قلمرو پیدا نشد.",show_alert=True); return
+        realm_id=next((rid for rid,info in REALM_BY_ID.items() if info["name"]==target_player["realm"]),None)
+        areas=areas_for(realm_id) if realm_id else []
+        if not areas:
+            bot.answer_callback_query(q.id,"اطلاعات نواحی این قلمرو در دسترس نیست.",show_alert=True); return
+        kb=types.InlineKeyboardMarkup(row_width=1)
+        for area in areas:
+            kb.add(styled_button("🗺️ "+area["name"]+" · "+TERRAIN_LABELS.get(area["terrain"],"ناهمگون"),
+                                 callback_data=f"campaign:area:{target}:{area['id'].split(':')[-1]}"))
+        kb.add(styled_button("🔙 بازگشت به عملیات نظامی",callback_data="g:operations"))
+        bot.answer_callback_query(q.id)
+        bot.edit_message_text(
+            f"🗺️ <b>انتخاب ناحیه لشگرکشی</b>\nقلمرو مقصد: <b>{html.escape(target_player['realm'])}</b>\n"
+            "نواحی فعلی تقسیم‌بندی عملیاتی تقریبی‌اند و مرز اداری قطعی تاریخی نیستند.",
+            q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("campaign:area:"))
+    def create_campaign_from_area(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id); return
+        _,_,target_raw,area_key=q.data.split(":",3)
+        target=int(target_raw)
+        with connect() as c:
+            player=c.execute("SELECT id FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+            target_player=c.execute("SELECT id,realm FROM kok_players WHERE id=%s",(target,)).fetchone()
+            if not player or not target_player:
+                bot.answer_callback_query(q.id,"قلمرو پیدا نشد.",show_alert=True); return
+            realm_id=next((rid for rid,info in REALM_BY_ID.items() if info["name"]==target_player["realm"]),None)
+            if not realm_id or not any(a["id"]==f"{realm_id}:{area_key}" for a in areas_for(realm_id)):
+                bot.answer_callback_query(q.id,"ناحیه انتخاب‌شده معتبر نیست.",show_alert=True); return
+            try:
+                campaign_id=create_campaign(c,int(player["id"]),target,realm_id,area_key)
+            except ValueError as exc:
+                bot.answer_callback_query(q.id,str(exc),show_alert=True); return
+        kb=types.InlineKeyboardMarkup(row_width=1)
+        for pct in (25,50,100):
+            kb.add(styled_button(f"⚔️ اعزام {pct}٪ از نیروهای رزمی و تجهیزات",callback_data=f"campaign:launch:{campaign_id}:{pct}"))
+        kb.add(styled_button("🔙 بازگشت به انتخاب ناحیه",callback_data=f"campaign:choose:{target}"))
+        bot.answer_callback_query(q.id,"طرح لشگرکشی ثبت شد.")
+        bot.edit_message_text(
+            f"⚔️ <b>آماده‌سازی لشگرکشی #{campaign_id}</b>\n"
+            f"مقصد: <b>{html.escape(target_player['realm'])}</b>\n"
+            f"ناحیه: <b>{html.escape(next(a['name'] for a in areas_for(realm_id) if a['id']==f'{realm_id}:{area_key}'))}</b>\n\n"
+            "درصد اعزام را انتخاب کنید. نیرو و تجهیزات فقط پس از تأیید اعزام از انبار کسر می‌شوند؛ آذوقه نیز همراه سپاه ارسال می‌شود.",
+            q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("campaign:launch:"))
+    def launch_campaign_callback(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id); return
+        _,_,campaign_raw,pct_raw=q.data.split(":")
+        campaign_id,pct=int(campaign_raw),int(pct_raw)
+        try:
+            with connect() as c:
+                player=c.execute("SELECT id,realm FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+                if not player:
+                    bot.answer_callback_query(q.id,"قلمرو ثبت نشده است.",show_alert=True); return
+                launched=launch_campaign(c,campaign_id,int(player["id"]),pct)
+                campaign=c.execute(
+                    "SELECT c.*,d.telegram_id defender_tg,d.realm defender_realm FROM kok_war_campaigns c "
+                    "JOIN kok_players d ON d.id=c.defender_id WHERE c.id=%s",(campaign_id,)).fetchone()
+        except ValueError as exc:
+            bot.answer_callback_query(q.id,str(exc),show_alert=True); return
+        defense_kb=types.InlineKeyboardMarkup(row_width=1)
+        for defense_pct in (25,50,100):
+            defense_kb.add(styled_button(f"🛡️ استقرار {defense_pct}٪ از نیروهای رزمی",callback_data=f"defend:{campaign_id}:{defense_pct}"))
+        defense_kb.add(styled_button("🔙 بازگشت به قلمرو من",callback_data="g:realm"))
+        try:
+            bot.send_message(int(campaign["defender_tg"]),
+                f"🚨 <b>گزارش دیده‌بانان مرزی</b>\nسپاه {html.escape(player['realm'])} به سوی ناحیه شما حرکت کرده است.\n"
+                f"⏳ زمان تخمینی رسیدن: <b>{launched['days']} روز درون‌بازی</b>\n"
+                "برای دفاع، میزان نیروهای رزمی مستقر را انتخاب کنید.",
+                reply_markup=defense_kb,parse_mode="HTML")
+        except Exception:
+            logging.exception("Could not notify defender about incoming campaign %s",campaign_id)
+        publish_international(bot,
+            f"🛡️ <b>خبر لشگرکشی</b>\nسپاه {html.escape(player['realm'])} به سوی یکی از نواحی قلمرو {html.escape(campaign['defender_realm'])} حرکت کرد.")
+        bot.answer_callback_query(q.id,"لشگرکشی آغاز شد؛ نیرو، تجهیزات و آذوقه از انبار کسر شدند.",show_alert=True)
+        kb=types.InlineKeyboardMarkup()
+        kb.add(styled_button("⚔️ مشاهده عملیات نظامی",callback_data="g:operations"))
+        kb.add(styled_button("🔙 بازگشت به قلمرو من",callback_data="g:realm"))
+        bot.edit_message_text(
+            f"🚩 <b>سپاه در راه است</b>\nشناسه لشگرکشی: <code>#{campaign_id}</code>\n"
+            f"⏳ زمان تخمینی حرکت: <b>{launched['days']} روز درون‌بازی</b>\n"
+            f"🪖 تعداد نیرو: <b>{sum(launched['units'].values()):,}</b>\n"
+            f"🌾 آذوقه همراه: <b>{launched['food']:,}</b>\n"
+            "نتیجه نبرد پس از رسیدن سپاه و اجرای پردازش زمان‌بندی‌شده ثبت می‌شود.",
+            q.message.chat.id,q.message.message_id,reply_markup=kb,parse_mode="HTML")
+
+    @bot.callback_query_handler(func=lambda q: q.data.startswith("defend:"))
+    def defend_campaign_callback(q):
+        if membership_gate(q.message.chat.id,q.from_user.id):
+            bot.answer_callback_query(q.id); return
+        _,campaign_raw,pct_raw=q.data.split(":")
+        try:
+            with connect() as c:
+                player=c.execute("SELECT id,realm FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
+                if not player:
+                    bot.answer_callback_query(q.id,"قلمرو ثبت نشده است.",show_alert=True); return
+                forces=set_defense(c,int(campaign_raw),int(player["id"]),int(pct_raw))
+        except ValueError as exc:
+            bot.answer_callback_query(q.id,str(exc),show_alert=True); return
+        bot.answer_callback_query(q.id,"آرایش دفاعی ثبت شد.")
+        bot.edit_message_text(
+            f"🛡️ <b>آرایش دفاعی ثبت شد</b>\nنیروهای مستقر: <b>{sum(forces.values()):,}</b>\n"
+            "نیروها تا پایان نبرد در موضع دفاعی باقی می‌مانند.",
+            q.message.chat.id,q.message.message_id,parse_mode="HTML")
+
     @bot.callback_query_handler(func=lambda q: q.data.startswith("war:"))
     def declare_war(q):
         if membership_gate(q.message.chat.id,q.from_user.id):
@@ -1513,7 +1633,17 @@ def register(bot, owner_id):
             bot.send_message(int(target_player['telegram_id']), f"⚔️ <b>اعلام جنگ</b>\nقلمرو <b>{html.escape(player['realm'])}</b> علیه قلمرو شما اعلام جنگ کرد.", parse_mode="HTML")
         except Exception:
             logging.info("Could not privately notify defender about war declaration")
-        bot.answer_callback_query(q.id,"حالت جنگ فعال شد؛ خبر در کانال بین‌المللی منتشر شد.",show_alert=True)
+        bot.answer_callback_query(q.id,"اعلام جنگ ثبت شد؛ اکنون ناحیه لشگرکشی را انتخاب کنید.",show_alert=True)
+        realm_id=next((rid for rid,info in REALM_BY_ID.items() if info["name"]==target_player["realm"]),None)
+        areas=areas_for(realm_id) if realm_id else []
+        area_kb=types.InlineKeyboardMarkup(row_width=1)
+        for area in areas:
+            area_kb.add(styled_button("🗺️ "+area["name"],callback_data=f"campaign:area:{target}:{area['id'].split(':')[-1]}"))
+        area_kb.add(styled_button("🔙 بازگشت به عملیات نظامی",callback_data="g:operations"))
+        bot.edit_message_text(
+            f"⚔️ <b>اعلام جنگ ثبت شد</b>\nقلمرو مقصد: <b>{html.escape(target_player['realm'])}</b>\n"
+            "برای آغاز لشگرکشی، ناحیه هدف را انتخاب کنید. نواحی عملیاتی تقریبی هستند.",
+            q.message.chat.id,q.message.message_id,reply_markup=area_kb,parse_mode="HTML")
 
     @bot.callback_query_handler(func=lambda q: q.data.startswith("peace:"))
     def declare_peace(q):
