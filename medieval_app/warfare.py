@@ -342,7 +342,8 @@ def process_due(conn):
             f"ناحیه: {c['area_key']}\n"
             f"پیروز: {'مهاجم' if attacker_wins else 'مدافع'}\n"
             f"تلفات مهاجم: {sum(a_losses.values()):,} · تلفات مدافع: {sum(d_losses.values()):,}\n"
-            f"وضعیت ناحیه: {'تصرف شد' if attacker_wins else 'دفاع موفق'}"
+            f"وضعیت ناحیه: {'تصرف شد' if attacker_wins else 'دفاع موفق'}\n"
+            f"غنیمت مهاجم: {loot.get('money',0):,} سکه و {loot.get('food',0):,} آذوقه"
         )
         conn.execute(
             """INSERT INTO kok_war_events(campaign_id,event_key,message)
