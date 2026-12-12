@@ -193,10 +193,11 @@ def _power(units, equipment, morale, terrain_bonus):
 
 
 def process_route_milestones(conn):
-    """Emit at most one public narrative beat per threshold and campaign."""
+    """Emit idempotent public story beats and apply occasional march incidents."""
     rows = conn.execute(
         """SELECT c.id,c.attacker_id,c.defender_id,c.departed_at,c.eta,c.public_milestone,
-        a.realm attacker_realm,d.realm defender_realm,a.telegram_id attacker_tg,d.telegram_id defender_tg,
+        c.units,c.food_sent,a.realm attacker_realm,d.realm defender_realm,
+        a.telegram_id attacker_tg,d.telegram_id defender_tg,
         CASE WHEN c.eta<=c.departed_at THEN 1.0 ELSE
           EXTRACT(EPOCH FROM (now()-c.departed_at))/EXTRACT(EPOCH FROM (c.eta-c.departed_at))
         END progress
@@ -206,8 +207,8 @@ def process_route_milestones(conn):
         AND c.public_milestone<3 ORDER BY c.departed_at LIMIT 50"""
     ).fetchall()
     beats = [
-        ("quarter", "🌫️ دیده‌بانان گزارش می‌دهند که سپاه از نخستین گذرگاه‌ها عبور کرده است؛ مسیر دشوارتر از انتظار است."),
-        ("half", "🌧️ باران و گل‌ولای حرکت کاروان آذوقه را کند کرده است؛ فرماندهان برای حفظ نظم سپاه تلاش می‌کنند."),
+        ("quarter", "🌫️ دیده‌بانان از گذرگاه‌های دشوار و کندی حرکت پیشاهنگان خبر می‌دهند."),
+        ("half", "🌧️ باران و گل‌ولای حرکت کاروان آذوقه را مختل کرده و فرماندهان ناچار به بازآرایی تدارکات شده‌اند."),
         ("three_quarters", "🔥 پیشاهنگان به حوالی ناحیه هدف رسیده‌اند؛ نگهبانان مرزی آماده رویارویی می‌شوند."),
     ]
     events = []
@@ -217,9 +218,31 @@ def process_route_milestones(conn):
         if progress < (milestone + 1) * .25:
             continue
         key, story = beats[milestone]
+        updates = []
+        rng = random.Random(int(row["id"]) * 100 + milestone)
+        if milestone == 1 and rng.random() < .25:
+            lost_food = max(1, int(int(row["food_sent"] or 0) * .15))
+            conn.execute(
+                "UPDATE kok_war_campaigns SET food_sent=GREATEST(0,food_sent-%s) WHERE id=%s",
+                (lost_food,row["id"])
+            )
+            updates.append(f"در حادثه تدارکاتی {lost_food:,} واحد آذوقه از دست رفت.")
+        if milestone == 2 and rng.random() < .15:
+            units = dict(row["units"] or {})
+            losses = {}
+            for unit_key, amount in units.items():
+                lost = min(int(amount), max(0, int(int(amount) * .03)))
+                if lost:
+                    units[unit_key] = int(amount) - lost
+                    losses[unit_key] = lost
+            if losses:
+                conn.execute("UPDATE kok_war_campaigns SET units=%s::jsonb WHERE id=%s",
+                             (json.dumps(units),row["id"]))
+                updates.append(f"در زد و خورد پیشاهنگان {sum(losses.values()):,} نفر از سپاه از دست رفتند.")
         message = (
             f"📜 <b>گزارش مسیر لشگرکشی #{row['id']}</b>\n"
-            f"🏰 {row['attacker_realm']} به سوی قلمرو {row['defender_realm']}\n{story}"
+            f"🏰 {row['attacker_realm']} به سوی قلمرو {row['defender_realm']}\n"
+            f"{story}" + (("\n⚠️ " + " ".join(updates)) if updates else "")
         )
         updated = conn.execute(
             """UPDATE kok_war_campaigns SET public_milestone=%s,updated_at=now()
