@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS kok_war_campaigns (
  created_at TIMESTAMPTZ NOT NULL DEFAULT now(), updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
  CHECK(attacker_id<>defender_id)
 );
+ALTER TABLE kok_war_campaigns ADD COLUMN IF NOT EXISTS defense_front TEXT NOT NULL DEFAULT 'core';
 CREATE INDEX IF NOT EXISTS kok_war_campaigns_due_idx ON kok_war_campaigns(status,eta) WHERE status='marching';
 CREATE INDEX IF NOT EXISTS kok_war_campaigns_players_idx ON kok_war_campaigns(attacker_id,defender_id,status,created_at DESC);
 CREATE TABLE IF NOT EXISTS kok_war_area_control (
