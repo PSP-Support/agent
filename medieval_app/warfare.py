@@ -329,7 +329,8 @@ def process_due(conn):
             "attacker_survivors":a_survivors,"defender_survivors":d_survivors,
             "area_captured":bool(attacker_wins),"attacker_morale":morale_a,"defender_morale":morale_d,
             "food_shortage":{"attacker":attacker_shortage,"defender":defender_shortage},
-            "loot":loot,\n            "equipment_recovered":equipment_recovered,
+            "loot":loot,
+            "equipment_recovered":equipment_recovered,
             "note":"مدل نبرد نسخه نخست بازی است؛ ضرایب زمین و قدرت، قواعد گیم‌پلی‌اند نه بازسازی علمی نبرد تاریخی."
         }
         conn.execute(
