@@ -11,7 +11,7 @@ from .public_order import calculate_public_effect
 
 from .realms import REALMS, REALM_BY_ID, CONTINENTS, CONTINENT_BY_ID, regions_for, realms_for, REGION_NAMES, RULER_SUGGESTIONS
 from .territories import areas_for, TERRAIN_LABELS
-from .warfare import create_campaign, launch_campaign, set_defense, active_campaigns
+from .warfare import create_campaign, launch_campaign, set_defense, active_campaigns, cancel_campaigns_for_peace
 
 SEARCH_WAITING = set()
 _BACKUP_SCHEDULER_STARTED = False
@@ -1584,9 +1584,11 @@ def register(bot, owner_id):
                     "JOIN kok_players d ON d.id=c.defender_id WHERE c.id=%s",(campaign_id,)).fetchone()
         except ValueError as exc:
             bot.answer_callback_query(q.id,str(exc),show_alert=True); return
-        defense_kb=types.InlineKeyboardMarkup(row_width=1)
-        for defense_pct in (25,50,100):
-            defense_kb.add(styled_button(f"🛡️ استقرار {defense_pct}٪ از نیروهای رزمی",callback_data=f"defend:{campaign_id}:{defense_pct}"))
+        defense_kb=types.InlineKeyboardMarkup(row_width=3)
+        fronts=(("core","مرکز"),("north","شمال"),("south","جنوب"),("east","شرق"),("west","غرب"))
+        for front_key,front_label in fronts:
+            for defense_pct in (25,50,100):
+                defense_kb.add(styled_button(f"🛡️ {front_label} · {defense_pct}٪",callback_data=f"defend:{campaign_id}:{front_key}:{defense_pct}"))
         defense_kb.add(styled_button("🔙 بازگشت به قلمرو من",callback_data="g:realm"))
         try:
             bot.send_message(int(campaign["defender_tg"]),
@@ -1614,18 +1616,18 @@ def register(bot, owner_id):
     def defend_campaign_callback(q):
         if membership_gate(q.message.chat.id,q.from_user.id):
             bot.answer_callback_query(q.id); return
-        _,campaign_raw,pct_raw=q.data.split(":")
+        _,campaign_raw,front_key,pct_raw=q.data.split(":")
         try:
             with connect() as c:
                 player=c.execute("SELECT id,realm FROM kok_players WHERE telegram_id=%s",(q.from_user.id,)).fetchone()
                 if not player:
                     bot.answer_callback_query(q.id,"قلمرو ثبت نشده است.",show_alert=True); return
-                forces=set_defense(c,int(campaign_raw),int(player["id"]),int(pct_raw))
+                forces=set_defense(c,int(campaign_raw),int(player["id"]),int(pct_raw),front_key)
         except ValueError as exc:
             bot.answer_callback_query(q.id,str(exc),show_alert=True); return
         bot.answer_callback_query(q.id,"آرایش دفاعی ثبت شد.")
         bot.edit_message_text(
-            f"🛡️ <b>آرایش دفاعی ثبت شد</b>\nنیروهای مستقر: <b>{sum(forces.values()):,}</b>\n"
+            f"🛡️ <b>آرایش دفاعی ثبت شد</b>\nموضع: <b>{front_key}</b>\nنیروهای مستقر: <b>{sum(forces.values()):,}</b>\n"
             "نیروها تا پایان نبرد در موضع دفاعی باقی می‌مانند.",
             q.message.chat.id,q.message.message_id,parse_mode="HTML")
 
@@ -1676,6 +1678,7 @@ def register(bot, owner_id):
             if not target_player:
                 bot.answer_callback_query(q.id,"قلمرو مقصد پیدا نشد.",show_alert=True); return
             ended=c.execute("UPDATE kok_relations SET status='ended' WHERE kind='war' AND status='active' AND ((from_player=%s AND to_player=%s) OR (from_player=%s AND to_player=%s)) RETURNING id",(player["id"],target,target,player["id"])).fetchall()
+            cancelled_campaigns=cancel_campaigns_for_peace(c,int(player["id"]),target) if ended else 0
         if ended:
             publish_international(bot, f"🕊️ <b>خبر صلح</b>\n🏰 جنگ میان {html.escape(player['realm'])} و {html.escape(target_player['realm'])} پایان یافت.")
             try:
